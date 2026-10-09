@@ -1,0 +1,80 @@
+{
+  "sourceRevision": "bfa4860bea1d739fed7fdf4ef5b7732c56b331ea",
+  "license": "GPL-2.0-or-later",
+  "files": [
+    {
+      "sourcePath": "C64DisplayKit/C64DisplayCore/C64DisplayCore.swift",
+      "packagePath": "Sources/C64DisplayKit/Core/C64DisplayCore.swift",
+      "sourceSHA256": "203cf9cbf31dc7559b02b709d946e214d1b9040827053d668ccbff05e448b2d3",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/C64DisplayRenderer.swift",
+      "packagePath": "Sources/C64DisplayKit/C64DisplayRenderer.swift",
+      "sourceSHA256": "e5f851085cabbdad1e2de735b51ae3e9b493eb17f8734d6328ef6549b045b078",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/ColodoreIndexedImage.swift",
+      "packagePath": "Sources/C64DisplayKit/ColodoreIndexedImage.swift",
+      "sourceSHA256": "d01cfa45b0ccd100b65755f67539cc04753001460c8bfd0078fa7af9e1f6c173",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/ColodorePaletteReference.swift",
+      "packagePath": "Sources/C64DisplayKit/ColodorePaletteReference.swift",
+      "sourceSHA256": "29996508be5b7047fc3788bdab0bd4a335ea811909111ddbff6863c2e57c23e8",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/C64ImportMapping.swift",
+      "packagePath": "Sources/C64DisplayKit/C64ImportMapping.swift",
+      "sourceSHA256": "36a533a7875bf177621ced5bcb7ed601e9d97349742540d41e2aa91ed04f6886",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/C64IndexedPNGEncoder.swift",
+      "packagePath": "Sources/C64DisplayKit/C64IndexedPNGEncoder.swift",
+      "sourceSHA256": "352533ee6cc8b153c67eff02090b01ef88d808337650f968a6585587c2cb0914",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/C64DisplayMetal/C64DisplayMetalRenderer.swift",
+      "packagePath": "Sources/C64DisplayKit/Metal/C64DisplayMetalRenderer.swift",
+      "sourceSHA256": "4dc8919a48a04a4a696ac971ee890a64855d71b5ad1331dd0663cec37b784404",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed.",
+        "Default shader bundle uses Bundle.module; removed obsolete framework bundle token.",
+        "Loads a supplied default.metallib when present; otherwise compiles bundled shader source at renderer initialization."
+      ]
+    },
+    {
+      "sourcePath": "C64DisplayKit/C64DisplayMetal/C64DisplayShaders.metal",
+      "packagePath": "Sources/C64DisplayKit/Resources/C64DisplayShaders.metal",
+      "sourceSHA256": "1c116231fd11aeae0b565bbf3265988c621f8868dfb47a22a2e50ed5424fa61c",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX and copyright header; no source notices removed."
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # License And Provenance Record
 
-Recorded October 9, 2026 for Story 1. This is a source inventory, not a claim that third-party redistribution permissions have been established.
+Recorded October 9, 2026; updated for Story 2. This is a source inventory, not a claim that third-party redistribution permissions have been established.
 
 ## Repository License
 
@@ -10,9 +10,15 @@ Copyright for the foundation is recorded as Copyright (C) 2026 Jozsef Schaffer. 
 
 Incoming native implementation materials must retain their original notices. The supplied implementation snapshot is revision `bfa4860bea1d739fed7fdf4ef5b7732c56b331ea`; its accompanying documentation identifies MIT, but no LICENSE, COPYING, or NOTICE file was supplied. Record file-level authorship and terms when incorporating that material. Do not silently relabel third-party material as GPL.
 
-## Planned Material Inventory
+## Native Sources Added In Story 2
 
-The paths below identify supplied implementation and reference materials planned for the native stories. None has been incorporated into this repository in Story 1. Record exact package destinations as materials are added.
+The [native source manifest](NATIVE_SOURCE_MANIFEST.json) records the eight incorporated files, their source revision and SHA-256 hashes, their package destinations, original notice inventory, and packaging changes. These files contain the supplied native implementation by Jozsef Schaffer; no file-level license or copyright notice was present in them. The repository GPL-2.0-or-later grant is recorded in the added source headers, with the original source revision retained for provenance. The Swift implementations follow Pepto's Colodore model; the website JavaScript itself has not been copied.
+
+Seven implementation bodies, including the shader source, are unchanged beyond the new headers. The Metal renderer replaces framework bundle lookup with package-owned resources and adds shader-source compilation at initialization. The synthetic verification consumer is new project-owned code and generates its input without artwork assets.
+
+## Material Inventory
+
+The paths below identify supplied implementation and reference materials planned for the native stories. The native library sources are incorporated in Story 2 with destinations recorded in the manifest. CLI, lab, tests, fixtures, and website material remain pending.
 
 | Material | Origin and current role | Treatment when incorporated |
 |---|---|---|

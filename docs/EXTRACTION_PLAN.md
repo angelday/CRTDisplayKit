@@ -33,6 +33,8 @@ Acceptance:
 
 Prepare the package before changing a consumer's source ownership in Story 5. Do not change signal math or calibration defaults as part of packaging.
 
+Story 2 is complete; see [its verification record](STORY_2_VERIFICATION.md) and [the source manifest](NATIVE_SOURCE_MANIFEST.json).
+
 ## Story 3: Independent Renderer Verification
 
 Bring the established golden tests and required fixture data into the package after recording their individual provenance. Use package-owned test resources. Add a reproducible reference-data export only where needed for independent comparisons.

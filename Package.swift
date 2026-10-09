@@ -13,7 +13,10 @@ let package = Package(
         .library(name: "C64DisplayKit", targets: ["C64DisplayKit"])
     ],
     targets: [
-        .target(name: "C64DisplayKit")
+        .target(
+            name: "C64DisplayKit",
+            resources: [.copy("Resources/C64DisplayShaders.metal")]
+        )
     ],
     swiftLanguageModes: [.v5]
 )
