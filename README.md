@@ -8,6 +8,8 @@ Its rendering contract is:
 canonical C64 indices + display settings + output mode → rendered image
 ```
 
+The checkout directory and project name use `C64DisplayKit`. The command-line executable remains `c64displaykit`, and SwiftPM uses that lowercase normalized dependency identity.
+
 ## Current Status
 
 The package provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
@@ -82,6 +84,10 @@ swift run --package-path Verification/NativePackageProbe \
 ```
 
 The probe is a separate package consuming only the public library product. It generates synthetic indexed input, compares CPU and Metal output, reads back textures, updates a session's image/settings and restores them, and exercises import, PNG, and palette APIs. Metal absence is a failure, not a skipped check. This is a packaging execution check, not the full golden suite or manual application testing.
+
+## Native Consumer Integration
+
+The native library has been integrated into a consuming application through a local package dependency, with duplicate renderer ownership retired and package-owned resources bundled. A fresh signed Release build and numerical/support tests passed. Manual application and native lab interaction checks remain user-owned. [The integration guide](docs/CONSUMER_INTEGRATION.md) covers local package linking, resource ownership, and verification; [Story 5](docs/STORY_5_VERIFICATION.md) records the evidence and pending gates.
 
 ## CLI, Configuration, And Native Lab
 
@@ -168,3 +174,5 @@ Third-party code and artwork retain their own terms. The repository license does
 - [Usage](USAGE.md)
 - [Tools source manifest](docs/TOOLS_SOURCE_MANIFEST.json)
 - [Story 4 verification](docs/STORY_4_VERIFICATION.md)
+- [Consumer integration guide](docs/CONSUMER_INTEGRATION.md)
+- [Story 5 verification](docs/STORY_5_VERIFICATION.md)

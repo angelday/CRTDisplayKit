@@ -4,7 +4,7 @@ Date: October 9, 2026. Status: foundation acceptance gates passed. Rendering and
 
 ## Starting State
 
-- Repository: `/Users/jozsi/Sites/c64displaykit`, an empty Git repository on `main`, with no commits or remote.
+- Repository: `/Users/jozsi/Sites/C64DisplayKit`, an empty Git repository on `main`, with no commits or remote.
 - Toolchain: Apple Swift 6.4, Xcode 27.0 (27A266a), Apple Silicon macOS host.
 
 ## Delivered

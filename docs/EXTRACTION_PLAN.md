@@ -75,6 +75,8 @@ Acceptance:
 - Duplicate implementation ownership is removed only after the package is the consumer dependency. Fixture/reference material is retained or relocated deliberately.
 - Consumer versioning and build-number handling remain unchanged.
 
+Story 5 implementation and automated checks are ready; [its verification record](STORY_5_VERIFICATION.md) keeps consumer runtime acceptance explicit. All native implementation stories are in place; Story 4 and Story 5 manual gates remain open.
+
 A remote/versioned package dependency follows when explicitly requested. Until then, local package development is sufficient.
 
 ## Verification Records

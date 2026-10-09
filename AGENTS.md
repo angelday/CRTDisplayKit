@@ -11,6 +11,7 @@ Complete only the authorized story. Each story must leave a buildable, reviewabl
 - C64DisplayKit owns indexed image types, rendering, non-visual import/mapping, PNG encoding, configuration, renderer tools, and renderer tests/examples.
 - Consuming applications own their UI, camera, gallery, document composition, review workflows, and playback scheduling. Their integration adapters stay with them.
 - Present C64DisplayKit as its own project. Do not name individual consuming applications or their repository paths in this project's documentation, comments, or commit messages.
+- Use `C64DisplayKit` for the project and checkout directory. Preserve the lowercase `c64displaykit` executable name and normalized SwiftPM dependency identity; historical source paths and recorded temporary logs retain their actual spellings.
 - Preserve the `C64DisplayKit` import and public types when bringing in native implementations. Avoid combining this work with a public API redesign or broad platform expansion.
 - Package resources, including Metal shaders and test fixtures, must be owned and located by the package. Do not rely on a consuming application's bundle, another checkout, or a user's working directory at runtime.
 
@@ -42,7 +43,7 @@ Complete only the authorized story. Each story must leave a buildable, reviewabl
 
 - The user handles commits in this repository. Do not stage, commit, amend, rebase, tag, push, create remotes, or open pull requests unless explicitly requested.
 - After completing requested work, propose a commit message. Inspect the full uncommitted state first, including staged changes and untracked files; if earlier requested work is still uncommitted, propose one message covering all of it and leave unrelated user changes out.
-- Commit messages are a single line in Conventional Commit format with a lowercase scope: `type(scope): concise description`. No body. For example: `chore(repo): establish c64displaykit foundation`.
+- Commit messages are a single line in Conventional Commit format with a lowercase scope: `type(scope): concise description`. No body. For example: `chore(repo): establish C64DisplayKit foundation`.
 - Preserve unrelated changes in this repository and any authorized consumer checkout.
 - DisplayKit owns its versioning independently of consuming applications. Do not change a consumer's marketing version or build-number handling as part of package work.
 - Do not create a shared runtime version system or require matching Swift/npm versions before the browser package exists.

@@ -4,7 +4,7 @@ Date: October 9, 2026. Status: implementation and automated gates passed; user c
 
 ## Starting State
 
-- Repository: `c64displaykit`, clean at commit `3820cc0`, the independent golden-suite story.
+- Repository: `C64DisplayKit`, clean at commit `3820cc0`, the independent golden-suite story.
 - Supplied tool/example source: revision `bfa4860bea1d739fed7fdf4ef5b7732c56b331ea`.
 - Toolchain: Apple Swift 6.4, Xcode 27.0 (27A266a), Apple M1 GPU, Python 3, and Node.js for capture-helper syntax checks.
 - Existing changes in the authorized consumer checkout were preserved.
@@ -40,7 +40,7 @@ All 31 XCTest tests passed in Debug: the existing 23 golden/import/PNG cases and
 An isolated copy containing Package.swift, Sources, Tests, Examples, Verification, and Scripts was built and tested in Release from an unrelated working directory:
 
 ```sh
-swift test --package-path <isolated-copy>/c64displaykit \
+swift test --package-path <isolated-copy>/C64DisplayKit \
   --scratch-path /tmp/c64displaykit-story4-isolated-build -c release
 ```
 

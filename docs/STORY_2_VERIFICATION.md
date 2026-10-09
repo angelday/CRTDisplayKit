@@ -4,7 +4,7 @@ Date: October 9, 2026. Status: native library acceptance gates passed. The packa
 
 ## Starting State
 
-- Repository: `c64displaykit`, clean at commit `352a92a`, the Story 1 foundation.
+- Repository: `C64DisplayKit`, clean at commit `352a92a`, the Story 1 foundation.
 - Supplied native implementation: revision `bfa4860bea1d739fed7fdf4ef5b7732c56b331ea`.
 - Toolchain: Apple Swift 6.4, Xcode 27.0 (27A266a), Apple Silicon macOS host with Apple M1 GPU.
 - No unrelated package changes were present. Existing changes in the authorized consumer checkout were preserved.
@@ -65,11 +65,11 @@ To reproduce from the package checkout:
 
 ```sh
 probe_root="$(mktemp -d /tmp/c64displaykit-isolation.XXXXXX)"
-mkdir -p "$probe_root/c64displaykit"
-cp Package.swift "$probe_root/c64displaykit/"
-cp -R Sources Verification "$probe_root/c64displaykit/"
+mkdir -p "$probe_root/C64DisplayKit"
+cp Package.swift "$probe_root/C64DisplayKit/"
+cp -R Sources Verification "$probe_root/C64DisplayKit/"
 cd /tmp
-swift run --package-path "$probe_root/c64displaykit/Verification/NativePackageProbe" \
+swift run --package-path "$probe_root/C64DisplayKit/Verification/NativePackageProbe" \
   --scratch-path "$probe_root/build" \
   -c release native-package-probe
 ```

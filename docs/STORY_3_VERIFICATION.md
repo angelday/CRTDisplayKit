@@ -4,7 +4,7 @@ Date: October 9, 2026. Status: independent renderer verification acceptance gate
 
 ## Starting State
 
-- Repository: `c64displaykit`, clean at commit `747b22d`, the native library story.
+- Repository: `C64DisplayKit`, clean at commit `747b22d`, the native library story.
 - Supplied test/reference materials: revision `bfa4860bea1d739fed7fdf4ef5b7732c56b331ea`.
 - Toolchain: Apple Swift 6.4, Xcode 27.0 (27A266a), Apple Silicon macOS host with Apple M1 GPU.
 - Existing changes in the authorized consumer checkout were preserved.
@@ -52,11 +52,11 @@ To reproduce from the package checkout:
 
 ```sh
 verification_root="$(mktemp -d /tmp/c64displaykit-verification.XXXXXX)"
-mkdir -p "$verification_root/c64displaykit"
-cp Package.swift "$verification_root/c64displaykit/"
-cp -R Sources Tests "$verification_root/c64displaykit/"
+mkdir -p "$verification_root/C64DisplayKit"
+cp Package.swift "$verification_root/C64DisplayKit/"
+cp -R Sources Tests "$verification_root/C64DisplayKit/"
 cd /tmp
-swift test --package-path "$verification_root/c64displaykit" \
+swift test --package-path "$verification_root/C64DisplayKit" \
   --scratch-path "$verification_root/build" \
   -c release
 ```
