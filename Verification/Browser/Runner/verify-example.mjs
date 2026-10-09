@@ -133,6 +133,110 @@ try {
       const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       assert.ok(noOverflow, "mobile demo overflows horizontally");
       await page.screenshot({path: resolve(output, `${name}-demo-mobile.png`), fullPage: true}); run.checks.push("responsive-layout");
+      await page.setViewportSize({width: 1400, height: 1000});
+      await page.locator('[data-sample="spectrum"]').click();
+      const spectrumHash = await page.evaluate(() => document.getElementById("rendered").toDataURL());
+      const fixtureBytes = await page.evaluate(async () => {
+        const {createSample, sourceRGBA} = await import("/Examples/Browser/patterns.js");
+        const canonical = document.createElement("canvas"); canonical.width = 320; canonical.height = 200;
+        canonical.getContext("2d").putImageData(new ImageData(sourceRGBA(createSample("spectrum")), 320, 200), 0, 0);
+        const square = document.createElement("canvas"); square.width = 100; square.height = 100;
+        const ctx = square.getContext("2d"); ctx.fillStyle = "rgba(231,99,17,0.5)"; ctx.fillRect(10, 20, 80, 60);
+        ctx.fillStyle = "#e76311"; ctx.fillRect(20, 35, 60, 30);
+        return {canonical: canonical.toDataURL().split(",")[1], square: square.toDataURL().split(",")[1]};
+      });
+      const canonicalPath = resolve(output, name + "-canonical-upload.png");
+      const squarePath = resolve(output, name + "-transparent-square.png");
+      await writeFile(canonicalPath, Buffer.from(fixtureBytes.canonical, "base64"));
+      await writeFile(squarePath, Buffer.from(fixtureBytes.square, "base64"));
+      const chooserEvent = page.waitForEvent("filechooser"); await page.locator("#open-png").click();
+      const chooser = await chooserEvent; await chooser.setFiles(canonicalPath);
+      await page.waitForFunction(() => document.getElementById("sample-name").textContent.endsWith("-canonical-upload.png"));
+      assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), spectrumHash);
+      assert.ok((await page.locator("#sample-description").textContent()).includes("preserved"));
+      run.checks.push("canonical-png-upload-exact-output");
+      await page.locator("#png-file").setInputFiles(squarePath);
+      await page.waitForFunction(() => document.getElementById("sample-name").textContent.endsWith("-transparent-square.png"));
+      const originalPixels = await page.evaluate(() => {
+        const ctx = document.getElementById("source").getContext("2d");
+        return {bar: [...ctx.getImageData(0, 0, 1, 1).data], center: [...ctx.getImageData(50, 50, 1, 1).data], semi: [...ctx.getImageData(15, 25, 1, 1).data]};
+      });
+      assert.deepEqual(originalPixels.bar, [0, 0, 0, 255]); assert.deepEqual(originalPixels.center, [231, 99, 17, 255]);
+      assert.equal(originalPixels.semi[3], 255); assert.ok(originalPixels.semi[0] > 110 && originalPixels.semi[0] < 120);
+      assert.deepEqual(await page.evaluate(() => {
+        const source = document.getElementById("source"), rendered = document.getElementById("rendered");
+        return {source: [source.width, source.height], rendered: [rendered.width, rendered.height]};
+      }), {source: [100, 100], rendered: [281, 298]});
+      const squareHash = await page.evaluate(() => document.getElementById("rendered").toDataURL());
+      await page.locator("#brightness").fill("75");
+      await page.waitForFunction((old) => document.getElementById("rendered").toDataURL() !== old, squareHash);
+      await page.locator("#reset").click();
+      await page.waitForFunction((old) => document.getElementById("rendered").toDataURL() === old, squareHash);
+      run.checks.push("truecolor-original-size-transparency-and-live-crt-controls");
+      const squareExportEvent = page.waitForEvent("download"); await page.locator("#export").click();
+      const squareExport = await squareExportEvent; const squareExportPath = resolve(output, name + "-square-crt-export.png");
+      await squareExport.saveAs(squareExportPath); const squareBytes = await readFile(squareExportPath);
+      assert.equal(squareBytes.readUInt32BE(16), 281); assert.equal(squareBytes.readUInt32BE(20), 298);
+      for (const [mode, width, height] of [["signal-rgb", 100, 100], ["presentation-2x", 188, 199], ["presentation-3x", 281, 298]]) {
+        await page.locator("#output").selectOption(mode);
+        await page.waitForFunction(([width, height]) => {
+          const canvas = document.getElementById("rendered"); return canvas.width === width && canvas.height === height;
+        }, [width, height]);
+        assert.ok((await page.locator("#output option:checked").textContent()).includes(`${width} × ${height}`));
+      }
+      await page.setViewportSize({width: 390, height: 844});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({path: resolve(output, name + "-original-size-upload-mobile.png"), fullPage: true});
+      await page.setViewportSize({width: 1400, height: 1000});
+      run.checks.push("original-size-png-output-modes-export-and-responsive-view");
+      const invalidPNG = resolve(output, name + "-not-a-png.png"); await writeFile(invalidPNG, "not a PNG");
+      await page.locator("#png-file").setInputFiles(invalidPNG); await page.locator("#error").waitFor({state: "visible"});
+      assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), squareHash);
+      assert.ok((await page.locator("#sample-name").textContent()).endsWith("-transparent-square.png"));
+      const corruptPNG = resolve(output, name + "-truncated.png"); await writeFile(corruptPNG, Buffer.from(fixtureBytes.canonical, "base64").subarray(0, 33));
+      await page.locator("#png-file").setInputFiles(corruptPNG);
+      await page.waitForFunction(() => document.getElementById("error").textContent.includes("decoded"));
+      assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), squareHash);
+      const oversizedPNG = resolve(output, name + "-oversized-output.png");
+      const oversizedHeader = Buffer.from(fixtureBytes.canonical, "base64").subarray(0, 33);
+      oversizedHeader.writeUInt32BE(4096, 16); oversizedHeader.writeUInt32BE(4096, 20); await writeFile(oversizedPNG, oversizedHeader);
+      await page.locator("#png-file").setInputFiles(oversizedPNG);
+      await page.waitForFunction(() => document.getElementById("error").textContent.includes("Canvas dimensions"));
+      assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), squareHash);
+      assert.ok((await page.locator("#sample-name").textContent()).endsWith("-transparent-square.png"));
+      run.checks.push("invalid-or-oversized-png-preserves-previous-preview");
+      await page.evaluate(async (encoded) => {
+        const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+        const transfer = new DataTransfer(); transfer.items.add(new File([bytes], "dropped-canonical.png", {type: "image/png"}));
+        const target = document.getElementById("png-drop");
+        target.dispatchEvent(new DragEvent("dragover", {bubbles: true, dataTransfer: transfer}));
+        target.dispatchEvent(new DragEvent("drop", {bubbles: true, dataTransfer: transfer}));
+      }, fixtureBytes.canonical);
+      await page.waitForFunction(() => document.getElementById("sample-name").textContent === "dropped-canonical.png");
+      assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), spectrumHash);
+      const uploadExportEvent = page.waitForEvent("download"); await page.locator("#export").click(); const uploadExport = await uploadExportEvent;
+      const uploadExportPath = resolve(output, name + "-uploaded-crt-export.png"); await uploadExport.saveAs(uploadExportPath);
+      const uploadExportBytes = await readFile(uploadExportPath); assert.equal(uploadExportBytes.readUInt32BE(16), 900); assert.equal(uploadExportBytes.readUInt32BE(20), 598);
+      assert.ok(uploadExport.suggestedFilename().includes("upload-dropped-canonical"));
+      await page.screenshot({path: resolve(output, name + "-png-upload-desktop.png"), fullPage: true});
+      await page.setViewportSize({width: 390, height: 844});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.screenshot({path: resolve(output, name + "-png-upload-mobile.png"), fullPage: true});
+      run.checks.push("png-drop-export-and-responsive-upload-view");
+      await page.evaluate(() => {
+        const original = HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode = async function() { await original.call(this); await new Promise((resolve) => setTimeout(resolve, 400)); };
+        window.restoreTestDecoder = () => { HTMLImageElement.prototype.decode = original; delete window.restoreTestDecoder; };
+      });
+      try {
+        await page.locator("#png-file").setInputFiles(squarePath);
+        await page.waitForFunction(() => document.getElementById("png-drop").getAttribute("aria-busy") === "true");
+        await page.locator('[data-sample="edges"]').click();
+        await page.waitForTimeout(600);
+        assert.equal(await page.locator("#sample-name").textContent(), "Edges");
+        assert.equal(await page.locator("#open-png").isEnabled(), true);
+      } finally { await page.evaluate(() => window.restoreTestDecoder()); }
+      run.checks.push("newer-sample-choice-cancels-pending-png");
       const reports = [];
       for (const origin of [origins[1], origins[2]]) {
         const consumerPage = await context.newPage(); const requests = [];
@@ -145,8 +249,8 @@ try {
       }
       assert.deepEqual(reports[0].frames, reports[1].frames);
       run.consumerFrames = reports[0].frames; run.checks.push("isolated-packed-consumer-pixel-parity");
-      assert.deepEqual(run.errors, []); assert.equal(run.checks.length, 9); run.status = "passed";
-      await context.close(); console.log(`${name}: 9 example/package checks passed; 5 packed-consumer frames match checkout output.`);
+      assert.deepEqual(run.errors, []); assert.equal(run.checks.length, 15); run.status = "passed";
+      await context.close(); console.log(`${name}: 15 example/package checks passed; 5 packed-consumer frames match checkout output.`);
     } catch (error) { failed = true; run.status = "failed"; run.error = String(error.stack ?? error); console.log(`${name}: failed; ${error.message}`); }
     finally { await browser?.close(); }
   }

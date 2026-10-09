@@ -63,11 +63,13 @@ const outputSize = outputDimensions("presentation-3x");
 // The same data helpers are exported from ./src/index.js.
 ```
 
-Input contains exactly 64,000 canonical indices 0...15 in row-major order. createIndexedImage snapshots the caller's bytes. Its returned indices remain a mutable typed array; render also snapshots inputs at its boundary. The first port accepts expanded 320x200 opaque display input; 160x200 cell expansion, arbitrary geometry, and RGB mapping are separate concerns.
+Input contains exactly width * height canonical indices 0...15 in row-major order. createIndexedImage snapshots the caller's bytes. Its returned indices remain a mutable typed array; render also snapshots inputs at its boundary. Inputs keep their original positive integer width/height, including border-inclusive rasters. A 160x200 raster is rendered as 160x200; logical multicolor cell expansion and RGB mapping remain caller-owned. INPUT_WIDTH/INPUT_HEIGHT are standard 320x200 convenience defaults, not validation requirements.
 
 normalizeSettings accepts partial camelCase settings, rejects unknown keys and invalid types/ranges, and returns a frozen settings object. Public defaults match native DisplayKit: Hanover bars off and full-chroma delay. COLODORE_REFERENCE_SETTINGS enables Hanover bars and U-only 1084 delay to match the original page/captures. Other public settings are brightness/contrast/saturation 0...100, scanLines, chromaSubsampling, delayLine, and chipRevision vicii-normal|vicii-first.
 
-settingsFromConfiguration accepts the complete version-1 native JSON schema; configurationFromSettings exports it. Unknown/missing keys, unsupported versions, and wrong values fail explicitly. Output selection is independent: signal-rgb → 320x200, presentation-2x → 600x399, presentation-3x → 900x598. Square-pixel output and expert source sliders are not supported by this first contract.
+settingsFromConfiguration accepts the complete version-1 native JSON schema; configurationFromSettings exports it. Unknown/missing keys, unsupported versions, and wrong values fail explicitly. outputDimensions(output, image) derives geometry from the raster; omitting image uses standard 320x200 defaults. signal-rgb keeps width/height. Presentation at scale 2 or 3 is round(width * scale * 15 / 16) by (height - 1) * scale + 1; standard output remains 600x399 or 900x598. No fitting, padding, or cropping is added to the input. Square-pixel output and expert source sliders remain unsupported.
+
+Input and output canvases are bounded by MAX_CANVAS_DIMENSION (16,384 per side) and MAX_CANVAS_PIXELS (16,777,216 total); invalid or oversized geometry is rejected before changing the output. Signal readback retains the original internal 3x presentation pass, so that scratch output must also fit these limits. Chroma subsampling uses max(1, floor(width / 2)) columns, including odd-width and one-column inputs. Scratch resources resize when geometry changes; readback ownership and disposal are unchanged.
 
 ## Source And License
 
@@ -117,6 +119,12 @@ The public suite checks 1,458 exact original/port comparisons across owned and s
 
 ## Visual Example And Packed Consumer
 
-Run `node Examples/Browser/serve.mjs` from the repository root and open http://127.0.0.1:8765/Examples/Browser/. [The example guide](../Examples/Browser/README.md) covers locally generated artwork, live calibration, source comparison, 2x/3x/signal output, revision/effect controls, PNG export, and version-1 settings save/load. No dependency install is needed for the visual example.
+Run `node Examples/Browser/serve.mjs` from the repository root and open http://127.0.0.1:8765/Examples/Browser/. [The example guide](../Examples/Browser/README.md) covers local PNG selection/drop and generated artwork, live calibration, source comparison, 2x/3x/signal output, revision/effect controls, PNG export, and version-1 settings save/load. No dependency install is needed for the visual example.
 
 The pinned test-only runner's verify-example.mjs creates an actual renderer npm archive, installs it offline in an independent temporary consumer, and compares browser output with checkout output. The archive keeps only intentional source and license/notice files. The example, test/source reference assets, and verification tools are not runtime package resources. [Story 5 verification](../docs/CANVAS_STORY_5_VERIFICATION.md) records the automated checks. User experience remains pending; Story 4's measured variation has separate explicit acceptance.
+
+The visual consumer also accepts local PNGs through demo-owned RGB conversion. That helper preserves the PNG raster dimensions, composites alpha onto black, and chooses nearest C64 RGB colors. It stays outside the renderer package; the renderer accepts variable-sized canonical indexed rasters. [PNG demo verification](../docs/PNG_DEMO_VERIFICATION.md) records exact canonical upload and error/recovery checks.
+
+## Original-Size Geometry Verification
+
+The original-size follow-up has its own [verification record](../docs/ORIGINAL_SIZE_CANVAS_VERIFICATION.md). Run node Verification/Browser/Runner/verify-geometry.mjs with the pinned browser environment to compare even-width variable rasters against the unchanged original function bodies with page geometry globals supplied by the adapter. Odd widths and degenerate edges are extensions, checked separately for output geometry, opacity, exact flat-white signal, fresh/reused equality, and oversized-input preservation. Historical 320x200 source/PNG gates remain separate and unchanged.

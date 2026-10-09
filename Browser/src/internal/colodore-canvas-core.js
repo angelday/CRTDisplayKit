@@ -95,25 +95,36 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
     // Invalid input cannot partially overwrite an earlier render.
     const image = createIndexedImage(input);
     const settings = normalizeSettings(settingsInput);
-    const size = outputDimensions(output === "signal-rgb" ? "presentation-3x" : output);
+    const {width, height} = image;
+    const size = outputDimensions(output === "signal-rgb" ? "presentation-3x" : output, image);
+    // Resize only when geometry changes, preserving the original 320x200
+    // context history. Every new raster fully replaces the previous buffers.
+    for (const context of [yContext, uContext, vContext, rgbContext, maskContext]) {
+      if (context.canvas.width !== width) context.canvas.width = width;
+      if (context.canvas.height !== height) context.canvas.height = height;
+    }
+    for (const context of [uScaled, vScaled]) {
+      if (context.canvas.height !== height) context.canvas.height = height;
+    }
+    if (maskScaled.canvas.width !== width) maskScaled.canvas.width = width;
     const palette = palettes(settings);
-    const yData = yContext.createImageData(320, 200);
-    const maskData = maskContext.createImageData(320, 200);
-    let uData = uContext.createImageData(320, 200);
-    let vData = vContext.createImageData(320, 200);
-    const rgbData = rgbContext.createImageData(320, 200);
-    const chromaWidth = settings.chromaSubsampling ? 160 : 320;
+    const yData = yContext.createImageData(width, height);
+    const maskData = maskContext.createImageData(width, height);
+    let uData = uContext.createImageData(width, height);
+    let vData = vContext.createImageData(width, height);
+    const rgbData = rgbContext.createImageData(width, height);
+    const chromaWidth = settings.chromaSubsampling ? Math.max(1, Math.floor(width / 2)) : width;
 
     // The source resets these widths on every render, clearing both buffers
     // and their context state before the self-copy delay-line operation.
     uScaled.canvas.width = chromaWidth;
     vScaled.canvas.width = chromaWidth;
-    for (let row = 0; row < 200; row++) {
+    for (let row = 0; row < height; row++) {
       const linePalette = settings.hanoverBars
         ? (row % 2 === 0 ? palette.even : palette.odd) : palette.plain;
-      for (let column = 0; column < 320; column++) {
-        const color = linePalette[image.indices[row * 320 + column]];
-        const offset = (row * 320 + column) * 4;
+      for (let column = 0; column < width; column++) {
+        const color = linePalette[image.indices[row * width + column]];
+        const offset = (row * width + column) * 4;
         yData.data[offset] = color[0];
         yData.data[offset + 3] = 255;
         if (settings.scanLines) maskData.data[offset + 3] = 255 - color[0] + SCANLINE_OFFSET;
@@ -129,22 +140,22 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
 
     // Keep Canvas filtering and source-over rounding, rather than replacing
     // these draws with a mathematical filter or a different scaler.
-    uScaled.drawImage(uContext.canvas, 0, 0, chromaWidth, 200);
-    vScaled.drawImage(vContext.canvas, 0, 0, chromaWidth, 200);
+    uScaled.drawImage(uContext.canvas, 0, 0, chromaWidth, height);
+    vScaled.drawImage(vContext.canvas, 0, 0, chromaWidth, height);
     if (settings.delayLine) {
       uScaled.globalAlpha = 0.5;
-      uScaled.drawImage(uScaled.canvas, 0, 1, chromaWidth, 200);
+      uScaled.drawImage(uScaled.canvas, 0, 1, chromaWidth, height);
       uScaled.globalAlpha = 1;
       if (settings.delayType === "full-chroma") {
         vScaled.globalAlpha = 0.5;
-        vScaled.drawImage(vScaled.canvas, 0, 1, chromaWidth, 200);
+        vScaled.drawImage(vScaled.canvas, 0, 1, chromaWidth, height);
         vScaled.globalAlpha = 1;
       }
     }
-    uContext.drawImage(uScaled.canvas, 0, 0, 320, 200);
-    vContext.drawImage(vScaled.canvas, 0, 0, 320, 200);
-    uData = uContext.getImageData(0, 0, 320, 200);
-    vData = vContext.getImageData(0, 0, 320, 200);
+    uContext.drawImage(uScaled.canvas, 0, 0, width, height);
+    vContext.drawImage(vScaled.canvas, 0, 0, width, height);
+    uData = uContext.getImageData(0, 0, width, height);
+    vData = vContext.getImageData(0, 0, width, height);
     for (let offset = 0; offset < rgbData.data.length; offset += 4) {
       const y = Math.max(yData.data[offset], 0.000000000000000001);
       const u = uData.data[offset + 1] - 128;
@@ -164,11 +175,11 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
     if (settings.scanLines) {
       maskContext.putImageData(maskData, 0, 0);
       if (maskScaled.canvas.height !== size.height) maskScaled.canvas.height = size.height;
-      maskScaled.clearRect(0, 0, 320, maskScaled.canvas.height);
+      maskScaled.clearRect(0, 0, width, maskScaled.canvas.height);
       maskScaled.drawImage(maskContext.canvas, 0, (shift + 1) / -2,
-        320, maskScaled.canvas.height + shift + 1);
+        width, maskScaled.canvas.height + shift + 1);
       for (let row = 0; row < maskScaled.canvas.height; row += 2 + shift) {
-        maskScaled.clearRect(0, row, 320, 1);
+        maskScaled.clearRect(0, row, width, 1);
       }
       display.globalAlpha = SCANLINE_ALPHA;
       display.drawImage(maskScaled.canvas, 0, 0, size.width, size.height);

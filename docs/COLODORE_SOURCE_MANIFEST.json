@@ -184,7 +184,7 @@
   "extractions": [
     {
       "path": "Browser/src/internal/colodore-canvas-core.js",
-      "sha256": "61dd0e92aba5155afd5d1ccceaa8cff75de6f42faed0c8e6731ff3989f055614",
+      "sha256": "7f8332db22007ade43097b25609ca3c03c4ab0d5443e00b665784ab53e40a420",
       "originalAuthor": "Pepto",
       "adaptationAuthor": "Jozsef Schaffer",
       "recordedOn": "2026-10-09",
@@ -229,7 +229,8 @@
         "Removed VIC-I/TED branches, swatch drawing, unused resultrgb, page startup, gallery, sliders, legacy HiDPI helpers, and palette file exporters.",
         "Default context creation retains original Canvas attributes and RGB-stage/display topology; signal readback returns the RGB stage while presentation still executes.",
         "Test-only internal allocation option permits explicit readback/drawing diagnostics; the default has no willReadFrequently override.",
-        "Canvas Story 3 adds idempotent scratch-canvas disposal and a disposed guard; rendering operations and default context topology are unchanged."
+        "Canvas Story 3 adds idempotent scratch-canvas disposal and a disposed guard; rendering operations and default context topology are unchanged.",
+        "Original-size PNG follow-up parameterizes scratch geometry from the indexed raster without changing the 320x200 operations. Subsampled chroma width is max(1, floor(width / 2)), defining odd-width and one-column input behavior."
       ]
     }
   ],
@@ -244,12 +245,17 @@
       },
       {
         "path": "Browser/src/renderer.js",
-        "sha256": "9308125e510ed21ce397c5b5cfb3be5be311ccc23c7a2b1f563fe7100ddf7ccf"
+        "sha256": "f1e03b9a3dfdf5b93c6d449a6121abcd9e6cf10c2bdeeeaac7ef10d1434f158e"
       }
     ],
     "sourceTerms": "New project-owned entry/lifecycle/copy wrapper; invokes the separately attributed original-derived internal core.",
     "canvasMode": "Canvas Story 4 corrects allocation to willReadFrequently=false, preserving drawing-oriented interpolation; the previous readback=true choice changed output even in the original renderer.",
     "outputOwnership": "One stable output HTMLCanvasElement per renderer; exact byte copy from the internal stage; disposal leaves output untouched.",
     "readbackOwnership": "Independent Uint8ClampedArray snapshots of the last generated sRGB RGBA frame; output edits do not modify that frame."
+  },
+  "variableGeometry": {
+    "input": "Positive integer width/height with width * height canonical indices; no fitting, padding, or cell expansion.",
+    "presentation": "round(width * scale * 15 / 16) by (height - 1) * scale + 1, scale 2 or 3.",
+    "limits": "Input and output canvases are limited to 16,384 pixels per side and 16,777,216 pixels total. Signal readback also validates its retained 3x presentation pass."
   }
 }

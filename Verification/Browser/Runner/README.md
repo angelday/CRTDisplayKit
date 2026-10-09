@@ -55,3 +55,11 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers   node Verificat
 ```
 
 This separate check exercises the public visual example and actually packs/installs the runtime package offline in an isolated temporary consumer. It records screenshots, downloaded files, and example-verification.json outside tracked sources. Both real engines check controls, configuration rejection, PNG pixel round-trip, responsive layout, and packed/checkout render parity. It does not publish or accept the still-failing historical gate. User-owned usability checks are listed in Examples/Browser/README.md.
+
+## Variable Raster Geometry
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-geometry.mjs /tmp/c64displaykit-canvas-geometry
+```
+
+Both engines at both densities compare even-width variable rasters against the pinned original with page geometry globals supplied by the adapter; original function bodies remain unchanged. Odd-width, one-column, and one-row inputs are project extensions with explicit geometry/opacity/constant-signal and fresh/reused pixel checks. A rejected oversized output must preserve the previous frame. geometry-verification.json is separate from the original 320x200 API and historical PNG reports. See [the original-size record](../../../docs/ORIGINAL_SIZE_CANVAS_VERIFICATION.md).

@@ -116,3 +116,18 @@ test("the package contract export imports in Node without document or Canvas", a
   assert.deepEqual(contract.configurationFromSettings(), configurationFromSettings());
   assert.equal(contract.createIndexedImage, createIndexedImage);
 });
+
+test("variable raster dimensions derive output geometry and retain every index", () => {
+  for (const [width, height] of [[100, 100], [384, 272], [101, 57], [160, 200], [1, 1], [2, 1], [1, 5]]) {
+    const image = createIndexedImage({width, height, indices: new Uint8Array(width * height)});
+    assert.equal(image.indices.length, width * height);
+    assert.deepEqual(outputDimensions("signal-rgb", image), {width, height});
+    for (const [mode, scale] of [["presentation-2x", 2], ["presentation-3x", 3]]) {
+      assert.deepEqual(outputDimensions(mode, image), {width: Math.round(width * scale * 15 / 16), height: (height - 1) * scale + 1});
+    }
+  }
+  for (const size of [{width: 0, height: 10}, {width: 1, height: -1}, {width: 16385, height: 1}, {width: 4097, height: 4096}]) {
+    assert.throws(() => outputDimensions("signal-rgb", size), RangeError);
+  }
+  assert.throws(() => outputDimensions("presentation-3x", {width: 4096, height: 4096}), RangeError);
+});

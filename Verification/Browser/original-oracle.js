@@ -3,7 +3,7 @@
 
 // Only the environment adapter is project code. The evaluated renderer is
 // the original pinned HTML script, not a generated version of the port.
-export async function createOriginalOracle({willReadFrequently = null} = {}) {
+export async function createOriginalOracle({willReadFrequently = null, dimensions = null} = {}) {
   const [htmlResponse, manifestResponse] = await Promise.all([
     fetch("/ReferenceFixtures/Colodore/colodore.html"),
     fetch("/docs/COLODORE_SOURCE_MANIFEST.json"),
@@ -50,14 +50,28 @@ export async function createOriginalOracle({willReadFrequently = null} = {}) {
   world.eval(scripts[0][2]);
   if (startupCallbacks !== 1) throw new Error("original startup was not intercepted exactly once");
   if (world.canvasRatio !== 1) throw new Error("oracle requires the original standard backing ratio");
-  world.images = {vic2: {fixture: {width: 320}}};
+  // Optional geometry experiments change only page globals/canvas dimensions.
+  // The evaluated renderer functions and pinned source bytes remain unchanged.
+  const width = dimensions?.width ?? 320, height = dimensions?.height ?? 200;
+  if (dimensions) {
+    world.displayWidth = width; world.displayHeight = height;
+    for (const [mode, scale] of [["double", 2], ["triple", 3]]) {
+      world.canvasSize[mode].width = Math.round(width * scale * 15 / 16);
+      world.canvasSize[mode].height = (height - 1) * scale + 1;
+    }
+    for (const name of ["context_luma", "context_luma_inverted", "context_chroma_u", "context_chroma_v", "context_rgb"]) {
+      world[name].canvas.width = width; world[name].canvas.height = height;
+    }
+    for (const name of ["context_chroma_u_scaled", "context_chroma_v_scaled"]) world[name].canvas.height = height;
+  }
+  world.images = {vic2: {fixture: {width}}};
   world.currentChip = "vic2";
   world.currentImage = "fixture";
 
   function render(image, settings, output) {
-    world.currentImageData = Array.from({length: 200}, (_, row) => {
+    world.currentImageData = Array.from({length: height}, (_, row) => {
       let line = "";
-      for (let column = 0; column < 320; column++) line += image.indices[row * 320 + column].toString(16);
+      for (let column = 0; column < width; column++) line += image.indices[row * width + column].toString(16);
       return line;
     });
     for (const key of ["brightness", "contrast", "saturation", "scanLines", "hanoverBars", "chromaSubsampling", "delayLine"]) {
@@ -73,9 +87,9 @@ export async function createOriginalOracle({willReadFrequently = null} = {}) {
     world.renderPalette();
     world.renderImage();
     const context = output === "signal-rgb" ? world.context_rgb : world.context_display;
-    const {width, height} = context.canvas;
-    const rgba = new Uint8ClampedArray(context.getImageData(0, 0, width, height).data);
-    return {width, height, rgba};
+    const {width: outputWidth, height: outputHeight} = context.canvas;
+    const rgba = new Uint8ClampedArray(context.getImageData(0, 0, outputWidth, outputHeight).data);
+    return {width: outputWidth, height: outputHeight, rgba};
   }
   return {render, sourceSHA256: digest, dispose() { frame.remove(); }};
 }

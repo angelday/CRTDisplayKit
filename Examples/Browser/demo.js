@@ -2,13 +2,15 @@
 // Copyright (C) 2026 Jozsef Schaffer
 
 import {createColodoreRenderer, normalizeSettings, DEFAULT_SETTINGS,
-  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "@c64displaykit/canvas";
+  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration, outputDimensions} from "@c64displaykit/canvas";
 import {SAMPLES, createSample, sourceRGBA} from "./patterns.js";
+import {decodePNGFile, pngDimensions} from "./png-import.js";
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId("rendered"), source = byId("source");
 const renderer = createColodoreRenderer({canvas});
-let sampleId = SAMPLES[0].id, image = createSample(sampleId);
+let sampleId = SAMPLES[0].id, sampleName = SAMPLES[0].name, image = createSample(sampleId);
+let importRevision = 0;
 let settings = normalizeSettings(), view = "colodore", pending = false;
 const numbers = ["saturation", "contrast", "brightness"];
 const switches = ["scanLines", "hanoverBars", "chromaSubsampling", "delayLine"];
@@ -39,8 +41,17 @@ function render() {
     renderer.render(image, {settings, output: byId("output").value});
     byId("screen").style.width = canvas.width + "px";
     byId("screen").style.aspectRatio = canvas.width + " / " + canvas.height;
+    for (const option of byId("output").options) {
+      const label = option.value === "signal-rgb" ? "Signal RGB" : option.value === "presentation-2x" ? "2× display" : "3× display";
+      try {
+        const size = outputDimensions(option.value, image);
+        if (option.value === "signal-rgb") outputDimensions("presentation-3x", image);
+        option.disabled = false;
+        option.textContent = `${label} · ${size.width} × ${size.height}`;
+      } catch { option.disabled = true; option.textContent = `${label} · exceeds size limit`; }
+    }
     byId("dimensions").textContent = `${canvas.width} × ${canvas.height}`;
-    canvas.setAttribute("aria-label", `${SAMPLES.find((sample) => sample.id === sampleId).name}, Colodore output, ${canvas.width} by ${canvas.height} pixels`);
+    canvas.setAttribute("aria-label", `${sampleName}, Colodore output, ${canvas.width} by ${canvas.height} pixels`);
     updateView(); error.hidden = true;
   } catch (problem) { showError(problem); }
 }
@@ -50,12 +61,72 @@ function scheduleRender() {
   requestAnimationFrame(() => { pending = false; render(); });
 }
 function chooseSample(id) {
+  importRevision++; setLoading(false);
   sampleId = id; image = createSample(id); drawSource(source, image);
-  const sample = SAMPLES.find((sample) => sample.id === id);
+  const sample = SAMPLES.find((sample) => sample.id === id); sampleName = sample.name;
+  byId("sample-name").title = sample.name;
+  byId("source-dimensions").textContent = "320 × 200 source";
+  byId("source-note").textContent = "Source view shows canonical colors. PNG export saves the rendered display.";
+  source.setAttribute("aria-label", sample.name + ", canonical source pixels");
   byId("sample-name").textContent = sample.name; byId("sample-description").textContent = sample.description;
   for (const button of document.querySelectorAll("[data-sample]")) button.setAttribute("aria-pressed", String(button.dataset.sample === id));
   render();
 }
+function setLoading(loading, name = "") {
+  byId("open-png").disabled = loading;
+  byId("png-drop").setAttribute("aria-busy", String(loading));
+  byId("upload-note").textContent = loading ? `Opening ${name}...` : "Open or drop a PNG. It keeps its original dimensions and is mapped to the C64 palette, entirely in your browser.";
+}
+async function openPNG(file) {
+  const revision = ++importRevision;
+  setLoading(true, file.name); error.hidden = true;
+  try {
+    const dimensions = pngDimensions(new Uint8Array(await file.slice(0, 33).arrayBuffer()));
+    if (revision !== importRevision) return;
+    // Check the selected output before allocating full-size decoded pixels.
+    outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, dimensions);
+    const imported = await decodePNGFile(file);
+    if (revision !== importRevision) return;
+    // Commit only a fully decoded/mapped input. Failed or superseded uploads
+    // leave the current artwork, settings, and renderer output intact.
+    outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, imported.image);
+    image = imported.image; sampleName = file.name;
+    sampleId = "upload-" + (file.name.replace(/\.png$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "image");
+    source.width = image.width; source.height = image.height;
+    source.getContext("2d").putImageData(new ImageData(imported.rgba, image.width, image.height), 0, 0);
+    source.setAttribute("aria-label", file.name + ", original PNG colors");
+    byId("sample-name").textContent = file.name; byId("sample-name").title = file.name;
+    byId("sample-description").textContent = imported.changedPixels
+      ? "CRT output uses the nearest C64 palette colors. Source keeps the original colors."
+      : "Canonical C64 colors preserved. Compare the source with the CRT-rendered display.";
+    byId("source-dimensions").textContent = `${imported.sourceWidth} × ${imported.sourceHeight} PNG`;
+    byId("source-note").textContent = "Source shows your PNG at its original dimensions on black. CRT output uses 16 C64 colors.";
+    for (const button of document.querySelectorAll("[data-sample]")) button.setAttribute("aria-pressed", "false");
+    view = "colodore"; render();
+  } catch (problem) { if (revision === importRevision) showError(problem); }
+  finally { if (revision === importRevision) setLoading(false); }
+}
+byId("open-png").addEventListener("click", () => byId("png-file").click());
+byId("png-file").addEventListener("change", async () => {
+  const file = byId("png-file").files[0]; byId("png-file").value = "";
+  if (file) await openPNG(file);
+});
+const dropZone = byId("png-drop");
+window.addEventListener("dragover", (event) => {
+  if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+});
+dropZone.addEventListener("dragover", (event) => {
+  if (event.dataTransfer?.types.includes("Files")) { event.preventDefault(); dropZone.dataset.dragover = "true"; }
+});
+dropZone.addEventListener("dragleave", (event) => { if (!dropZone.contains(event.relatedTarget)) delete dropZone.dataset.dragover; });
+window.addEventListener("drop", (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault(); delete dropZone.dataset.dragover;
+  const files = event.dataTransfer.files;
+  if (files.length !== 1) { showError(new Error("Drop one PNG at a time.")); return; }
+  openPNG(files[0]);
+});
+
 function download(blob, filename) {
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = filename; document.body.appendChild(link); link.click(); link.remove();

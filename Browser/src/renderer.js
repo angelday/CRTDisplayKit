@@ -47,7 +47,11 @@ export function createColodoreRenderer(options = {}) {
     const image = createIndexedImage(input);
     const settings = normalizeSettings(options.settings);
     const output = options.output === undefined ? "presentation-3x" : options.output;
-    const size = outputDimensions(output);
+    const size = outputDimensions(output, image);
+
+    // Signal readback retains the original presentation pass topology. Validate
+    // its scratch output too, before allocating or changing any canvas.
+    if (output === "signal-rgb") outputDimensions("presentation-3x", image);
 
     // Only valid requests allocate scratch resources or alter output. The
     // existing core owns the source Canvas topology and filter operations.

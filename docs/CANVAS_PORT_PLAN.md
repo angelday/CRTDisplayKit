@@ -94,3 +94,7 @@ Automated browser pixel tests are part of renderer verification. They do not est
 - [Canvas Story 4 verification](CANVAS_STORY_4_VERIFICATION.md)
 - [Canvas Story 5 verification](CANVAS_STORY_5_VERIFICATION.md)
 - [Browser compatibility acceptance](BROWSER_COMPATIBILITY_ACCEPTANCE.md)
+
+## Original-Size Follow-Up
+
+After the five initial stories and PNG-demo extension, the user requested removing automatic 320x200 fitting. The browser contract now accepts variable raster dimensions, resizes scratch resources, and derives 2x/3x geometry using the native aspect/cadence formula. The demo retains original PNG pixels before color mapping. This supersedes the initial fixed-size scope above; the earlier story records describe their original deliveries. [The follow-up record](ORIGINAL_SIZE_CANVAS_VERIFICATION.md) separates new geometry tests from unchanged 320x200 source parity and historical-reference acceptance.

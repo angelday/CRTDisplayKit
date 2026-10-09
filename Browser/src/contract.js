@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Jozsef Schaffer
 
-// The first Canvas port accepts the expanded VIC-II display input. Its signal
-// buffer stays 320x200; source-cell expansion belongs before this boundary.
+// Standard VIC-II dimensions remain convenience defaults. Inputs describe
+// their actual raster; source-cell expansion belongs before this boundary.
 export const INPUT_WIDTH = 320;
 export const INPUT_HEIGHT = 200;
+export const MAX_CANVAS_PIXELS = 16_777_216;
+export const MAX_CANVAS_DIMENSION = 16_384;
+
+function validateDimensions(width, height) {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
+    throw new RangeError("image dimensions must be positive safe integers");
+  }
+  if (width > MAX_CANVAS_DIMENSION || height > MAX_CANVAS_DIMENSION || width * height > MAX_CANVAS_PIXELS) {
+    throw new RangeError("Canvas dimensions exceed 16,384 per side or 16,777,216 pixels");
+  }
+}
 
 export const DEFAULT_SETTINGS = Object.freeze({
   brightness: 50,
@@ -105,9 +116,7 @@ export function configurationFromSettings(overrides = {}) {
 }
 
 export function createIndexedImage({width, height, indices}) {
-  if (width !== INPUT_WIDTH || height !== INPUT_HEIGHT) {
-    throw new RangeError("the initial Canvas port requires expanded 320x200 display input");
-  }
+  validateDimensions(width, height);
   if (!(indices instanceof Uint8Array)) {
     throw new TypeError("indices must be a Uint8Array");
   }
@@ -125,11 +134,12 @@ export function createIndexedImage({width, height, indices}) {
   return Object.freeze({width, height, indices: snapshot});
 }
 
-export function outputDimensions(output) {
-  switch (output) {
-    case "signal-rgb": return Object.freeze({width: 320, height: 200});
-    case "presentation-2x": return Object.freeze({width: 600, height: 399});
-    case "presentation-3x": return Object.freeze({width: 900, height: 598});
-    default: throw new RangeError(`unsupported Canvas output: ${output}`);
-  }
+export function outputDimensions(output, {width = INPUT_WIDTH, height = INPUT_HEIGHT} = {}) {
+  validateDimensions(width, height);
+  if (output === "signal-rgb") return Object.freeze({width, height});
+  const scale = output === "presentation-2x" ? 2 : output === "presentation-3x" ? 3 : null;
+  if (scale === null) throw new RangeError(`unsupported Canvas output: ${output}`);
+  const size = {width: Math.round(width * scale * 15 / 16), height: (height - 1) * scale + 1};
+  validateDimensions(size.width, size.height);
+  return Object.freeze(size);
 }

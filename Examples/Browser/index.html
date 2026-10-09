@@ -16,12 +16,14 @@
       <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>C64DisplayKit</span></div>
       <span class="header-note">Colodore display lab</span>
     </header>
-    <section class="intro"><div><p class="eyebrow">Sixteen colors. A different view.</p><h1>Colodore, in your browser.</h1><p class="lede">Compare source pixels, tune the Colodore display, and take a PNG with you.</p></div><span class="live"><span></span>Live preview</span></section>
+    <section class="intro"><div><p class="eyebrow">Sixteen colors. A different view.</p><h1>Colodore, in your browser.</h1><p class="lede">Compare source pixels, tune the Colodore display, and take a PNG with you.</p></div><div class="intro-actions"><button type="button" id="open-png" class="open-png">Open PNG <span aria-hidden="true">↗</span></button><span class="live"><span></span>Live preview</span></div></section>
+    <input type="file" id="png-file" accept=".png,image/png" hidden>
+    <p class="upload-note" id="upload-note" role="status">Open or drop a PNG. It keeps its original dimensions and is mapped to the C64 palette, entirely in your browser.</p>
     <div class="workspace">
-      <section class="preview-panel" aria-label="Artwork preview">
+      <section class="preview-panel" id="png-drop" aria-label="Artwork preview">
         <div class="preview-toolbar"><div><h2 id="sample-name">Night drive</h2><span id="dimensions">900 × 598</span></div><div class="view-switch" aria-label="Preview view"><button type="button" data-view="source" aria-pressed="false">Source</button><button type="button" data-view="colodore" aria-pressed="true">Colodore</button></div></div>
         <div class="screen-stage"><div class="screen" id="screen"><canvas id="rendered" aria-label="Colodore preview"></canvas><canvas id="source" aria-label="Canonical source pixels" hidden></canvas></div></div>
-        <div class="preview-footer"><span id="sample-description">A sunset skyline and neon road, drawn with C64 color indices.</span><span class="index-note">320 × 200 source</span></div>
+        <div class="preview-footer"><span id="sample-description">A sunset skyline and neon road, drawn with C64 color indices.</span><span class="index-note" id="source-dimensions">320 × 200 source</span></div>
         <div class="sample-picker" id="samples" aria-label="Sample images"></div>
       </section>
       <aside class="controls" aria-label="Display controls">
@@ -47,7 +49,7 @@
       </aside>
     </div>
     <p id="error" class="error" role="alert" hidden></p>
-    <footer class="page-footer"><span>Locally generated artwork. Colodore model by <a href="https://www.colodore.com/" target="_blank" rel="noopener">Pepto</a>.</span><span>Source view shows canonical colors. PNG export saves the rendered display.</span></footer>
+    <footer class="page-footer"><span>Locally generated artwork. Colodore model by <a href="https://www.colodore.com/" target="_blank" rel="noopener">Pepto</a>.</span><span id="source-note">Source view shows canonical colors. PNG export saves the rendered display.</span></footer>
     <noscript><p class="error">Enable JavaScript to use this display lab.</p></noscript>
   </main>
 </body>
