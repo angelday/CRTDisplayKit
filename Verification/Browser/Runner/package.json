@@ -1,0 +1,15 @@
+{
+  "name": "c64displaykit-browser-verification",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-2.0-or-later",
+  "scripts": {
+    "install:browsers": "playwright install chromium webkit",
+    "verify": "node run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  },
+  "engines": {"node": ">=22"}
+}

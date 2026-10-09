@@ -14,7 +14,7 @@ The checkout directory and project name use `C64DisplayKit`. The command-line ex
 
 The package provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
 
-The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The browser package now exports createColodoreRenderer, its indexed-image/settings contract, and version-1 configuration helpers. Its public API supports an owned or supplied canvas, independent readback snapshots, and explicit disposal, backed by real-browser original-source comparisons. Browser golden/engine coverage and a visible example are the remaining stories. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
+The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The browser package now exports createColodoreRenderer, its indexed-image/settings contract, and version-1 configuration helpers. Its public API supports an owned or supplied canvas, independent readback snapshots, and explicit disposal, backed by real-browser original-source comparisons. Cross-engine verification now runs in pinned Chromium and WebKit. WebKit matches the historical captures exactly; Chromium's historical compatibility gate remains open. The visible example is still pending. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
 
 ## Render An Indexed Image
 
@@ -187,3 +187,5 @@ Third-party code and artwork retain their own terms. The repository license does
 - [Canvas Story 1 verification](docs/CANVAS_STORY_1_VERIFICATION.md)
 - [Canvas Story 2 verification](docs/CANVAS_STORY_2_VERIFICATION.md)
 - [Canvas Story 3 verification](docs/CANVAS_STORY_3_VERIFICATION.md)
+- [Browser test runner](Verification/Browser/Runner/README.md)
+- [Canvas Story 4 verification](docs/CANVAS_STORY_4_VERIFICATION.md)

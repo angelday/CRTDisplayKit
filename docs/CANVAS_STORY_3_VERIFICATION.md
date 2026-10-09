@@ -75,3 +75,7 @@ Temporary evidence is /tmp/c64displaykit-canvas-story3-api-report.json, /tmp/c64
 ## Remaining Gates
 
 Story 4 must verify additional real browser engines and resolve or explicitly fail the existing original → historical capture compatibility gates without widening limits. Story 5 provides a visible public-API example, isolated packed-package consumer, and user checks for controls/2x/3x/revision/export interactions. There is no new user-facing example in Story 3 to manually exercise. Original-source publication terms and existing native manual acceptance remain separately recorded.
+
+## Story 4 Allocation Follow-Up
+
+This record preserves the Story 3 readback-oriented choice and evidence at that time. Subsequent real WebKit golden tests demonstrated that willReadFrequently=true changes interpolation relative to the original page's drawing output. Story 4 corrects the public wrapper/oracle to explicit false and reruns both engine/density matrices. [The current Story 4 record](CANVAS_STORY_4_VERIFICATION.md) distinguishes exact source/WebKit historical success from the remaining Chromium historical failures. No earlier success is reinterpreted as historical golden acceptance.

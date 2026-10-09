@@ -31,7 +31,7 @@ function outputCanvas(supplied) {
 export function createColodoreRenderer(options = {}) {
   requireOptions(options, ["canvas"], "renderer options");
   let canvas = outputCanvas(options.canvas);
-  let context = canvas.getContext("2d", {willReadFrequently: true});
+  let context = canvas.getContext("2d", {willReadFrequently: false});
   if (!context) throw new Error("Colodore requires a Canvas 2D output context");
   let core = null;
   let frame = null;
@@ -51,9 +51,10 @@ export function createColodoreRenderer(options = {}) {
 
     // Only valid requests allocate scratch resources or alter output. The
     // existing core owns the source Canvas topology and filter operations.
-    // This API captures a byte frame on every render. Request the stable
-    // readback-oriented Canvas path instead of an adaptive backing choice.
-    core ??= createCanvasCore({willReadFrequently: true});
+    // Preserve the original drawing path. A readback-oriented context can
+    // change interpolation, even though this API captures an owned byte frame.
+    // Explicit false also prevents read-count-driven backing changes.
+    core ??= createCanvasCore({willReadFrequently: false});
     const stage = core.render(image, settings, output);
     const pixels = stage.getContext("2d").getImageData(0, 0, size.width, size.height);
 

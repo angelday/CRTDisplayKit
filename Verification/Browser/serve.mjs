@@ -3,17 +3,15 @@
 
 import {createServer} from "node:http";
 import {readFile, writeFile} from "node:fs/promises";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath, pathToFileURL} from "node:url";
 import {resolve, extname} from "node:path";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const reportPath = process.argv[2];
-if (!reportPath) throw new Error("usage: node Verification/Browser/serve.mjs /tmp/report.json [port]");
-const port = Number(process.argv[3] ?? 8765);
 const prefixes = ["/Browser/src/", "/Verification/Browser/", "/Tests/C64DisplayKitTests/Resources/Goldens/"];
 const exactPaths = ["/ReferenceFixtures/Colodore/colodore.html", "/docs/COLODORE_SOURCE_MANIFEST.json"];
 const types = {".js": "text/javascript", ".mjs": "text/javascript", ".html": "text/html", ".json": "application/json", ".png": "image/png"};
-const server = createServer(async (request, response) => {
+export function createVerificationServer({onReport, onProgress = () => {}}) {
+  return createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     if (request.method === "POST" && ["/report", "/progress"].includes(path)) {
@@ -24,9 +22,8 @@ const server = createServer(async (request, response) => {
       }
       const data = JSON.parse(body);
       if (path === "/report") {
-        await writeFile(reportPath, JSON.stringify(data, null, 2) + "\n");
-        console.log(`Report: ${data.status}; ${data.comparisons?.length ?? 0} comparisons; ${reportPath}`);
-      } else console.log(`Progress: ${data.completed}`);
+        await onReport(data);
+      } else await onProgress(data);
       response.writeHead(200, {"Content-Type": "application/json"});
       response.end('{"saved":true}');
       return;
@@ -44,7 +41,22 @@ const server = createServer(async (request, response) => {
     response.writeHead(500); response.end(String(error));
   }
 });
-server.listen(port, "127.0.0.1", () => {
-  console.log(`Canvas core verification: http://127.0.0.1:${port}/Verification/Browser/story2.html`);
-  console.log(`Canvas API verification: http://127.0.0.1:${port}/Verification/Browser/story3.html`);
-});
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const reportPath = process.argv[2];
+  if (!reportPath) throw new Error("usage: node Verification/Browser/serve.mjs /tmp/report.json [port]");
+  const port = Number(process.argv[3] ?? 8765);
+  const server = createVerificationServer({
+    async onReport(data) {
+      await writeFile(reportPath, JSON.stringify(data, null, 2) + "\n");
+      console.log(`Report: ${data.status}; ${data.comparisons?.length ?? 0} comparisons; ${reportPath}`);
+    },
+    onProgress(data) { console.log(`Progress: ${data.completed}`); },
+  });
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`Canvas core verification: http://127.0.0.1:${port}/Verification/Browser/story2.html`);
+    console.log(`Canvas API verification: http://127.0.0.1:${port}/Verification/Browser/story3.html`);
+    console.log(`Canvas golden verification: http://127.0.0.1:${port}/Verification/Browser/story4.html`);
+  });
+}

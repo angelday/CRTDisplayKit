@@ -14,3 +14,4 @@
 - Added the initial browser indexed-image/settings contract, compatible with native version-1 configuration. The contract is also exported by the public browser package entry.
 - Added the internal Colodore VIC-II Canvas pipeline and a local real-browser checker against the original renderer. The checker preserves the original source and compares actual browser Canvas pixels.
 - The browser package now exports createColodoreRenderer for synchronous rendering to an owned or supplied canvas, independent RGBA snapshots through readback, and explicit disposal. Each render starts with public defaults and accepts the shared version-1 configuration through its settings helper.
+- Browser rendering now preserves drawing-oriented Canvas interpolation, correcting the earlier readback allocation choice. Added repeatable Chromium/WebKit tests and explicit historical-reference results.

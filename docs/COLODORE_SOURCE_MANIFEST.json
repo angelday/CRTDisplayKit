@@ -244,11 +244,11 @@
       },
       {
         "path": "Browser/src/renderer.js",
-        "sha256": "2043e720a3705952af15f1fb3a7044b9a34806f271c836dd6542248f71dbf2c6"
+        "sha256": "9308125e510ed21ce397c5b5cfb3be5be311ccc23c7a2b1f563fe7100ddf7ccf"
       }
     ],
     "sourceTerms": "New project-owned entry/lifecycle/copy wrapper; invokes the separately attributed original-derived internal core.",
-    "canvasMode": "Requests willReadFrequently=true for readback-oriented CPU Canvas allocation. Original/port comparisons use identical allocation attributes.",
+    "canvasMode": "Canvas Story 4 corrects allocation to willReadFrequently=false, preserving drawing-oriented interpolation; the previous readback=true choice changed output even in the original renderer.",
     "outputOwnership": "One stable output HTMLCanvasElement per renderer; exact byte copy from the internal stage; disposal leaves output untouched.",
     "readbackOwnership": "Independent Uint8ClampedArray snapshots of the last generated sRGB RGBA frame; output edits do not modify that frame."
   }

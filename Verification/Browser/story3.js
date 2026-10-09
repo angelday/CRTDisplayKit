@@ -11,7 +11,7 @@ const status = document.getElementById("status");
 const result = document.getElementById("result");
 const profiles = settingProfiles();
 const report = {story: 3, startedAt: new Date().toISOString(), userAgent: navigator.userAgent,
-  devicePixelRatio: devicePixelRatio, contextMode: "willReadFrequently=true", status: "running",
+  devicePixelRatio: devicePixelRatio, contextMode: "willReadFrequently=false", status: "running",
   comparisons: [], lifecycleComparisons: [], lifecycleChecks: [], coverage: {
     patterns, profiles: profiles.length, outputs, targets: ["owned", "supplied"],
     matrixExpected: 1392, goldenComparisons: 18, sequenceComparisons: 48}};
@@ -39,7 +39,7 @@ async function check(name, action) {
   }
 }
 async function oracle() {
-  const instance = await createOriginalOracle({willReadFrequently: true});
+  const instance = await createOriginalOracle({willReadFrequently: false});
   report.sourceSHA256 = instance.sourceSHA256;
   resources.push(instance);
   return instance;

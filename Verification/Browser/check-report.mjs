@@ -47,7 +47,7 @@ if (report.story === 3) {
   assert.deepEqual(report.lifecycleChecks.map((check) => check.name), expectedChecks);
   for (const check of report.lifecycleChecks) assert.equal(check.status, "passed", check.name);
   assert.equal(report.lifecycleComparisons.length, 23, "lifecycle pixel checks are incomplete");
-  assert.equal(report.contextMode, "willReadFrequently=true");
+  assert.equal(report.contextMode, "willReadFrequently=false");
   for (const target of report.coverage.targets) {
     assert.equal(report.comparisons.filter((comparison) => comparison.name.startsWith(target + "/")).length, 729, target);
   }

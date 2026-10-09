@@ -63,6 +63,8 @@ Acceptance:
 - Actual Chromium and WebKit Canvas executions are checked where available. An unavailable engine is reported as an unfulfilled engine gate, never as a pass or a silent skip. Only tested engines are documented as verified.
 - The native 31-test suite still passes; CPU/Metal behavior and fixture files remain unchanged.
 
+Story 4 implementation and exact original/port engine coverage are in place. [Its verification record](CANVAS_STORY_4_VERIFICATION.md) keeps full historical acceptance open: WebKit reproduces all captures exactly, while four Chromium pairs remain outside the unchanged maximum limit. The full strict runner correctly fails; Story 4 is not marked fully accepted from source-only success.
+
 ## Story 5: Browser Example And Local Consumer Readiness
 
 Add a small HTML example using the public API, with synthetic indexed artwork and controls for the public settings and outputs. Provide ES-module import instructions, version-1 configuration examples, output readback/export guidance, and package ownership/license notes. Validate a packed local package through a separate consumer fixture without publishing it.
@@ -87,3 +89,4 @@ Automated browser pixel tests are part of renderer verification. They do not est
 - [Canvas Story 1 verification](CANVAS_STORY_1_VERIFICATION.md)
 - [Canvas Story 2 verification](CANVAS_STORY_2_VERIFICATION.md)
 - [Canvas Story 3 verification](CANVAS_STORY_3_VERIFICATION.md)
+- [Canvas Story 4 verification](CANVAS_STORY_4_VERIFICATION.md)

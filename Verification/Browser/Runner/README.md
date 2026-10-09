@@ -1,0 +1,49 @@
+# Reproducible Browser Verification
+
+This private test-only package pins Playwright 1.62.1 and its matching Chromium/WebKit revisions. The renderer package has no Playwright dependency. Playwright and its dependencies retain their own licenses; this runner's code is GPL-2.0-or-later. No system browser, Safari remote-automation preference, or consuming application is modified.
+
+## Setup
+
+From the C64DisplayKit repository root:
+
+```sh
+npm ci --prefix Verification/Browser/Runner --ignore-scripts
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers   node Verification/Browser/Runner/node_modules/playwright/cli.js install chromium webkit
+```
+
+The example uses isolated temporary browser storage. Use the same PLAYWRIGHT_BROWSERS_PATH for installation and execution. Browser binaries are downloaded from Playwright's official distribution. The [official browser documentation](https://playwright.dev/docs/browsers) describes the version/binary relationship and distinguishes full Chromium headless mode from the separate headless shell. The runner uses full Chromium with channel chromium and real headless WebKit; it does not claim that a patched WebKit build is the user's shipping Safari app.
+
+## Full Verification
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers   node Verification/Browser/Runner/run.mjs /tmp/c64displaykit-browser-verification
+```
+
+The runner starts its own loopback server on an available port, blocks external page requests, runs the API/lifecycle and historical-golden pages in each engine at device pixel ratios 1 and 2, saves reports outside the repository, and closes the browsers/server. Reports record browser versions/revisions, user agents, context mode, and exact maximum/mean/alpha differences. Missing engines, page errors, timeout, incomplete source parity, or historical-golden failures cause a nonzero exit. No engine is silently skipped.
+
+The default command currently exits nonzero because Chromium's original and public renderers both differ from four historical PNG captures by a maximum of 5, while the unchanged limit is 4. WebKit reproduces all six historical captures exactly. Both engines pass exact original/public parity and lifecycle coverage. [The Story 4 record](../../../docs/CANVAS_STORY_4_VERIFICATION.md) keeps this unfulfilled compatibility gate explicit.
+
+## Explicit Source Gate And Saved Reports
+
+To test only faithful reproduction of the pinned original while still measuring/reporting historical differences:
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers   node Verification/Browser/Runner/run.mjs /tmp/c64displaykit-browser-source-check --source-only
+```
+
+This is an explicitly selected smaller gate, not full golden acceptance. An optional chromium or webkit argument selects one engine for development; summary.json marks incomplete required-engine coverage when the full matrix is not present.
+
+Recheck an existing complete matrix without launching browsers again:
+
+```sh
+node Verification/Browser/Runner/check-summary.mjs /tmp/c64displaykit-browser-verification/summary.json source
+node Verification/Browser/Runner/check-summary.mjs /tmp/c64displaykit-browser-verification/summary.json
+```
+
+The first command checks exact source/API gates and reports the historical failures. The second requires the full historical gate and currently fails for Chromium. Individual reports can be checked with check-report.mjs and check-goldens.mjs. Renderer or fixture changes invalidate relevant pinned-source/fixture checks rather than automatically updating reference data.
+
+## Fixtures And Limits
+
+../golden-fixtures.json records the nine existing canonical/captured PNG paths, byte hashes, dimensions, roles, credits, and separate artwork permission status. The files remain owned by the native test fixture bundle; the browser package does not include them. Captures use the explicit source profile: Hanover bars on, U-only 1084 delay, and normal revision. Historical limits remain maximum RGB <= 4, mean RGB <= 0.600, and exact alpha.
+
+The public renderer requests willReadFrequently=false to preserve drawing-oriented interpolation and avoid adaptive readback fallback. Source oracles use the same mode. Diagnostics also measure the unmodified original's default allocation and the readback-oriented mode. Browser allocation can change output; no signal math or threshold is adjusted to fit a capture.

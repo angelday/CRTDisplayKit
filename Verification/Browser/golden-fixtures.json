@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-10-09",
+  "nativeFixtureManifest": "docs/FIXTURE_MANIFEST.json",
+  "sourceHTMLSHA256": "3897d8a1ff1cf86b987f352c4ddd6915f76f9b052432741b0780ee7b961613e3",
+  "referenceSettings": {
+    "brightness": 50,
+    "contrast": 100,
+    "saturation": 50,
+    "scanLines": true,
+    "hanoverBars": true,
+    "chromaSubsampling": true,
+    "delayLine": true,
+    "delayType": "u-only-1084",
+    "chipRevision": "vicii-normal"
+  },
+  "historicalLimits": {
+    "maximumRGB": 4,
+    "meanRGB": 0.6,
+    "maximumAlpha": 0
+  },
+  "captureEngine": "Not supplied; PNG metadata contains sRGB and EXIF color-space/dimension fields, not a browser/version/backend identity.",
+  "publicCanvasMode": "willReadFrequently=false",
+  "requiredEngines": [
+    "chromium",
+    "webkit"
+  ],
+  "devicePixelRatios": [
+    1,
+    2
+  ],
+  "fixtures": [
+    {
+      "name": "strikeforce",
+      "input": {
+        "path": "Tests/C64DisplayKitTests/Resources/Goldens/strikeforce-canonical-display-input-320x200.png",
+        "sha256": "53775120b02a707b3769d0111e1f37a54dc74736ed40afb3e8fdabf12eee9ab6",
+        "byteCount": 28732,
+        "width": 320,
+        "height": 200,
+        "credit": "Prowler",
+        "role": "canonical-display-input",
+        "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+      },
+      "captures": {
+        "signal-rgb": {
+          "path": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-strikeforce-display-rgb-320x200.png",
+          "sha256": "2e9a51e9ea2e7191646039e75db275556355dcb99f353e3ee99b82595d7ae09f",
+          "byteCount": 68677,
+          "width": 320,
+          "height": 200,
+          "credit": "Prowler",
+          "role": "pepto-signal-rgb",
+          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        },
+        "presentation-3x": {
+          "path": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-strikeforce-900x598.png",
+          "sha256": "4909ed15d06456e1eeaca4405f54eb9f7e0b83ddf28c8af87bb7bd36b82d6287",
+          "byteCount": 656587,
+          "width": 900,
+          "height": 598,
+          "credit": "Prowler",
+          "role": "pepto-presentation",
+          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        }
+      }
+    },
+    {
+      "name": "deus-ex-machina-intro",
+      "input": {
+        "path": "Tests/C64DisplayKitTests/Resources/Goldens/deus-ex-machina-intro-canonical-display-input-320x200.png",
+        "sha256": "07c7aa40cfebbb01148afde973a0bc32ade963f804d56f3eba052b5e83fe444f",
+        "byteCount": 19260,
+        "width": 320,
+        "height": 200,
+        "credit": "DeeKay",
+        "role": "canonical-display-input",
+        "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+      },
+      "captures": {
+        "signal-rgb": {
+          "path": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-display-rgb-320x200.png",
+          "sha256": "54ebde0df55643d0ff81ccdea60460a22613cb419a44ce9cf05c033d11ac4849",
+          "byteCount": 58797,
+          "width": 320,
+          "height": 200,
+          "credit": "DeeKay",
+          "role": "pepto-signal-rgb",
+          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        },
+        "presentation-3x": {
+          "path": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-900x598.png",
+          "sha256": "74a5bf041ccde7a9bdeb93b9c04f03bb5109b4f642265f0420a42775dfd3db90",
+          "byteCount": 447247,
+          "width": 900,
+          "height": 598,
+          "credit": "DeeKay",
+          "role": "pepto-presentation",
+          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        }
+      }
+    },
+    {
+      "name": "chroma-stress",
+      "input": {
+        "path": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-canonical.png",
+        "sha256": "7171daa56fb891cd749ddffa65d4695f40dfa407a557975c681c7d5ef8ccbfa2",
+        "byteCount": 1302,
+        "width": 320,
+        "height": 200,
+        "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
+        "role": "synthetic-canonical-input",
+        "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+      },
+      "captures": {
+        "signal-rgb": {
+          "path": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-display-rgb-320x200.png",
+          "sha256": "06ae42b47f9e6730eb69eb45c82432980116e3d34ff2aa8955b1717396613149",
+          "byteCount": 4793,
+          "width": 320,
+          "height": 200,
+          "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
+          "role": "pepto-signal-rgb",
+          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        },
+        "presentation-3x": {
+          "path": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-900x598.png",
+          "sha256": "96caaa680156a1aeee9a532b79b5e6c71a5746f45740a4bc638f1bf67502ceaa",
+          "byteCount": 124516,
+          "width": 900,
+          "height": 598,
+          "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
+          "role": "pepto-presentation",
+          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        }
+      }
+    }
+  ]
+}

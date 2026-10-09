@@ -39,7 +39,7 @@ readback() returns {width, height, rgba}, with an owned Uint8ClampedArray contai
 
 dispose() is idempotent. It resets/releases the nine internal scratch canvases and drops the cached frame/output references. It leaves the output element, its dimensions, and its last visible pixels in place. render and readback after disposal throw; create a new renderer to resume. There is no scheduling to stop.
 
-The public API requests readback-oriented Canvas contexts with willReadFrequently=true because every render produces an owned byte frame. The browser controls the underlying implementation of that hint. Original/port parity is tested in the same engine and allocation mode; exact equivalence to historical captures or every browser engine is not claimed. The internal core's source-default and drawing-oriented diagnostics remain separate verification paths. The public configuration contains no Canvas allocation option.
+The public API requests drawing-oriented Canvas contexts with willReadFrequently=false to preserve the original interpolation, while still capturing an owned byte frame on every render. Story 4 corrected the earlier readback-oriented choice after WebKit golden comparisons demonstrated that it changed output. The browser controls the underlying implementation of that hint. Original/port parity is tested in the same engine and allocation mode; exact equivalence to historical captures or every browser engine is not claimed. The internal core's source-default and drawing-oriented diagnostics remain separate verification paths. The public configuration contains no Canvas allocation option.
 
 ## Data Contract
 
@@ -109,4 +109,8 @@ Open http://127.0.0.1:8765/Verification/Browser/story3.html, wait for the result
 node Verification/Browser/check-report.mjs /tmp/c64displaykit-canvas-story3-report.json
 ```
 
-The public suite checks 1,458 exact original/port comparisons across owned and supplied output canvases, plus snapshot/context/lifecycle pixel checks and nine lifecycle gates. The original uses the same readback-oriented Canvas attributes as the public API. [Story 3 verification](../docs/CANVAS_STORY_3_VERIFICATION.md) records the actual engine and results. This automated page is not the upcoming visible example or user interaction acceptance.
+The public suite checks 1,458 exact original/port comparisons across owned and supplied output canvases, plus snapshot/context/lifecycle pixel checks and nine lifecycle gates. The original uses the same drawing-oriented Canvas attributes as the public API. [Story 3 verification](../docs/CANVAS_STORY_3_VERIFICATION.md) records the actual engine and results. This automated page is not the upcoming visible example or user interaction acceptance.
+
+## Cross-Engine And Historical Golden Verification
+
+[The pinned test runner](../Verification/Browser/Runner/README.md) executes actual Chromium and WebKit at 1x/2x device density without changing the renderer's runtime dependencies. Both engines reproduce the pinned original exactly. WebKit also matches all historical PNGs exactly; Chromium retains four historical-capture comparisons outside the unchanged maximum-difference limit. The full strict command fails for those differences, while the explicitly selected source-only gate passes. [Story 4 verification](../docs/CANVAS_STORY_4_VERIFICATION.md) records the results and keeps full historical acceptance open.
