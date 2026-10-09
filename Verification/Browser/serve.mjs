@@ -45,5 +45,6 @@ const server = createServer(async (request, response) => {
   }
 });
 server.listen(port, "127.0.0.1", () => {
-  console.log(`Canvas verification: http://127.0.0.1:${port}/Verification/Browser/story2.html`);
+  console.log(`Canvas core verification: http://127.0.0.1:${port}/Verification/Browser/story2.html`);
+  console.log(`Canvas API verification: http://127.0.0.1:${port}/Verification/Browser/story3.html`);
 });

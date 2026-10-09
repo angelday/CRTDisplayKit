@@ -1,6 +1,6 @@
 # Browser Source Notices
 
-The contract, verification harness, and integration code authored for C64DisplayKit are GPL-2.0-or-later, Copyright (C) 2026 Jozsef Schaffer. The repository's LICENSE contains the GNU GPL version 2 text; recipients may use a later version under the project grant.
+The public entry/lifecycle wrapper (src/index.js and src/renderer.js), contract, verification harness, and integration code authored for C64DisplayKit are GPL-2.0-or-later, Copyright (C) 2026 Jozsef Schaffer. The repository's LICENSE contains the GNU GPL version 2 text; recipients may use a later version under the project grant.
 
 Browser/src/internal/colodore-canvas-core.js adapts the VIC-II rendering functions from Pepto's https://www.colodore.com/ page, using the pinned July 24, 2026 HTML. Its original palette/signal/gamma/Canvas pipeline retains that provenance. No source-code license was found in the supplied HTML. The GPL grant for project-owned code does not grant rights to the original material, and original-code distribution terms remain unresolved. The source header and docs/COLODORE_SOURCE_MANIFEST.json record this distinction.
 

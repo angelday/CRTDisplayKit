@@ -66,3 +66,12 @@ test("the derived core retains pinned source spans and separate original terms",
     assert.equal(createHash("sha256").update(span).digest("hex"), range.sha256, range.role);
   }
 });
+
+test("public wrapper provenance matches the shipped entry and renderer files", () => {
+  assert.equal(manifest.publicAPI.license, "GPL-2.0-or-later");
+  for (const file of manifest.publicAPI.files) {
+    const bytes = readFileSync(new URL(file.path, root));
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), file.sha256, file.path);
+    assert.match(bytes.toString("utf8"), /SPDX-License-Identifier: GPL-2\.0-or-later/);
+  }
+});

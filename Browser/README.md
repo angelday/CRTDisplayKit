@@ -1,8 +1,8 @@
 # C64DisplayKit Canvas Port
 
-This private ES-module package is the browser portion of C64DisplayKit. Story 1 established the data contract. Story 2 adds an internal VIC-II Canvas core and real-browser comparisons with the pinned original. The reusable public renderer API follows in Story 3 of [the five-story plan](../docs/CANVAS_PORT_PLAN.md); only the contract is currently exported.
+This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer and its indexed-image/settings contract. It has no page-library dependencies and performs no playback or rendering scheduling. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, pending browser golden work, and upcoming example.
 
-Requirements for contract tests: Node.js 22 or later. Runtime contract code uses standard JavaScript and has no dependencies or DOM access. The Node minimum is a test-tool requirement, not a claim about browser compatibility.
+The renderer requires a browser document and HTML Canvas 2D. Importing the package creates no DOM state; Node can use its data contract. Requirements for Node tests: Node.js 22 or later. The Node minimum is a test-tool requirement, not a claim about browser compatibility.
 
 ```sh
 cd Browser
@@ -11,7 +11,37 @@ npm test
 
 No npm install is needed: there are no dependencies. No package is published and the package remains private. Its initial 0.1.0 manifest version is independent of the native library or a consuming app's version.
 
-## Current Data Contract
+## Public Renderer
+
+Use the package entry with a bundler/import map, or import its ES-module file directly from a locally served checkout:
+
+```js
+import {createColodoreRenderer} from "./src/index.js";
+
+const renderer = createColodoreRenderer();
+const image = {width: 320, height: 200, indices: new Uint8Array(320 * 200)};
+const canvas = renderer.render(image); // 900x598, public default settings
+// Append canvas where your application wants it displayed.
+
+renderer.render(image, {
+  output: "presentation-2x",
+  settings: {brightness: 55, scanLines: false},
+});
+const {width, height, rgba} = renderer.readback();
+renderer.dispose();
+```
+
+createColodoreRenderer({canvas}) accepts a caller-owned HTMLCanvasElement; omit it to create a detached output element. A real iframe-owned canvas is accepted. The same element is returned from every successful render, including output mode changes. The renderer owns its 2D rendering state while drawing; each successful render resets output dimensions, transforms, clipping, alpha, and compositing before an exact byte copy. DOM placement, ID, data attributes, and CSS remain caller-owned. Use a distinct output canvas for each independent renderer.
+
+render(image, {settings?, output?}) is synchronous. It snapshots and validates the indexed input, settings, and output mode before changing the supplied canvas. Each call begins with public defaults; omitted settings do not inherit a previous render. The default output is presentation-3x. No page IDs, sliders, remote images, gallery state, or animation loop are required.
+
+readback() returns {width, height, rgba}, with an owned Uint8ClampedArray containing the last generated opaque sRGB RGBA frame. Repeated snapshots do not share bytes. Subsequent renders, input mutation, output-canvas edits, and mutation of another snapshot do not alter a held snapshot. Editing the output canvas also does not alter the renderer's last generated frame. readback before the first render throws.
+
+dispose() is idempotent. It resets/releases the nine internal scratch canvases and drops the cached frame/output references. It leaves the output element, its dimensions, and its last visible pixels in place. render and readback after disposal throw; create a new renderer to resume. There is no scheduling to stop.
+
+The public API requests readback-oriented Canvas contexts with willReadFrequently=true because every render produces an owned byte frame. The browser controls the underlying implementation of that hint. Original/port parity is tested in the same engine and allocation mode; exact equivalence to historical captures or every browser engine is not claimed. The internal core's source-default and drawing-oriented diagnostics remain separate verification paths. The public configuration contains no Canvas allocation option.
+
+## Data Contract
 
 ```js
 import {
@@ -30,10 +60,10 @@ const image = createIndexedImage({
 const settings = normalizeSettings({brightness: 55});
 const referenceSettings = normalizeSettings(COLODORE_REFERENCE_SETTINGS);
 const outputSize = outputDimensions("presentation-3x");
-// These are prepared inputs/settings only. The public renderer API follows in Story 3.
+// The same data helpers are exported from ./src/index.js.
 ```
 
-Input contains exactly 64,000 canonical indices 0...15 in row-major order. createIndexedImage snapshots the caller's bytes. Its returned indices remain a mutable typed array; a future renderer will snapshot inputs at its boundary. The first port accepts expanded 320x200 opaque display input; 160x200 cell expansion, arbitrary geometry, and RGB mapping are separate concerns.
+Input contains exactly 64,000 canonical indices 0...15 in row-major order. createIndexedImage snapshots the caller's bytes. Its returned indices remain a mutable typed array; render also snapshots inputs at its boundary. The first port accepts expanded 320x200 opaque display input; 160x200 cell expansion, arbitrary geometry, and RGB mapping are separate concerns.
 
 normalizeSettings accepts partial camelCase settings, rejects unknown keys and invalid types/ranges, and returns a frozen settings object. Public defaults match native DisplayKit: Hanover bars off and full-chroma delay. COLODORE_REFERENCE_SETTINGS enables Hanover bars and U-only 1084 delay to match the original page/captures. Other public settings are brightness/contrast/saturation 0...100, scanLines, chromaSubsampling, delayLine, and chipRevision vicii-normal|vicii-first.
 
@@ -41,7 +71,7 @@ settingsFromConfiguration accepts the complete version-1 native JSON schema; con
 
 ## Source And License
 
-The contract and tests are new GPL-2.0-or-later project code. The internal renderer adapts Pepto's original VIC-II code and retains its separate attribution and unresolved source terms. [NOTICE.md](NOTICE.md) distinguishes those terms from the project grant; package metadata points to that notice. The pinned HTML and artwork stay outside the package's files list. [The source audit](../docs/COLODORE_CANVAS_SOURCE_AUDIT.md) records the extraction boundary and browser-specific behavior to preserve.
+The public entry/wrapper, contract, and tests are new GPL-2.0-or-later project code. The internal renderer adapts Pepto's original VIC-II code and retains its separate attribution and unresolved source terms. [NOTICE.md](NOTICE.md) distinguishes those terms from the project grant; package metadata points to that notice. The pinned HTML and artwork stay outside the package's files list. [The source audit](../docs/COLODORE_CANVAS_SOURCE_AUDIT.md) records the extraction boundary and browser-specific behavior to preserve.
 
 ## Internal Canvas Verification
 
@@ -64,3 +94,19 @@ The server binds only to loopback and serves verification code, the pinned refer
 Default execution preserves the original context attributes, pipeline, and RGB-stage/display topology. Optional diagnostic pages use ?mode=cpu (willReadFrequently=true) or ?mode=drawing (willReadFrequently=false) identically in the original and port. These are internal test settings, not public display configuration keys. Canvas allocation hints can change sampling/compositing results, so comparisons are exact within an engine/mode and historical capture metrics are reported separately.
 
 The 729-comparison suite covers four synthetic inputs, 58 setting profiles, three output modes, three existing artwork inputs, and consecutive renders with scanlines/settings/size changes. Its primary gate requires exact RGBA against the original. The six original → historical PNG comparisons are baseline measurements; discrepancies stay explicit for the later browser-golden story and do not broaden its thresholds. [The Story 2 record](../docs/CANVAS_STORY_2_VERIFICATION.md) records tested engine versions and limits.
+
+## Public API Verification
+
+From the repository root, serve the Story 3 page and save its report:
+
+```sh
+node Verification/Browser/serve.mjs /tmp/c64displaykit-canvas-story3-report.json 8765
+```
+
+Open http://127.0.0.1:8765/Verification/Browser/story3.html, wait for the result, then run:
+
+```sh
+node Verification/Browser/check-report.mjs /tmp/c64displaykit-canvas-story3-report.json
+```
+
+The public suite checks 1,458 exact original/port comparisons across owned and supplied output canvases, plus snapshot/context/lifecycle pixel checks and nine lifecycle gates. The original uses the same readback-oriented Canvas attributes as the public API. [Story 3 verification](../docs/CANVAS_STORY_3_VERIFICATION.md) records the actual engine and results. This automated page is not the upcoming visible example or user interaction acceptance.

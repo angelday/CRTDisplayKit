@@ -67,7 +67,7 @@ function palettes(settings) {
   return {plain, even, odd};
 }
 
-// Internal only in Story 2. There is no package renderer export yet.
+// The public wrapper owns its output; this core owns only scratch canvases.
 export function createCanvasCore({willReadFrequently = null} = {}) {
   function buffer(width, height) {
     const canvas = document.createElement("canvas");
@@ -88,7 +88,10 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
   const maskScaled = buffer(320, 399);
   const display = buffer(300, 150);
 
+  let disposed = false;
+
   function render(input, settingsInput, output) {
+    if (disposed) throw new Error("Colodore Canvas core is disposed");
     // Invalid input cannot partially overwrite an earlier render.
     const image = createIndexedImage(input);
     const settings = normalizeSettings(settingsInput);
@@ -176,5 +179,15 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
     return output === "signal-rgb" ? rgbContext.canvas : display.canvas;
   }
 
-  return {render};
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const context of [yContext, uContext, vContext, uScaled, vScaled,
+      rgbContext, maskContext, maskScaled, display]) {
+      context.canvas.width = 0;
+      context.canvas.height = 0;
+    }
+  }
+
+  return {render, dispose};
 }

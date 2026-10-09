@@ -184,7 +184,7 @@
   "extractions": [
     {
       "path": "Browser/src/internal/colodore-canvas-core.js",
-      "sha256": "f638da69a0f8d47faf10489a0d8f7f2677320d68ff4cef2b9ff31319279d1eae",
+      "sha256": "61dd0e92aba5155afd5d1ccceaa8cff75de6f42faed0c8e6731ff3989f055614",
       "originalAuthor": "Pepto",
       "adaptationAuthor": "Jozsef Schaffer",
       "recordedOn": "2026-10-09",
@@ -228,8 +228,28 @@
         "Replaced hexadecimal row parsing and fixed-width replication with already-expanded canonical Uint8Array input.",
         "Removed VIC-I/TED branches, swatch drawing, unused resultrgb, page startup, gallery, sliders, legacy HiDPI helpers, and palette file exporters.",
         "Default context creation retains original Canvas attributes and RGB-stage/display topology; signal readback returns the RGB stage while presentation still executes.",
-        "Test-only internal allocation option permits explicit readback/drawing diagnostics; the default has no willReadFrequently override."
+        "Test-only internal allocation option permits explicit readback/drawing diagnostics; the default has no willReadFrequently override.",
+        "Canvas Story 3 adds idempotent scratch-canvas disposal and a disposed guard; rendering operations and default context topology are unchanged."
       ]
     }
-  ]
+  ],
+  "publicAPI": {
+    "recordedOn": "2026-10-09",
+    "author": "Jozsef Schaffer",
+    "license": "GPL-2.0-or-later",
+    "files": [
+      {
+        "path": "Browser/src/index.js",
+        "sha256": "4eed155c298ceb4c942c3a3c62c1e91d2661c9a9f6dc1bb2b55ac04f6277b1fb"
+      },
+      {
+        "path": "Browser/src/renderer.js",
+        "sha256": "2043e720a3705952af15f1fb3a7044b9a34806f271c836dd6542248f71dbf2c6"
+      }
+    ],
+    "sourceTerms": "New project-owned entry/lifecycle/copy wrapper; invokes the separately attributed original-derived internal core.",
+    "canvasMode": "Requests willReadFrequently=true for readback-oriented CPU Canvas allocation. Original/port comparisons use identical allocation attributes.",
+    "outputOwnership": "One stable output HTMLCanvasElement per renderer; exact byte copy from the internal stage; disposal leaves output untouched.",
+    "readbackOwnership": "Independent Uint8ClampedArray snapshots of the last generated sRGB RGBA frame; output edits do not modify that frame."
+  }
 }

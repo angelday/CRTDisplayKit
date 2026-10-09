@@ -6,6 +6,7 @@
   "description": "C64DisplayKit Colodore Canvas port",
   "license": "SEE LICENSE IN NOTICE.md",
   "exports": {
+    ".": "./src/index.js",
     "./contract": "./src/contract.js"
   },
   "files": [

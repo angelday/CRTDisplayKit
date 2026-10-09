@@ -50,6 +50,8 @@ Acceptance:
 - readback snapshots survive subsequent renders. dispose is idempotent, drops scratch resources, and rejects later rendering without removing the caller's canvas from its document.
 - Importing the package does not access document or create a canvas until a renderer is requested. Node can still use the data contract without a DOM.
 
+Story 3 implementation and automated API gates are complete; [its verification record](CANVAS_STORY_3_VERIFICATION.md) records owned/supplied output parity, lifecycle checks, and the deliberate readback-oriented public Canvas mode. Historical capture compatibility and additional engines remain Story 4 gates.
+
 ## Story 4: Package-Owned Browser Golden Verification
 
 Add reproducible real-browser test execution and a fixture manifest tied to the existing package-owned canonical PNGs and Pepto captures. Exercise the public API against the original harness and the existing captures. Record browser engines/versions, exact comparison counts, observed maximum/mean differences, and separate signal/presentation results. Store generated reports and outputs outside tracked sources.
@@ -84,3 +86,4 @@ Automated browser pixel tests are part of renderer verification. They do not est
 - [Original-source manifest](COLODORE_SOURCE_MANIFEST.json)
 - [Canvas Story 1 verification](CANVAS_STORY_1_VERIFICATION.md)
 - [Canvas Story 2 verification](CANVAS_STORY_2_VERIFICATION.md)
+- [Canvas Story 3 verification](CANVAS_STORY_3_VERIFICATION.md)
