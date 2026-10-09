@@ -579,7 +579,7 @@ private struct MetalOutputResourceKey: Hashable {
 }
 
 private extension MTLComputeCommandEncoder {
-    func setC64Bytes<T>(_ value: T, index: Int) {
+    func setC64Bytes<T: BitwiseCopyable>(_ value: T, index: Int) {
         var mutableValue = value
         setBytes(&mutableValue,
                  length: MemoryLayout<T>.stride,

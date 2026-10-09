@@ -62,6 +62,8 @@ AppKit image helpers remain available for native compatibility. The renderer sta
 
 `C64ImageImportAnalyzer.analyze(rgba:width:height:)` accepts decoded RGBA pixels. Canonical palette input returns an indexed image directly; other input with up to 16 visible colors produces a deterministic mapping proposal that callers can accept or revise. Partial transparency and images with more than 16 visible colors are rejected. Fully transparent pixels are tracked separately from the canonical index plane; the opaque CRT renderer has no alpha-mask input.
 
+`C64RGBColor`, `C64SourceColorMapping`, and `C64PaletteMappingProposal` are immutable, checked `Sendable` values, so callers can prepare mappings in a background task and transfer the result to their UI. Callers retain responsibility for decoding images and synchronizing mutable renderer sessions.
+
 `C64IndexedPNGEncoder.encode` writes canonical indexed PNG data, with a separate overload for a binary transparency mask. `C64DisplaySettings.displayPalette()` returns the 16 calibrated colors before image-dependent display effects.
 
 ## Metal Shader Resources

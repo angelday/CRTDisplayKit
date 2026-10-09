@@ -3,7 +3,7 @@
 
 import Foundation
 
-public struct C64RGBColor: Equatable, Hashable {
+public struct C64RGBColor: Equatable, Hashable, Sendable {
     public let r: UInt8
     public let g: UInt8
     public let b: UInt8
@@ -15,7 +15,7 @@ public struct C64RGBColor: Equatable, Hashable {
     }
 }
 
-public struct C64SourceColorMapping: Equatable {
+public struct C64SourceColorMapping: Equatable, Sendable {
     public let sourceColor: C64RGBColor
     public let targetIndex: UInt8
 
@@ -30,7 +30,7 @@ public enum C64ImageImportAnalysis: Equatable {
     case needsMapping(C64PaletteMappingProposal)
 }
 
-public struct C64PaletteMappingProposal: Equatable {
+public struct C64PaletteMappingProposal: Equatable, Sendable {
     public let width: Int
     public let height: Int
     public let rgba: [UInt8]

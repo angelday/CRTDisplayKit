@@ -53,3 +53,9 @@ All five native stories now have their implementation and automated checks recor
 The checkout directory was renamed to `C64DisplayKit`, preserving its Git directory and all uncommitted work. Local checkout paths and consumer package references now use that spelling. The executable remains `c64displaykit`; SwiftPM's dependency identity is also normalized to lowercase, so `.product(package: "c64displaykit")` remains correct. Original source-path provenance, reverse-DNS identifiers, and recorded temporary log names keep their actual spellings.
 
 After the rename, a fresh Release build/test in `/tmp/c64displaykit-case-build` passed all 31 XCTest cases with no skips. The separate native lab compiled from the renamed checkout, and a fresh signed consumer Release build succeeded against the capitalized local dependency path. No app was launched, and the existing manual acceptance gates remain pending.
+
+## Compiler Warning Follow-Up
+
+Immutable `C64RGBColor`, `C64SourceColorMapping`, and `C64PaletteMappingProposal` now have checked `Sendable` conformance for background import preparation. No unchecked conformance was added. The private Metal constant-upload helper now requires `BitwiseCopyable`, matching its existing UInt32 and Float arguments without changing layout, shader input, or rendering math. The native source manifest records both changes.
+
+`swift test --scratch-path /tmp/c64displaykit-case-build -c release` passed all 31 XCTest cases with zero failures and no skips after these changes, including the five GPU-execution tests. No package compiler warnings were emitted. A consuming application's signed Release compilation passed, with its detailed source-warning and project-setting verification retained in that consumer's repository. No app was launched for manual testing; the existing runtime gates remain user-owned.

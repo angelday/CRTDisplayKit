@@ -44,7 +44,8 @@
       "sourceSHA256": "36a533a7875bf177621ced5bcb7ed601e9d97349742540d41e2aa91ed04f6886",
       "originalNotices": "No file-level copyright or license notice present.",
       "changes": [
-        "Added SPDX and copyright header; no source notices removed."
+        "Added SPDX and copyright header; no source notices removed.",
+        "Added checked Sendable conformance to immutable RGB colors, source-color mappings, and palette proposals for background import preparation."
       ]
     },
     {
@@ -64,7 +65,8 @@
       "changes": [
         "Added SPDX and copyright header; no source notices removed.",
         "Default shader bundle uses Bundle.module; removed obsolete framework bundle token.",
-        "Loads a supplied default.metallib when present; otherwise compiles bundled shader source at renderer initialization."
+        "Loads a supplied default.metallib when present; otherwise compiles bundled shader source at renderer initialization.",
+        "Constrained constant uploads to BitwiseCopyable values; scalar layout and uploaded bytes are unchanged."
       ]
     },
     {

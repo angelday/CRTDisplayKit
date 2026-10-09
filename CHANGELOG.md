@@ -10,3 +10,4 @@
 - Added a package-owned golden test suite for Colodore rendering, Metal textures and sessions, import mapping, and indexed PNG output. Run it with `swift test` on a Mac with Metal available.
 - Added the `c64displaykit` command-line tool for PNG mapping, CRT export, palette swatches, and JSON configuration. The versioned configuration is also available through the library API.
 - Added the native Colodore Lab example for inspecting fixtures, calibration, CPU/Metal output, and differences against captured references. Build its local app bundle with `Scripts/build-colodore-lab.sh`.
+- Immutable RGB colors, source-color mappings, and palette proposals now support transfer between tasks through checked `Sendable` conformance.

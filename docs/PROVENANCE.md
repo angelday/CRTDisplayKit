@@ -14,7 +14,7 @@ Incoming native implementation materials must retain their original notices. The
 
 The [native source manifest](NATIVE_SOURCE_MANIFEST.json) records the eight incorporated files, their source revision and SHA-256 hashes, their package destinations, original notice inventory, and packaging changes. These files contain the supplied native implementation by Jozsef Schaffer; no file-level license or copyright notice was present in them. The repository GPL-2.0-or-later grant is recorded in the added source headers, with the original source revision retained for provenance. The Swift implementations follow Pepto's Colodore model; the website JavaScript itself has not been copied.
 
-Seven implementation bodies, including the shader source, are unchanged beyond the new headers. The Metal renderer replaces framework bundle lookup with package-owned resources and adds shader-source compilation at initialization. The synthetic verification consumer is new project-owned code and generates its input without artwork assets.
+The original implementation bodies, including the shader source, retain their rendering and mapping behavior. The Metal renderer replaces framework bundle lookup with package-owned resources and adds shader-source compilation at initialization. A compiler-warning follow-up adds checked Sendable conformance to immutable import values and constrains the Metal constant-upload helper to BitwiseCopyable values; these changes are recorded in the native source manifest. The synthetic verification consumer is new project-owned code and generates its input without artwork assets.
 
 ## Tests And Fixtures Added In Story 3
 
