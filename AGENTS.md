@@ -4,7 +4,7 @@
 
 This is the independent C64DisplayKit project. Read README.md, docs/EXTRACTION_PLAN.md, docs/PROVENANCE.md, and the latest story verification record before changing behavior. Preserve the established indexed image contract, calibration defaults, output geometry, byte boundaries, and rendering order when bringing native implementations into the package.
 
-Complete only the authorized story. Each story must leave a buildable, reviewable result and a verification record that distinguishes checks performed from work still pending. Pepto's JavaScript canvas work starts after the native stories. Do not add VICE or another renderer as part of these stories.
+Complete only the authorized story. Each story must leave a buildable, reviewable result and a verification record that distinguishes checks performed from work still pending. For the Canvas port, also read docs/CANVAS_PORT_PLAN.md and docs/COLODORE_CANVAS_SOURCE_AUDIT.md. Its original source fixture is ReferenceFixtures/Colodore/colodore.html; preserve it byte-for-byte and retain its separate provenance. Do not add VICE or another renderer as part of these stories.
 
 ## Package Boundaries
 
@@ -31,6 +31,8 @@ Complete only the authorized story. Each story must leave a buildable, reviewabl
 - The user owns manual app testing unless explicitly asking the agent to perform it. Do not launch an app or open built products merely to supplement a compile check.
 - Compilation verifies code and packaging, not interactions. Report specific manual checks relevant to the story, including output modes, calibration, chip revision, animation updates, import, and export where applicable.
 - Fix build/test failures caused by or exposed by the work. Record environmental limitations accurately and do not claim behavioral parity from an empty-module build.
+
+- Browser contract tests run with `node --test Browser/test/*.test.js`; no dependency install is needed. Rendering stories additionally require actual browser Canvas pixel comparisons against the pinned original implementation. Node syntax/data tests or a mocked Canvas do not establish renderer parity. Record unavailable browser engines and manual example gates explicitly.
 
 ## Licensing And Provenance
 

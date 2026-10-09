@@ -154,3 +154,7 @@ python3 Verification/CLI/verify_cli.py "$cli_bin" --output-directory /tmp/c64dis
 The CLI checker uses Python 3's standard library and never invokes `--preview`. It checks indexed and rendered output, palette/configuration, override precedence, transparency and rejection paths, and import samples. `--reference-executable` optionally compares exported pixels and defaults with a supplied reference binary. The generated verification.json records the cases and pixel hashes.
 
 `Scripts/pepto-colodore-capture-selected.js` captures the currently selected VIC-II image on colodore.com. `Scripts/colodore-inject-chroma-stress.js` lets the user select the synthetic canonical PNG and capture the original site's signal and presentation output. Their file headers describe the manual DevTools workflow. Preserve raw captures and settings when updating fixtures; helper syntax checks do not verify a live browser capture. These helpers do not contain a packaged copy of Pepto's renderer.
+
+## Browser Canvas Port
+
+[Browser/README.md](Browser/README.md) documents the initial ES-module data contract and its dependency-free Node tests. It shares the existing version-1 configuration schema and public defaults. The first Canvas implementation is limited to expanded 320x200 canonical input with signal RGB and 2x/3x presentation outputs. Renderer extraction and real-browser comparisons follow [the Canvas plan](docs/CANVAS_PORT_PLAN.md); no browser rendering API is available in Story 1.

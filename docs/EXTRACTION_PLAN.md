@@ -85,4 +85,4 @@ For each story, record the date, relevant starting state, concrete changes, exac
 
 ## Deferred Work
 
-After the native stories, package Pepto's VIC-II canvas renderer behind a clean browser interface, with its own original-source comparisons and documented provenance. WebGPU and VICE implementation are outside these five stories.
+The next work is [the five-story Colodore Canvas port](CANVAS_PORT_PLAN.md), starting with an independently owned source baseline and browser data contract, then original-renderer comparisons, a reusable interface, browser goldens, and a local example. WebGPU and VICE implementation remain deferred. Native manual acceptance remains tracked separately.

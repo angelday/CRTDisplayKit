@@ -1,6 +1,6 @@
 # C64DisplayKit
 
-C64DisplayKit is an independent macOS library for rendering canonical Commodore 64 color indices through the Colodore display model.
+C64DisplayKit is an independent project for rendering canonical Commodore 64 color indices through the Colodore display model. Its native macOS library is available; its browser Canvas port is in progress.
 
 Its rendering contract is:
 
@@ -14,7 +14,7 @@ The checkout directory and project name use `C64DisplayKit`. The command-line ex
 
 The package provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
 
-The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. Pepto's JavaScript canvas renderer follows the native stories. No browser or VICE implementation is included.
+The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The Colodore Canvas port has started with a private browser data-contract package and a pinned original-source fixture. A browser renderer is not available yet. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
 
 ## Render An Indexed Image
 
@@ -122,7 +122,7 @@ The golden suite passed in Debug and isolated Release on Apple M1. With the shar
 | Non-visual import analysis, palette mapping, and indexed PNG encoding | C64DisplayKit |
 | Renderer configuration, CLI, golden tests, and renderer examples | C64DisplayKit |
 | Application UI, documents, import review, and playback scheduling | Consuming applications |
-| Future browser package and Colodore canvas renderer | C64DisplayKit |
+| Browser contract and Colodore Canvas port | C64DisplayKit |
 
 The dependency direction is consuming application → C64DisplayKit. The library builds independently; consumers can use a local Swift package dependency during development. The public interface and releases belong to this project.
 
@@ -140,6 +140,9 @@ Scripts/                           Lab bundle builder and reference capture help
 Tests/C64DisplayKitTests/           Golden and configuration tests with PNG resources
 Verification/NativePackageProbe/    Separate synthetic package consumer
 Verification/CLI/                   Non-UI CLI compatibility checker
+Browser/                            Private browser contract and Canvas-port tests
+ReferenceFixtures/Colodore/         Pinned original HTML, excluded from runtime resources
+Verification/Browser/               Native/browser configuration compatibility check
 AGENTS.md                           Repository working agreement
 CHANGELOG.md                        Library changes
 LICENSE                             Official GNU GPL version 2 text
@@ -178,3 +181,7 @@ Third-party code and artwork retain their own terms. The repository license does
 - [Story 4 verification](docs/STORY_4_VERIFICATION.md)
 - [Consumer integration guide](docs/CONSUMER_INTEGRATION.md)
 - [Story 5 verification](docs/STORY_5_VERIFICATION.md)
+- [Colodore Canvas port plan](docs/CANVAS_PORT_PLAN.md)
+- [Canvas source audit](docs/COLODORE_CANVAS_SOURCE_AUDIT.md)
+- [Original Colodore source manifest](docs/COLODORE_SOURCE_MANIFEST.json)
+- [Canvas Story 1 verification](docs/CANVAS_STORY_1_VERIFICATION.md)

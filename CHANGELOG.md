@@ -11,3 +11,4 @@
 - Added the `c64displaykit` command-line tool for PNG mapping, CRT export, palette swatches, and JSON configuration. The versioned configuration is also available through the library API.
 - Added the native Colodore Lab example for inspecting fixtures, calibration, CPU/Metal output, and differences against captured references. Build its local app bundle with `Scripts/build-colodore-lab.sh`.
 - Immutable RGB colors, source-color mappings, and palette proposals now support transfer between tasks through checked `Sendable` conformance.
+- Added the initial browser indexed-image/settings contract, compatible with native version-1 configuration. The Canvas renderer follows in later stories.

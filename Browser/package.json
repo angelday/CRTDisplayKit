@@ -1,0 +1,16 @@
+{
+  "name": "@c64displaykit/canvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "C64DisplayKit Colodore Canvas port",
+  "license": "GPL-2.0-or-later",
+  "exports": {
+    "./contract": "./src/contract.js"
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {"node": ">=22"}
+}

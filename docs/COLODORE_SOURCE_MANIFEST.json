@@ -1,0 +1,184 @@
+{
+  "sourceURL": "https://www.colodore.com/",
+  "archivedAt": "2026-07-24 10:44:06 CEST",
+  "recordedOn": "2026-10-09",
+  "author": "Pepto",
+  "fixturePath": "ReferenceFixtures/Colodore/colodore.html",
+  "sha256": "3897d8a1ff1cf86b987f352c4ddd6915f76f9b052432741b0780ee7b961613e3",
+  "byteCount": 58001,
+  "licenseStatus": "No explicit source-code license found in the supplied HTML; original third-party terms are unresolved. This fixture is not assigned the repository code license.",
+  "changes": "None; preserved byte-for-byte, including the existing archive header.",
+  "role": "Local source-audit and original-renderer oracle input; not a library runtime resource or npm package file.",
+  "externalScripts": [
+    "js/jquery-1.12.4.min.js",
+    "plugs/rangeslider.js",
+    "js/FileSaver.js",
+    "plugs/bootstrap.min.js",
+    "images.js"
+  ],
+  "canvasIDs": [
+    "display",
+    "palette",
+    "display_luma",
+    "display_luma_inverted",
+    "display_luma_inverted_scaled",
+    "display_chroma_u",
+    "display_chroma_u_scaled",
+    "display_chroma_v",
+    "display_chroma_v_scaled",
+    "display_rgb"
+  ],
+  "functions": [
+    {
+      "name": "detectIE",
+      "line": 543
+    },
+    {
+      "name": "atob",
+      "line": 564
+    },
+    {
+      "name": "nativeGetImageData",
+      "line": 730
+    },
+    {
+      "name": "nativePutImageData",
+      "line": 742
+    },
+    {
+      "name": "nativeDrawImage",
+      "line": 754
+    },
+    {
+      "name": "toggleChip",
+      "line": 770
+    },
+    {
+      "name": "getCurrentSize",
+      "line": 788
+    },
+    {
+      "name": "setCurrentSize",
+      "line": 814
+    },
+    {
+      "name": "setupSlider",
+      "line": 833
+    },
+    {
+      "name": "update",
+      "line": 835
+    },
+    {
+      "name": "populateImages",
+      "line": 876
+    },
+    {
+      "name": "populateSettings",
+      "line": 902
+    },
+    {
+      "name": "displaySetting",
+      "line": 904
+    },
+    {
+      "name": "renderImage",
+      "line": 972
+    },
+    {
+      "name": "gamma_pepto",
+      "line": 1153
+    },
+    {
+      "name": "yuv2r",
+      "line": 1177
+    },
+    {
+      "name": "yuv2g",
+      "line": 1182
+    },
+    {
+      "name": "yuv2b",
+      "line": 1187
+    },
+    {
+      "name": "luma",
+      "line": 1194
+    },
+    {
+      "name": "angle",
+      "line": 1201
+    },
+    {
+      "name": "renderPalette",
+      "line": 1210
+    },
+    {
+      "name": "generatePNG",
+      "line": 1507
+    },
+    {
+      "name": "makeCRCTable",
+      "line": 1509
+    },
+    {
+      "name": "crc32",
+      "line": 1525
+    },
+    {
+      "name": "finishChunk",
+      "line": 1538
+    },
+    {
+      "name": "textChunk",
+      "line": 1561
+    },
+    {
+      "name": "generateACT",
+      "line": 1703
+    },
+    {
+      "name": "decodeImage",
+      "line": 1741
+    }
+  ],
+  "referenceDefaults": {
+    "brightness": 50,
+    "contrast": 100,
+    "saturation": 50,
+    "scanLines": true,
+    "hanoverBars": true,
+    "chromaSubsampling": true,
+    "delayLine": true,
+    "delayType": "u-only-1084",
+    "chipRevision": "vicii-normal"
+  },
+  "internalConstants": {
+    "gammaSource": 2.8,
+    "gammaTarget": 2.2,
+    "phaseDegrees": 0,
+    "hanoverPhaseDegrees": 22.5,
+    "scanlineAlpha": 0.3333333333333333,
+    "scanlineBrightnessOffset": 64,
+    "contrastBoost": 0.2,
+    "invertV": false
+  },
+  "firstPort": {
+    "chip": "VIC-II",
+    "inputWidth": 320,
+    "inputHeight": 200,
+    "inputEncoding": "Canonical color indices 0...15 in row-major Uint8Array; opaque, already expanded display input.",
+    "signalRGB": [
+      320,
+      200
+    ],
+    "presentation2x": [
+      600,
+      399
+    ],
+    "presentation3x": [
+      900,
+      598
+    ]
+  }
+}

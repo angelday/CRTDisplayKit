@@ -48,7 +48,7 @@ The paths below identify supplied implementation and reference materials planned
 | C64DisplayKit/ReferenceFixtures/colodore.html | Archived https://www.colodore.com/ page, captured July 24, 2026; authored by Pepto | Preserve exactly if retained as reference; no explicit license was found in the archived file. Establish applicable reuse terms before distributing extracted JavaScript |
 | Scripts/pepto-colodore-capture-selected.js, Scripts/colodore-inject-chroma-stress.js | Existing reference capture helpers | Record origin and preserve notices when moving renderer tooling |
 
-Pepto's website renderer is a later extraction. It is not included in the native package, and the repository's GPL grant does not supply permissions for it. No VICE source is included either.
+The Canvas work now pins a byte-identical copy of the supplied archived Colodore HTML in ReferenceFixtures/Colodore/colodore.html. Its SHA-256, byte count, author context, dependency inventory, and unchanged archive header are recorded in [the source manifest](COLODORE_SOURCE_MANIFEST.json). It is local source-audit/oracle material, excluded from native runtime resources and browser package files. No original renderer code has been extracted into the browser runtime in Canvas Story 1. The new contract and verification code are project-owned GPL-2.0-or-later work. The archived third-party HTML is not assigned that license; original-code redistribution terms remain unresolved. No VICE source is included either.
 
 ## Consumer Licensing
 
