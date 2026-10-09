@@ -16,6 +16,11 @@ let package = Package(
         .target(
             name: "C64DisplayKit",
             resources: [.copy("Resources/C64DisplayShaders.metal")]
+        ),
+        .testTarget(
+            name: "C64DisplayKitTests",
+            dependencies: ["C64DisplayKit"],
+            resources: [.copy("Resources")]
         )
     ],
     swiftLanguageModes: [.v5]

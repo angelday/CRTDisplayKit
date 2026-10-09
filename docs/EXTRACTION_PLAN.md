@@ -48,6 +48,8 @@ Acceptance:
 
 The test/reference data inventory must distinguish copyright in artwork from the license of the renderer source. Unresolved redistribution terms are recorded before any published release.
 
+Story 3 is complete; see [its verification record](STORY_3_VERIFICATION.md), [fixture notes](FIXTURES.md), and [fixture manifest](FIXTURE_MANIFEST.json).
+
 ## Story 4: Tools And Examples
 
 Add the `c64displaykit` CLI and the Colodore lab as package consumers, together with renderer-owned usage documentation and capture helpers. Application camera systems, document models, and gallery-specific scripts stay outside this project. The Colodore lab may use a small Xcode example project if its macOS resource needs make that the simplest arrangement.

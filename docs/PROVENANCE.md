@@ -1,6 +1,6 @@
 # License And Provenance Record
 
-Recorded October 9, 2026; updated for Story 2. This is a source inventory, not a claim that third-party redistribution permissions have been established.
+Recorded October 9, 2026; updated for Story 3. This is a source inventory, not a claim that third-party redistribution permissions have been established.
 
 ## Repository License
 
@@ -16,9 +16,15 @@ The [native source manifest](NATIVE_SOURCE_MANIFEST.json) records the eight inco
 
 Seven implementation bodies, including the shader source, are unchanged beyond the new headers. The Metal renderer replaces framework bundle lookup with package-owned resources and adds shader-source compilation at initialization. The synthetic verification consumer is new project-owned code and generates its input without artwork assets.
 
+## Tests And Fixtures Added In Story 3
+
+The [fixture manifest](FIXTURE_MANIFEST.json) records the supplied test source revision/hash and all twelve incorporated PNGs, including their byte sizes, dimensions, hashes, roles, source paths, and current credit/permission records. The [fixture notes](FIXTURES.md) document Pepto's capture settings and distinguish artwork, captured output, synthetic material, and import samples.
+
+The test source contains no original file-level notice to remove and receives the project SPDX/copyright header. Its 23 cases and numerical limits are retained, with package resource lookup, independent names, and failures instead of Metal skips. All image files remain byte-identical; their attribution and terms are separate from the test code's GPL grant. Strikeforce is credited to Prowler and Deus Ex Machina Intro to DeeKay, as checked in Pepto's published metadata. The three import samples' individual artists and original URLs remain unresolved. No fixture publication occurred.
+
 ## Material Inventory
 
-The paths below identify supplied implementation and reference materials planned for the native stories. The native library sources are incorporated in Story 2 with destinations recorded in the manifest. CLI, lab, tests, fixtures, and website material remain pending.
+The paths below identify supplied implementation and reference materials planned for the native stories. The native library sources are incorporated in Story 2 with destinations recorded in the manifest. Tests and their twelve required PNG fixtures are incorporated in Story 3. CLI, lab, and website material remain pending.
 
 | Material | Origin and current role | Treatment when incorporated |
 |---|---|---|
@@ -36,7 +42,7 @@ The paths below identify supplied implementation and reference materials planned
 | C64DisplayKit/ReferenceFixtures/colodore.html | Archived https://www.colodore.com/ page, captured July 24, 2026; authored by Pepto | Preserve exactly if retained as reference; no explicit license was found in the archived file. Establish applicable reuse terms before distributing extracted JavaScript |
 | Scripts/pepto-colodore-capture-selected.js, Scripts/colodore-inject-chroma-stress.js | Existing reference capture helpers | Record origin and preserve notices when moving renderer tooling |
 
-Pepto's website renderer is a later extraction. It is not included in the foundation, and the repository's GPL grant does not supply permissions for it. No VICE source is included either.
+Pepto's website renderer is a later extraction. It is not included in the native package, and the repository's GPL grant does not supply permissions for it. No VICE source is included either.
 
 ## Consumer Licensing
 

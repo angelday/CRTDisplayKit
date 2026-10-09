@@ -10,9 +10,9 @@ canonical C64 indices + display settings + output mode → rendered image
 
 ## Current Status
 
-Story 2 provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
+The package provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
 
-The package has a synthetic rendering probe for checking public API and resource integration. The independent fixture golden suite arrives in Story 3; the CLI and native lab arrive in Story 4. Pepto's JavaScript canvas renderer follows the native stories. No browser or VICE implementation is included.
+The package has an independent 23-test XCTest golden suite and a separate synthetic rendering probe. The CLI and native lab arrive in Story 4. Pepto's JavaScript canvas renderer follows the native stories. No browser or VICE implementation is included.
 
 ## Render An Indexed Image
 
@@ -75,12 +75,29 @@ Requirements: macOS 15 or later and a Swift 6.0-compatible toolchain. The manife
 ```sh
 swift package --scratch-path /tmp/c64displaykit-agent-build dump-package
 swift build --scratch-path /tmp/c64displaykit-agent-build -c release
+swift test --scratch-path /tmp/c64displaykit-agent-build
 swift run --package-path Verification/NativePackageProbe \
   --scratch-path /tmp/c64displaykit-probe-build \
   -c release native-package-probe
 ```
 
 The probe is a separate package consuming only the public library product. It generates synthetic indexed input, compares CPU and Metal output, reads back textures, updates a session's image/settings and restores them, and exercises import, PNG, and palette APIs. Metal absence is a failure, not a skipped check. This is a packaging execution check, not the full golden suite or manual application testing.
+
+## Golden Tests
+
+`C64DisplayKitTests` owns its fixture bundle and resolves PNGs through `Bundle.module`. The suite covers CPU/Pepto signal and presentation, Metal/CPU signal and presentation, texture readback, session setting updates, output geometry, 2x/3x scanline cadence, public defaults, import/mapping, alpha handling, and indexed PNG encoding. The five GPU-execution tests require a working Metal device; missing Metal or a command queue fails rather than skipping them. A separate negative test verifies the unavailable-device error.
+
+| Comparison | Established acceptance |
+|---|---|
+| CPU → Pepto captures | Maximum RGB channel difference <= 4; mean <= 0.600 |
+| Metal signal → CPU | Exact RGBA bytes |
+| Metal presentation → CPU | Maximum RGB channel difference <= 1; mean <= 0.020 |
+| Metal scanline presentation → CPU | Maximum RGB channel difference <= 2; mean <= 0.020 |
+| Metal textures/sessions → Metal byte renderer | Exact RGBA bytes |
+
+The fixtures cover Strikeforce, Deus Ex Machina Intro, Chroma Stress, and three import samples. PNGs are test-only resources, with individual source hashes, credits, and unresolved permission details recorded in [the fixture notes](docs/FIXTURES.md) and [manifest](docs/FIXTURE_MANIFEST.json). Tests do not depend on a consuming application's checkout or image assets.
+
+The full suite was run in Debug and in Release from an isolated package copy on Apple M1. All 23 XCTest tests passed, with zero skips. The auxiliary Swift Testing runner reports zero tests because this suite uses XCTest; that is not the golden-suite result. [Story 3 verification](docs/STORY_3_VERIFICATION.md) records the commands and limits.
 
 ## Ownership
 
@@ -103,6 +120,7 @@ Sources/C64DisplayKit/Core/         Public image, settings, output, and error ty
 Sources/C64DisplayKit/Metal/        Metal renderer and reusable sessions
 Sources/C64DisplayKit/Resources/    Package-owned Metal shader source
 Sources/C64DisplayKit/              CPU, Colodore, import/mapping, and PNG implementation
+Tests/C64DisplayKitTests/           XCTest suite and test-only PNG resources
 Verification/NativePackageProbe/    Separate synthetic package consumer
 AGENTS.md                           Repository working agreement
 CHANGELOG.md                        Library changes
@@ -112,6 +130,9 @@ docs/PROVENANCE.md                   Licensing scope and source/fixture inventor
 docs/NATIVE_SOURCE_MANIFEST.json     Native source revision, hashes, and packaging changes
 docs/STORY_1_VERIFICATION.md         Foundation checks
 docs/STORY_2_VERIFICATION.md         Native package checks
+docs/STORY_3_VERIFICATION.md         Independent golden-suite checks
+docs/FIXTURE_MANIFEST.json          Test source and individual fixture provenance
+docs/FIXTURES.md                    Fixture credits, settings, and permission status
 ```
 
 ## License
@@ -129,3 +150,7 @@ Third-party code and artwork retain their own terms. The repository license does
 - [Native source manifest](docs/NATIVE_SOURCE_MANIFEST.json)
 - [Story 1 verification](docs/STORY_1_VERIFICATION.md)
 - [Story 2 verification](docs/STORY_2_VERIFICATION.md)
+
+- [Fixture notes](docs/FIXTURES.md)
+- [Fixture manifest](docs/FIXTURE_MANIFEST.json)
+- [Story 3 verification](docs/STORY_3_VERIFICATION.md)
