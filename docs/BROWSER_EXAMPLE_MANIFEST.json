@@ -7,11 +7,11 @@
   "files": [
     {
       "path": "Examples/Browser/demo.js",
-      "sha256": "84a4d94ebbf698e31886746a602d3a2663c5ef4514540b6eecd163cacdffb576"
+      "sha256": "fd5363bb4abb76a3f3ce645ff3bb5b1a3a80a4332b722a76a47e9e17d0d093a8"
     },
     {
       "path": "Examples/Browser/index.html",
-      "sha256": "0032b656c80aa745713695f125bf3d76e8c5c2442531b30e66664077ec87c2ea"
+      "sha256": "e7f3aa419ac6842ada7faca311998906dee713cceb1dd2824227b156f944b9e1"
     },
     {
       "path": "Examples/Browser/patterns.js",
@@ -19,7 +19,7 @@
     },
     {
       "path": "Examples/Browser/png-import.js",
-      "sha256": "c9aac916a1a816c0863d86b17f9cfcab1be060e88af61c38dfcd7e7918b17aa9"
+      "sha256": "6723fcce3a663e9c6972b6a8adb2ef6e766033267fe19b01cf13521413ebef89"
     },
     {
       "path": "Examples/Browser/serve.mjs",
@@ -50,8 +50,9 @@
     "scope": "Demo-owned; not a public library import/mapping API.",
     "fileHandling": "Local browser only, PNG signature/header check, maximum 16,777,216 decoded source pixels.",
     "geometry": "Original width/height; selected output must fit the public Canvas bounds.",
-    "colors": "Nearest canonical C64 RGB by squared distance, lower index wins ties; transparency composited onto black.",
+    "colors": "At most 16 distinct decoded RGB colors after alpha is composited onto black; stop at the seventeenth and reject. Valid palettes use one-to-one minimum total squared RGB distance assignment; deterministic encounter order and ascending target indices; no color merging or dithering.",
     "sourcePreview": "Original RGB raster on black; canonical synthetic source remains unchanged.",
-    "failureHandling": "Previous image/settings preserved; superseded pending imports ignored."
+    "failureHandling": "Previous image/settings preserved; superseded pending imports ignored.",
+    "mappingOrigin": "Project-owned Hungarian assignment adapted from Sources/C64DisplayKit/C64ImportMapping.swift; RGB metric, not native CIEDE2000/review parity."
   }
 }

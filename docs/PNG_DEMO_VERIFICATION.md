@@ -1,5 +1,7 @@
 # PNG To CRT Browser Demo Verification
 
+The later [strict PNG palette change](STRICT_PNG_PALETTE_VERIFICATION.md) supersedes unrestricted nearest-color conversion described in this historical record. The current demo rejects more than sixteen decoded colors and maps accepted colors one-to-one.
+
 This record describes the initial PNG-demo extension. [The original-size follow-up](ORIGINAL_SIZE_CANVAS_VERIFICATION.md) supersedes its fitted 320x200 geometry; the initial checks below remain historical evidence.
 
 Date: October 9, 2026. Status: PNG-demo implementation and automated tests passed in Chromium/WebKit. User-owned inspection of selected real artwork and export files remains pending. No app was launched or manually tested; the visible browser demo is opened for the requested sample experience.

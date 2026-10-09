@@ -3,6 +3,7 @@
 
 import {CANONICAL_PALETTE} from "./patterns.js";
 
+export const MAX_PNG_COLORS = 16;
 export const MAX_PNG_PIXELS = 16_777_216;
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -22,37 +23,78 @@ export function pngDimensions(header) {
   return {width, height};
 }
 
-// Demo-owned RGB conversion, not the native import analyzer's one-to-one
-// mapping proposal. Arbitrary PNG colors choose their nearest canonical RGB.
+// Minimum-cost one-to-one assignment, adapted from the project's native
+// Hungarian implementation. This demo uses squared RGB distance, not the
+// native analyzer's CIEDE2000 metric or palette-review workflow.
+function assignPalette(costs) {
+  const rows = costs.length, columns = CANONICAL_PALETTE.length;
+  const rowPotential = new Float64Array(rows + 1), columnPotential = new Float64Array(columns + 1);
+  const matching = new Int32Array(columns + 1), previous = new Int32Array(columns + 1);
+  for (let row = 1; row <= rows; row++) {
+    matching[0] = row;
+    let column = 0;
+    const minimum = new Float64Array(columns + 1).fill(Infinity);
+    const used = new Uint8Array(columns + 1);
+    do {
+      used[column] = 1;
+      const currentRow = matching[column];
+      let delta = Infinity, next = 0;
+      for (let candidate = 1; candidate <= columns; candidate++) {
+        if (used[candidate]) continue;
+        const cost = costs[currentRow - 1][candidate - 1] - rowPotential[currentRow] - columnPotential[candidate];
+        if (cost < minimum[candidate]) { minimum[candidate] = cost; previous[candidate] = column; }
+        if (minimum[candidate] < delta) { delta = minimum[candidate]; next = candidate; }
+      }
+      for (let candidate = 0; candidate <= columns; candidate++) {
+        if (used[candidate]) { rowPotential[matching[candidate]] += delta; columnPotential[candidate] -= delta; }
+        else minimum[candidate] -= delta;
+      }
+      column = next;
+    } while (matching[column] !== 0);
+    do {
+      const next = previous[column]; matching[column] = matching[next]; column = next;
+    } while (column !== 0);
+  }
+  const assignment = new Uint8Array(rows);
+  for (let column = 1; column <= columns; column++) {
+    if (matching[column]) assignment[matching[column] - 1] = column - 1;
+  }
+  return assignment;
+}
+
 export function mapRGBAtoC64(rgba, width, height) {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0 ||
       width * height > MAX_PNG_PIXELS ||
       !(rgba instanceof Uint8Array || rgba instanceof Uint8ClampedArray) || rgba.length !== width * height * 4) {
     throw new RangeError("Expected RGBA pixels matching the PNG dimensions.");
   }
+  // Count decoded visible colors before assigning any palette indices. Stop
+  // at the first excess color instead of reducing a truecolor image to sixteen.
+  const sourceColors = [], sourceIndex = new Map();
+  for (let offset = 0; offset < rgba.length; offset += 4) {
+    if (rgba[offset + 3] !== 255) throw new Error("PNG transparency must be composited before color mapping.");
+    const key = (rgba[offset] << 16) | (rgba[offset + 1] << 8) | rgba[offset + 2];
+    if (!sourceIndex.has(key)) {
+      if (sourceColors.length === MAX_PNG_COLORS) {
+        throw new Error("This PNG has more than 16 colors. Choose an image with at most 16 colors.");
+      }
+      sourceIndex.set(key, sourceColors.length);
+      sourceColors.push([rgba[offset], rgba[offset + 1], rgba[offset + 2]]);
+    }
+  }
+  const costs = sourceColors.map(([r, g, b]) => CANONICAL_PALETTE.map(([pr, pg, pb]) =>
+    (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2));
+  const assignment = assignPalette(costs);
   const indices = new Uint8Array(width * height);
-  const cache = new Map();
   let changedPixels = 0;
   for (let i = 0; i < indices.length; i++) {
-    const p = i * 4;
-    if (rgba[p + 3] !== 255) throw new Error("PNG transparency must be composited before color mapping.");
-    const r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
-    const key = (r << 16) | (g << 8) | b;
-    let index = cache.get(key);
-    if (index === undefined) {
-      let distance = Infinity;
-      for (let candidate = 0; candidate < CANONICAL_PALETTE.length; candidate++) {
-        const [pr, pg, pb] = CANONICAL_PALETTE[candidate];
-        const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-        if (d < distance) { index = candidate; distance = d; }
-      }
-      cache.set(key, index);
-    }
+    const p = i * 4, r = rgba[p], g = rgba[p + 1], b = rgba[p + 2];
+    const index = assignment[sourceIndex.get((r << 16) | (g << 8) | b)];
     indices[i] = index;
     const color = CANONICAL_PALETTE[index];
     if (r !== color[0] || g !== color[1] || b !== color[2]) changedPixels++;
   }
-  return {image: {width, height, indices}, changedPixels};
+  return {image: {width, height, indices}, changedPixels, sourceColorCount: sourceColors.length};
 }
 
 export async function decodePNGFile(file) {

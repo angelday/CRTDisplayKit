@@ -143,7 +143,11 @@ try {
         const square = document.createElement("canvas"); square.width = 100; square.height = 100;
         const ctx = square.getContext("2d"); ctx.fillStyle = "rgba(231,99,17,0.5)"; ctx.fillRect(10, 20, 80, 60);
         ctx.fillStyle = "#e76311"; ctx.fillRect(20, 35, 60, 30);
-        return {canonical: canonical.toDataURL().split(",")[1], square: square.toDataURL().split(",")[1]};
+        const excess = document.createElement("canvas"); excess.width = 17; excess.height = 1;
+        const pixels = new Uint8ClampedArray(17 * 4);
+        for (let i = 0; i < 17; i++) pixels.set([i + 1, 0, 0, 255], i * 4);
+        excess.getContext("2d").putImageData(new ImageData(pixels, 17, 1), 0, 0);
+        return {canonical: canonical.toDataURL().split(",")[1], square: square.toDataURL().split(",")[1], excess: excess.toDataURL().split(",")[1]};
       });
       const canonicalPath = resolve(output, name + "-canonical-upload.png");
       const squarePath = resolve(output, name + "-transparent-square.png");
@@ -172,7 +176,7 @@ try {
       await page.waitForFunction((old) => document.getElementById("rendered").toDataURL() !== old, squareHash);
       await page.locator("#reset").click();
       await page.waitForFunction((old) => document.getElementById("rendered").toDataURL() === old, squareHash);
-      run.checks.push("truecolor-original-size-transparency-and-live-crt-controls");
+      run.checks.push("limited-palette-original-size-transparency-and-live-crt-controls");
       const squareExportEvent = page.waitForEvent("download"); await page.locator("#export").click();
       const squareExport = await squareExportEvent; const squareExportPath = resolve(output, name + "-square-crt-export.png");
       await squareExport.saveAs(squareExportPath); const squareBytes = await readFile(squareExportPath);
@@ -189,6 +193,35 @@ try {
       await page.screenshot({path: resolve(output, name + "-original-size-upload-mobile.png"), fullPage: true});
       await page.setViewportSize({width: 1400, height: 1000});
       run.checks.push("original-size-png-output-modes-export-and-responsive-view");
+      const excessPath = resolve(output, name + "-seventeen-colors.png");
+      await writeFile(excessPath, Buffer.from(fixtureBytes.excess, "base64"));
+      await page.locator("#brightness").fill("67"); await page.locator("#output").selectOption("presentation-2x");
+      await page.waitForFunction(() => document.getElementById("rendered").width === 188 && document.getElementById("brightness-value").value === "67");
+      const calibratedBeforeRejection = await page.evaluate(() => document.getElementById("rendered").toDataURL());
+      const stateBeforeRejection = await page.evaluate(() => ({
+        source: document.getElementById("source").toDataURL(), filename: document.getElementById("sample-name").textContent,
+        brightness: document.getElementById("brightness").value, output: document.getElementById("output").value,
+      }));
+      for (const inputMethod of ["selection", "drop"]) {
+        if (inputMethod === "selection") await page.locator("#png-file").setInputFiles(excessPath);
+        else await page.evaluate((encoded) => {
+          const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+          const transfer = new DataTransfer(); transfer.items.add(new File([bytes], "dropped-seventeen-colors.png", {type: "image/png"}));
+          document.getElementById("png-drop").dispatchEvent(new DragEvent("drop", {bubbles: true, dataTransfer: transfer}));
+        }, fixtureBytes.excess);
+        await page.waitForFunction(() => !document.getElementById("error").hidden &&
+          document.getElementById("error").textContent.includes("more than 16 colors") &&
+          document.getElementById("png-drop").getAttribute("aria-busy") === "false");
+        assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), calibratedBeforeRejection);
+        assert.deepEqual(await page.evaluate(() => ({
+          source: document.getElementById("source").toDataURL(), filename: document.getElementById("sample-name").textContent,
+          brightness: document.getElementById("brightness").value, output: document.getElementById("output").value,
+        })), stateBeforeRejection);
+        assert.equal(await page.locator("#open-png").isEnabled(), true);
+      }
+      await page.locator("#reset").click(); await page.locator("#output").selectOption("presentation-3x");
+      await page.waitForFunction((old) => document.getElementById("rendered").toDataURL() === old, squareHash);
+      run.checks.push("seventeenth-color-selection-and-drop-rejection-preserves-state");
       const invalidPNG = resolve(output, name + "-not-a-png.png"); await writeFile(invalidPNG, "not a PNG");
       await page.locator("#png-file").setInputFiles(invalidPNG); await page.locator("#error").waitFor({state: "visible"});
       assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), squareHash);
@@ -249,8 +282,8 @@ try {
       }
       assert.deepEqual(reports[0].frames, reports[1].frames);
       run.consumerFrames = reports[0].frames; run.checks.push("isolated-packed-consumer-pixel-parity");
-      assert.deepEqual(run.errors, []); assert.equal(run.checks.length, 15); run.status = "passed";
-      await context.close(); console.log(`${name}: 15 example/package checks passed; 5 packed-consumer frames match checkout output.`);
+      assert.deepEqual(run.errors, []); assert.equal(run.checks.length, 16); run.status = "passed";
+      await context.close(); console.log(`${name}: 16 example/package checks passed; 5 packed-consumer frames match checkout output.`);
     } catch (error) { failed = true; run.status = "failed"; run.error = String(error.stack ?? error); console.log(`${name}: failed; ${error.message}`); }
     finally { await browser?.close(); }
   }

@@ -75,7 +75,7 @@ function chooseSample(id) {
 function setLoading(loading, name = "") {
   byId("open-png").disabled = loading;
   byId("png-drop").setAttribute("aria-busy", String(loading));
-  byId("upload-note").textContent = loading ? `Opening ${name}...` : "Open or drop a PNG. It keeps its original dimensions and is mapped to the C64 palette, entirely in your browser.";
+  byId("upload-note").textContent = loading ? `Opening ${name}...` : "Open or drop a PNG with up to 16 colors. It keeps its original dimensions and is processed entirely in your browser.";
 }
 async function openPNG(file) {
   const revision = ++importRevision;
@@ -97,10 +97,10 @@ async function openPNG(file) {
     source.setAttribute("aria-label", file.name + ", original PNG colors");
     byId("sample-name").textContent = file.name; byId("sample-name").title = file.name;
     byId("sample-description").textContent = imported.changedPixels
-      ? "CRT output uses the nearest C64 palette colors. Source keeps the original colors."
+      ? "Each source color is mapped to a distinct C64 color. Source keeps the original colors."
       : "Canonical C64 colors preserved. Compare the source with the CRT-rendered display.";
     byId("source-dimensions").textContent = `${imported.sourceWidth} × ${imported.sourceHeight} PNG`;
-    byId("source-note").textContent = "Source shows your PNG at its original dimensions on black. CRT output uses 16 C64 colors.";
+    byId("source-note").textContent = "Source shows your PNG at its original dimensions on black. CRT output maps source colors to distinct C64 colors.";
     for (const button of document.querySelectorAll("[data-sample]")) button.setAttribute("aria-pressed", "false");
     view = "colodore"; render();
   } catch (problem) { if (revision === importRevision) showError(problem); }

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {pngDimensions, mapRGBAtoC64, MAX_PNG_PIXELS} from "../../Examples/Browser/png-import.js";
+import {pngDimensions, mapRGBAtoC64, MAX_PNG_PIXELS, MAX_PNG_COLORS} from "../../Examples/Browser/png-import.js";
 import {CANONICAL_PALETTE, createSample, sourceRGBA} from "../../Examples/Browser/patterns.js";
 
 function header(width, height) {
@@ -32,17 +32,43 @@ test("canonical PNG colors preserve all C64 indices exactly", () => {
   assert.deepEqual([...rgba.slice(0, 4)], [0, 0, 0, 255]);
 });
 
-test("noncanonical and truecolor PNG pixels map deterministically without changing the source", () => {
-  const rgba = new Uint8ClampedArray(256000);
-  for (let i = 0; i < 64000; i++) rgba.set([i % 256, (i * 11) % 256, (i * 17) % 256, 255], i * 4);
-  const before = new Uint8ClampedArray(rgba);
-  const a = mapRGBAtoC64(rgba, 320, 200), b = mapRGBAtoC64(rgba, 320, 200);
+function rgbaFor(colors) {
+  return Uint8ClampedArray.from(colors.flatMap((color) => [...color, 255]));
+}
+
+test("rejects the seventeenth visible color before palette reduction", () => {
+  const sixteen = rgbaFor(Array.from({length: 16}, (_, i) => [i + 1, 0, 0]));
+  const mapped = mapRGBAtoC64(sixteen, 16, 1);
+  assert.equal(MAX_PNG_COLORS, 16); assert.equal(mapped.sourceColorCount, 16);
+  assert.equal(new Set(mapped.image.indices).size, 16);
+  const seventeen = rgbaFor(Array.from({length: 17}, (_, i) => [i + 1, 0, 0]));
+  const before = new Uint8ClampedArray(seventeen);
+  assert.throws(() => mapRGBAtoC64(seventeen, 17, 1), /more than 16 colors/);
+  assert.deepEqual(seventeen, before);
+});
+
+test("one-to-one mapping keeps similar source colors distinct and leaves source pixels intact", () => {
+  const colors = [[1, 0, 0], [2, 0, 0], [3, 0, 0]];
+  const rgba = rgbaFor([...colors, ...colors]); const before = new Uint8ClampedArray(rgba);
+  const a = mapRGBAtoC64(rgba, 6, 1), b = mapRGBAtoC64(rgba, 6, 1);
   assert.deepEqual(a.image.indices, b.image.indices); assert.deepEqual(rgba, before);
-  assert.ok(a.image.indices.every((index) => index <= 15)); assert.ok(a.changedPixels > 0);
-  const white = new Uint8ClampedArray(256000);
-  for (let i = 0; i < 64000; i++) white.set([...CANONICAL_PALETTE[1], 255], i * 4);
-  assert.ok(mapRGBAtoC64(white, 320, 200).image.indices.every((index) => index === 1));
-  white[3] = 128; assert.throws(() => mapRGBAtoC64(white, 320, 200), /composited/);
+  assert.equal(a.sourceColorCount, 3); assert.equal(new Set(a.image.indices).size, 3);
+  assert.deepEqual(a.image.indices.slice(0, 3), a.image.indices.slice(3));
+  assert.equal(a.changedPixels, 6);
+  // Independent exhaustive check on a small palette problem: assignment must
+  // have minimum total error among all distinct triples of canonical indices.
+  const cost = (color, index) => color.reduce((sum, value, c) => sum + (value - CANONICAL_PALETTE[index][c]) ** 2, 0);
+  let best = Infinity;
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) for (let k = 0; k < 16; k++) {
+    if (i !== j && i !== k && j !== k) best = Math.min(best, cost(colors[0], i) + cost(colors[1], j) + cost(colors[2], k));
+  }
+  assert.equal(colors.reduce((sum, color, i) => sum + cost(color, a.image.indices[i]), 0), best);
+});
+
+test("color limit counts distinct pixels, ignores unused palette slots, and retains input validation", () => {
+  const rgba = rgbaFor(Array.from({length: 100}, () => [255, 255, 255]));
+  assert.ok(mapRGBAtoC64(rgba, 100, 1).image.indices.every((index) => index === 1));
+  rgba[3] = 128; assert.throws(() => mapRGBAtoC64(rgba, 100, 1), /composited/);
   assert.throws(() => mapRGBAtoC64(new Uint8Array(4), 320, 200), RangeError);
 });
 

@@ -123,7 +123,7 @@ Run `node Examples/Browser/serve.mjs` from the repository root and open http://1
 
 The pinned test-only runner's verify-example.mjs creates an actual renderer npm archive, installs it offline in an independent temporary consumer, and compares browser output with checkout output. The archive keeps only intentional source and license/notice files. The example, test/source reference assets, and verification tools are not runtime package resources. [Story 5 verification](../docs/CANVAS_STORY_5_VERIFICATION.md) records the automated checks. User experience remains pending; Story 4's measured variation has separate explicit acceptance.
 
-The visual consumer also accepts local PNGs through demo-owned RGB conversion. That helper preserves the PNG raster dimensions, composites alpha onto black, and chooses nearest C64 RGB colors. It stays outside the renderer package; the renderer accepts variable-sized canonical indexed rasters. [PNG demo verification](../docs/PNG_DEMO_VERIFICATION.md) records exact canonical upload and error/recovery checks.
+The visual consumer also accepts local PNGs through demo-owned RGB conversion. That helper preserves the PNG raster dimensions, composites alpha onto black, rejects more than sixteen decoded colors, and maps valid palettes one-to-one to distinct C64 indices. It stays outside the renderer package; the renderer accepts variable-sized canonical indexed rasters. [Strict PNG palette verification](../docs/STRICT_PNG_PALETTE_VERIFICATION.md) records the color boundary, distinct assignments, and file-selection/drop error preservation; the initial [PNG demo record](../docs/PNG_DEMO_VERIFICATION.md) remains historical evidence.
 
 ## Original-Size Geometry Verification
 

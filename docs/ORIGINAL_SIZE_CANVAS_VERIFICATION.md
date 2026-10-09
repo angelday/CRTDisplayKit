@@ -1,5 +1,7 @@
 # Original-Size Canvas And PNG Verification
 
+The later [strict PNG palette change](STRICT_PNG_PALETTE_VERIFICATION.md) supersedes unrestricted nearest-color conversion described in this historical record. The current demo rejects more than sixteen decoded colors and maps accepted colors one-to-one.
+
 Date: October 9, 2026. Status: implementation and automated browser checks passed. Manual inspection of the user's artwork and opening exported files remain user-owned.
 
 ## Changes
