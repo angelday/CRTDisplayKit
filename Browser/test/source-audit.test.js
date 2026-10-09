@@ -52,3 +52,17 @@ test("the explicit reference profile records the HTML's actual defaults", () => 
   assert.match(html, /var earlyLuma = false;/);
   assert.match(html, /var delay1084 = true;/);
 });
+
+test("the derived core retains pinned source spans and separate original terms", () => {
+  assert.equal(manifest.extractions.length, 1);
+  const extraction = manifest.extractions[0];
+  const core = readFileSync(new URL(extraction.path, root));
+  assert.equal(createHash("sha256").update(core).digest("hex"), extraction.sha256);
+  assert.equal(extraction.originalAuthor, "Pepto");
+  assert.match(extraction.originalTerms, /Unresolved/);
+  const lines = html.match(/.*\n|.+$/g);
+  for (const range of extraction.sourceRanges) {
+    const span = lines.slice(range.startLine - 1, range.endLine).join("");
+    assert.equal(createHash("sha256").update(span).digest("hex"), range.sha256, range.role);
+  }
+});

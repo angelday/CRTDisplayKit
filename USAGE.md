@@ -157,4 +157,4 @@ The CLI checker uses Python 3's standard library and never invokes `--preview`. 
 
 ## Browser Canvas Port
 
-[Browser/README.md](Browser/README.md) documents the initial ES-module data contract and its dependency-free Node tests. It shares the existing version-1 configuration schema and public defaults. The first Canvas implementation is limited to expanded 320x200 canonical input with signal RGB and 2x/3x presentation outputs. Renderer extraction and real-browser comparisons follow [the Canvas plan](docs/CANVAS_PORT_PLAN.md); no browser rendering API is available in Story 1.
+[Browser/README.md](Browser/README.md) documents the initial ES-module data contract and its dependency-free Node tests. It shares the existing version-1 configuration schema and public defaults. The first Canvas implementation is limited to expanded 320x200 canonical input with signal RGB and 2x/3x presentation outputs. The internal Canvas core and original-source comparisons are in place; the reusable public rendering API follows in Story 3 of [the Canvas plan](docs/CANVAS_PORT_PLAN.md). Browser/README.md documents the automated real-browser verification page and report checker.

@@ -14,7 +14,7 @@ The checkout directory and project name use `C64DisplayKit`. The command-line ex
 
 The package provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
 
-The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The Colodore Canvas port has started with a private browser data-contract package and a pinned original-source fixture. A browser renderer is not available yet. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
+The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The Colodore Canvas port now has an internal VIC-II Canvas implementation, a pinned original-source oracle, and real-browser pixel comparisons. Its reusable public renderer API is the next story; only the browser data contract is currently exported. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
 
 ## Render An Indexed Image
 
@@ -140,9 +140,9 @@ Scripts/                           Lab bundle builder and reference capture help
 Tests/C64DisplayKitTests/           Golden and configuration tests with PNG resources
 Verification/NativePackageProbe/    Separate synthetic package consumer
 Verification/CLI/                   Non-UI CLI compatibility checker
-Browser/                            Private browser contract and Canvas-port tests
+Browser/                            Browser contract, internal Canvas core, and tests
 ReferenceFixtures/Colodore/         Pinned original HTML, excluded from runtime resources
-Verification/Browser/               Native/browser configuration compatibility check
+Verification/Browser/               Configuration and original/port Canvas verification
 AGENTS.md                           Repository working agreement
 CHANGELOG.md                        Library changes
 LICENSE                             Official GNU GPL version 2 text
@@ -185,3 +185,4 @@ Third-party code and artwork retain their own terms. The repository license does
 - [Canvas source audit](docs/COLODORE_CANVAS_SOURCE_AUDIT.md)
 - [Original Colodore source manifest](docs/COLODORE_SOURCE_MANIFEST.json)
 - [Canvas Story 1 verification](docs/CANVAS_STORY_1_VERIFICATION.md)
+- [Canvas Story 2 verification](docs/CANVAS_STORY_2_VERIFICATION.md)

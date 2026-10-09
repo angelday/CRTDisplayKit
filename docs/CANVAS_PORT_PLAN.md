@@ -36,6 +36,8 @@ Acceptance:
 - Verify consecutive renders, including scanlines on → off, rather than comparing only newly initialized instances.
 - Establish the unmodified original harness's relationship to existing PNG captures before attributing browser/capture differences to the port. Keep same-browser original parity as the primary gate.
 
+Story 2 is complete for its original/port comparison gate; [its verification record](CANVAS_STORY_2_VERIFICATION.md) records exact real-Canvas parity and the original → historical-capture discrepancies still requiring Story 4 investigation. It does not claim historical PNG golden or cross-engine acceptance.
+
 ## Story 3: Reusable Public Renderer
 
 Expose createColodoreRenderer({canvas?}), render(image, {settings?, output?}), readback(), and dispose() through the browser package entry point, backed by the verified internal module. render returns the output Canvas. readback returns an owned {width, height, rgba} snapshot. Default output is presentation-3x; partial render settings start from public defaults on every call rather than inheriting previous options. One instance owns its scratch canvases; it stores no page globals and performs no scheduling.
@@ -81,3 +83,4 @@ Automated browser pixel tests are part of renderer verification. They do not est
 - [Source audit](COLODORE_CANVAS_SOURCE_AUDIT.md)
 - [Original-source manifest](COLODORE_SOURCE_MANIFEST.json)
 - [Canvas Story 1 verification](CANVAS_STORY_1_VERIFICATION.md)
+- [Canvas Story 2 verification](CANVAS_STORY_2_VERIFICATION.md)

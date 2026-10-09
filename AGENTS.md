@@ -32,7 +32,7 @@ Complete only the authorized story. Each story must leave a buildable, reviewabl
 - Compilation verifies code and packaging, not interactions. Report specific manual checks relevant to the story, including output modes, calibration, chip revision, animation updates, import, and export where applicable.
 - Fix build/test failures caused by or exposed by the work. Record environmental limitations accurately and do not claim behavioral parity from an empty-module build.
 
-- Browser contract tests run with `node --test Browser/test/*.test.js`; no dependency install is needed. Rendering stories additionally require actual browser Canvas pixel comparisons against the pinned original implementation. Node syntax/data tests or a mocked Canvas do not establish renderer parity. Record unavailable browser engines and manual example gates explicitly.
+- Browser contract tests run with `node --test Browser/test/*.test.js`; no dependency install is needed. Rendering stories additionally require actual browser Canvas pixel comparisons against the pinned original implementation. Node syntax/data tests or a mocked Canvas do not establish renderer parity. Verification/Browser/serve.mjs serves the original-source comparison page; check its report with Verification/Browser/check-report.mjs. Keep Canvas context allocation and readback histories matched; report original → historical capture discrepancies separately without widening tolerances. Record unavailable browser engines and manual example gates explicitly.
 
 ## Licensing And Provenance
 

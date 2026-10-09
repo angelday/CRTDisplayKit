@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Jozsef Schaffer
+
+// Only the environment adapter is project code. The evaluated renderer is
+// the original pinned HTML script, not a generated version of the port.
+export async function createOriginalOracle({willReadFrequently = null} = {}) {
+  const [htmlResponse, manifestResponse] = await Promise.all([
+    fetch("/ReferenceFixtures/Colodore/colodore.html"),
+    fetch("/docs/COLODORE_SOURCE_MANIFEST.json"),
+  ]);
+  if (!htmlResponse.ok || !manifestResponse.ok) throw new Error("original source unavailable");
+  const bytes = await htmlResponse.arrayBuffer();
+  const manifest = await manifestResponse.json();
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (digest !== manifest.sha256) throw new Error("original source hash mismatch");
+  const html = new TextDecoder().decode(bytes);
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attributes, body]) => !/\bsrc\s*=/.test(attributes) && body.trim());
+  if (scripts.length !== 1) throw new Error("expected one original inline script");
+
+  const frame = document.createElement("iframe");
+  frame.hidden = true;
+  document.body.appendChild(frame);
+  const world = frame.contentWindow;
+  for (const id of manifest.canvasIDs) {
+    const canvas = world.document.createElement("canvas");
+    canvas.id = id;
+    world.document.body.appendChild(canvas);
+  }
+  // Diagnostic allocation modes are applied before loading either renderer.
+  // The default leaves the original's context attributes untouched.
+  const originalGetContext = world.HTMLCanvasElement.prototype.getContext;
+  world.HTMLCanvasElement.prototype.getContext = function(type, options) {
+    return originalGetContext.call(this, type,
+      type === "2d" && willReadFrequently !== null ? {...options, willReadFrequently} : options);
+  };
+  let startupCallbacks = 0;
+  // The only calls needed while loading are ID selectors and document.ready.
+  // Refuse other page APIs rather than silently emulating startup or sliders.
+  world.$ = (selector) => {
+    if (selector === world.document) return {ready() { startupCallbacks++; }};
+    if (typeof selector === "string" && /^#[a-z_]+$/.test(selector)) {
+      const element = world.document.querySelector(selector);
+      if (!element) throw new Error(`missing original element: ${selector}`);
+      return {0: element, height(value) { element.style.height = `${value}px`; }};
+    }
+    throw new Error(`unexpected original selector: ${String(selector)}`);
+  };
+  world.eval(scripts[0][2]);
+  if (startupCallbacks !== 1) throw new Error("original startup was not intercepted exactly once");
+  if (world.canvasRatio !== 1) throw new Error("oracle requires the original standard backing ratio");
+  world.images = {vic2: {fixture: {width: 320}}};
+  world.currentChip = "vic2";
+  world.currentImage = "fixture";
+
+  function render(image, settings, output) {
+    world.currentImageData = Array.from({length: 200}, (_, row) => {
+      let line = "";
+      for (let column = 0; column < 320; column++) line += image.indices[row * 320 + column].toString(16);
+      return line;
+    });
+    for (const key of ["brightness", "contrast", "saturation", "scanLines", "hanoverBars", "chromaSubsampling", "delayLine"]) {
+      world[key] = settings[key];
+    }
+    world.earlyLuma = settings.chipRevision === "vicii-first";
+    world.delay1084 = settings.delayType === "u-only-1084";
+    const currentSize = output === "presentation-2x" ? "double" : "triple";
+    if (world.currentSize !== currentSize) {
+      world.currentSize = currentSize;
+      world.setCurrentSize();
+    }
+    world.renderPalette();
+    world.renderImage();
+    const context = output === "signal-rgb" ? world.context_rgb : world.context_display;
+    const {width, height} = context.canvas;
+    const rgba = new Uint8ClampedArray(context.getImageData(0, 0, width, height).data);
+    return {width, height, rgba};
+  }
+  return {render, sourceSHA256: digest, dispose() { frame.remove(); }};
+}
