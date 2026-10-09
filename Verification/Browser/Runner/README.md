@@ -21,7 +21,7 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers   node Verificat
 
 The runner starts its own loopback server on an available port, blocks external page requests, runs the API/lifecycle and historical-golden pages in each engine at device pixel ratios 1 and 2, saves reports outside the repository, and closes the browsers/server. Reports record browser versions/revisions, user agents, context mode, and exact maximum/mean/alpha differences. Missing engines, page errors, timeout, incomplete source parity, or historical-golden failures cause a nonzero exit. No engine is silently skipped.
 
-The default command currently exits nonzero because Chromium's original and public renderers both differ from four historical PNG captures by a maximum of 5, while the unchanged limit is 4. WebKit reproduces all six historical captures exactly. Both engines pass exact original/public parity and lifecycle coverage. [The Story 4 record](../../../docs/CANVAS_STORY_4_VERIFICATION.md) keeps this unfulfilled compatibility gate explicit.
+The default command currently exits nonzero because Chromium's original and public renderers both differ from four historical PNG captures by a maximum of 5, while the unchanged limit is 4. WebKit reproduces all six historical captures exactly. Both engines pass exact original/public parity and lifecycle coverage. [The Story 4 record](../../../docs/CANVAS_STORY_4_VERIFICATION.md) keeps the raw result explicit. [The user accepted this measured compatibility limitation](../../../docs/BROWSER_COMPATIBILITY_ACCEPTANCE.md); project acceptance is closed for that condition, while the strict numerical command intentionally retains its result.
 
 ## Explicit Source Gate And Saved Reports
 

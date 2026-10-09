@@ -1,6 +1,6 @@
 # Canvas Story 4 Verification
 
-Date: October 9, 2026. Status: implementation, real-engine source parity, and WebKit historical gates passed; full historical acceptance remains open because four Chromium capture pairs exceed the unchanged maximum RGB limit. Story 4 is not marked fully accepted. The strict default verification command exits nonzero for that failure.
+Date: October 9, 2026. Status: accepted with the explicitly approved Chromium historical-reference limitation. Implementation, real-engine source parity, and WebKit historical gates passed. Four Chromium pairs still exceed the unchanged raw maximum limit, and the strict command still exits nonzero; [the acceptance record](BROWSER_COMPATIBILITY_ACCEPTANCE.md) distinguishes that numerical result from the user's project acceptance.
 
 ## Delivered And Starting State
 
@@ -75,8 +75,8 @@ The browser npm dry-run remains limited to its eight intentional source/README/n
 
 Temporary evidence: /tmp/c64displaykit-canvas-story4-initial, /tmp/c64displaykit-canvas-story4-readback-mode, /tmp/c64displaykit-canvas-story4-drawing, their run logs, /tmp/c64displaykit-canvas-story4-source-check.log, /tmp/c64displaykit-canvas-story4-strict-check.log, /tmp/c64displaykit-canvas-story4-node-tests.log, and /tmp/c64displaykit-canvas-story4-native-tests.log. Browser binaries are in /tmp/c64displaykit-playwright-browsers. Generated reports/output remain outside tracked sources.
 
-## Remaining Gate And User Testing
+## Acceptance Follow-Up And User Testing
 
-Full Story 4 historical acceptance remains unfulfilled on Chromium. Exact original parity and WebKit historical compatibility are verified, but they do not turn that failure into a pass. No user confirmation, implicit waiver, silent skip, regenerated historical PNG, or widened threshold is assumed. A separately authorized change to the intended cross-engine historical acceptance would be needed to change that requirement; it is not made here.
+After the results were explained, the user explicitly accepted the selected Chromium variation with "this is fine to accept". Story 4's project acceptance gate is closed for that documented condition. [The acceptance record](BROWSER_COMPATIBILITY_ACCEPTANCE.md) retains its exact scope; historical PNG bytes, thresholds, and strict numerical failures remain unchanged. Additional/larger differences and source-parity failures are not pre-approved.
 
-Story 5's visible example, actual packed consumer, and manual controls/output/revision/export interactions remain unimplemented/pending. The existing native manual gates and original-code publication terms remain separate. No content was staged, committed, pushed, or published by the agent.
+Story 5's visible example and actual packed consumer are subsequently implemented and automatically verified; its manual controls/output/revision/export interactions remain user-owned and pending. The existing native manual gates and original-code publication terms remain separate. No content was staged, committed, pushed, or published by the agent.

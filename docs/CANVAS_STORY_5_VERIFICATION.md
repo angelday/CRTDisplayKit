@@ -1,6 +1,6 @@
 # Canvas Story 5 Verification
 
-Date: October 9, 2026. Status: visual example and actual packed-consumer implementation/automated gates passed. User-owned example usability and opening exported files remain pending. The user explicitly requested Story 5 for visuals while Story 4's Chromium historical-reference gate remains open; that gate is preserved, not waived.
+Date: October 9, 2026. Status: visual example and actual packed-consumer implementation/automated gates passed. User-owned example usability and opening exported files remain pending. The user explicitly requested Story 5 for visuals while Story 4's Chromium historical-reference gate remains open; that was the state during implementation. The user subsequently [accepted the measured Chromium variation](BROWSER_COMPATIBILITY_ACCEPTANCE.md); manual example acceptance remains separate.
 
 ## Starting State And Delivered Example
 
@@ -68,4 +68,4 @@ User checks still needed: slider feel and visible calibration, Source/Colodore c
 
 Temporary artifacts under /tmp/c64displaykit-canvas-story5 include example-verification.json, the actual renderer archive/independent consumer, per-engine exported PNG/settings JSON, and desktop/mobile screenshots. Additional logs are /tmp/c64displaykit-canvas-story5-example-run.log, /tmp/c64displaykit-canvas-story5-node-tests.log, /tmp/c64displaykit-canvas-story5-native-tests.log, and /tmp/c64displaykit-canvas-story5-source-run.log. Source-run reports are under /tmp/c64displaykit-canvas-story5-source. None is a library runtime resource or tracked reference replacement.
 
-Story 5's implementation and automated gates are ready. Manual example acceptance, Story 4's Chromium historical-reference acceptance, original-source publication terms, and existing native manual acceptance remain explicit separate gates. No publication/readiness claim is made from the example or package install check.
+Story 5's implementation and automated gates are ready. Manual example acceptance, original-source publication terms, and existing native manual acceptance remain explicit separate gates. Story 4's measured Chromium variation was subsequently [accepted by the user](BROWSER_COMPATIBILITY_ACCEPTANCE.md), with its numerical results and regression boundaries preserved. No publication/readiness claim is made from the example or package install check.

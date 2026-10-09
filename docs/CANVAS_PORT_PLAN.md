@@ -63,7 +63,7 @@ Acceptance:
 - Actual Chromium and WebKit Canvas executions are checked where available. An unavailable engine is reported as an unfulfilled engine gate, never as a pass or a silent skip. Only tested engines are documented as verified.
 - The native 31-test suite still passes; CPU/Metal behavior and fixture files remain unchanged.
 
-Story 4 implementation and exact original/port engine coverage are in place. [Its verification record](CANVAS_STORY_4_VERIFICATION.md) keeps full historical acceptance open: WebKit reproduces all captures exactly, while four Chromium pairs remain outside the unchanged maximum limit. The full strict runner correctly fails; Story 4 is not marked fully accepted from source-only success.
+Story 4 is accepted with the explicitly approved Chromium compatibility limitation; [the acceptance record](BROWSER_COMPATIBILITY_ACCEPTANCE.md) records the user's decision and its scope. WebKit reproduces all captures exactly; four Chromium pairs still fail the unchanged raw maximum limit. Strict numerical reporting remains intact, and exact same-browser original/port parity remains required. [The verification record](CANVAS_STORY_4_VERIFICATION.md) preserves the measured results.
 
 ## Story 5: Browser Example And Local Consumer Readiness
 
@@ -76,7 +76,7 @@ Acceptance:
 - Browser numerical tests and native tests remain green. The user checks the visible example's controls, 2x/3x switching, chip revision, and PNG export; those interactions remain explicit pending gates until confirmed.
 - The renderer is documented as Canvas/CPU. Public source notices and unresolved original-code reuse terms remain accurate. No package publication, author contact, consumer migration, or remote operation occurs.
 
-Story 5 implementation and automated visual-demo/packed-consumer checks are ready; [its verification record](CANVAS_STORY_5_VERIFICATION.md) tracks user interaction acceptance separately. The user explicitly requested visuals while Story 4's Chromium historical gate remains open; that request does not waive the unresolved gate.
+Story 5 implementation and automated visual-demo/packed-consumer checks are ready; [its verification record](CANVAS_STORY_5_VERIFICATION.md) tracks user interaction acceptance separately. The user first requested visuals while the Chromium historical gate was open and subsequently [explicitly accepted the measured variation](BROWSER_COMPATIBILITY_ACCEPTANCE.md). That acceptance does not confirm the separate manual example checks.
 
 ## Source Terms And Verification Discipline
 
@@ -93,3 +93,4 @@ Automated browser pixel tests are part of renderer verification. They do not est
 - [Canvas Story 3 verification](CANVAS_STORY_3_VERIFICATION.md)
 - [Canvas Story 4 verification](CANVAS_STORY_4_VERIFICATION.md)
 - [Canvas Story 5 verification](CANVAS_STORY_5_VERIFICATION.md)
+- [Browser compatibility acceptance](BROWSER_COMPATIBILITY_ACCEPTANCE.md)
