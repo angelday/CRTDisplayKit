@@ -1,0 +1,42 @@
+{
+  "recordedOn": "2026-10-09",
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "role": "Project-owned public-API visual example and synthetic indexed artwork; excluded from renderer package files.",
+  "externalAssets": [],
+  "files": [
+    {
+      "path": "Examples/Browser/demo.js",
+      "sha256": "ebde10e62aff04302ce84173242206ae105bcefb41fdffbf214c39ab441fb406"
+    },
+    {
+      "path": "Examples/Browser/index.html",
+      "sha256": "abea0e9d75accc42e1f6ff192e6b7302836c249a6f8e34ebd40c2e10c1b4b453"
+    },
+    {
+      "path": "Examples/Browser/patterns.js",
+      "sha256": "fce7c39bf517f2378d61e4966982dd51f57c12cfd7eaf4963f15f493cb8f1c85"
+    },
+    {
+      "path": "Examples/Browser/serve.mjs",
+      "sha256": "ad0b8e53897db9b15f396d7ae5c46aa03d28b0fb78ae67be81ef9ec83fd61fdf"
+    },
+    {
+      "path": "Examples/Browser/style.css",
+      "sha256": "ef4faea7e34f076feffee28614565e4df012d21692229eae522ee5a36d554296"
+    }
+  ],
+  "samples": [
+    "night-drive",
+    "spectrum",
+    "chroma",
+    "edges"
+  ],
+  "input": {
+    "width": 320,
+    "height": 200,
+    "indices": "0...15, opaque, row-major Uint8Array"
+  },
+  "rendererEntry": "@c64displaykit/canvas",
+  "manualAcceptance": "Controls/usability and opening exported files remain user-owned; automatic browser and packed-consumer checks are recorded separately."
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Copyright (C) 2026 Jozsef Schaffer -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C64DisplayKit · Colodore</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"@c64displaykit/canvas":"/Browser/src/index.js"}}</script>
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <main class="lab">
+    <header class="page-header">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>C64DisplayKit</span></div>
+      <span class="header-note">Colodore display lab</span>
+    </header>
+    <section class="intro"><div><p class="eyebrow">Sixteen colors. A different view.</p><h1>Colodore, in your browser.</h1><p class="lede">Compare source pixels, tune the Colodore display, and take a PNG with you.</p></div><span class="live"><span></span>Live preview</span></section>
+    <div class="workspace">
+      <section class="preview-panel" aria-label="Artwork preview">
+        <div class="preview-toolbar"><div><h2 id="sample-name">Night drive</h2><span id="dimensions">900 × 598</span></div><div class="view-switch" aria-label="Preview view"><button type="button" data-view="source" aria-pressed="false">Source</button><button type="button" data-view="colodore" aria-pressed="true">Colodore</button></div></div>
+        <div class="screen-stage"><div class="screen" id="screen"><canvas id="rendered" aria-label="Colodore preview"></canvas><canvas id="source" aria-label="Canonical source pixels" hidden></canvas></div></div>
+        <div class="preview-footer"><span id="sample-description">A sunset skyline and neon road, drawn with C64 color indices.</span><span class="index-note">320 × 200 source</span></div>
+        <div class="sample-picker" id="samples" aria-label="Sample images"></div>
+      </section>
+      <aside class="controls" aria-label="Display controls">
+        <div class="controls-heading"><h2>Display controls</h2><button type="button" id="reset" class="text-button">Reset settings</button></div>
+        <label class="field">Preset<select id="preset"><option value="default">DisplayKit defaults</option><option value="reference">Pepto reference</option><option value="custom" disabled>Custom</option></select></label>
+        <div class="sliders">
+          <label class="slider-field" for="saturation"><span>Color</span><output id="saturation-value" for="saturation">50</output><input id="saturation" type="range" min="0" max="100" step="any" value="50"></label>
+          <label class="slider-field" for="contrast"><span>Contrast</span><output id="contrast-value" for="contrast">100</output><input id="contrast" type="range" min="0" max="100" step="any" value="100"></label>
+          <label class="slider-field" for="brightness"><span>Brightness</span><output id="brightness-value" for="brightness">50</output><input id="brightness" type="range" min="0" max="100" step="any" value="50"></label>
+        </div>
+        <div class="control-section">
+          <label class="field">Output<select id="output"><option value="presentation-3x">3× display · 900 × 598</option><option value="presentation-2x">2× display · 600 × 399</option><option value="signal-rgb">Signal RGB · 320 × 200</option></select></label>
+          <label class="field">VIC-II revision<select id="revision"><option value="vicii-normal">Normal</option><option value="vicii-first">Early</option></select></label>
+        </div>
+        <fieldset class="effects"><legend>Display effects</legend>
+          <label><input id="scanLines" type="checkbox" checked><span>Scanlines</span></label>
+          <label><input id="hanoverBars" type="checkbox"><span>Hanover bars</span></label>
+          <label><input id="chromaSubsampling" type="checkbox" checked><span>Chroma subsampling</span></label>
+          <label><input id="delayLine" type="checkbox" checked><span>Delay line</span></label>
+        </fieldset>
+        <label class="field" id="delay-field">Delay mode<select id="delay"><option value="full-chroma">Full chroma</option><option value="u-only-1084">U only · 1084</option></select></label>
+        <div class="export-actions"><button type="button" id="export" class="primary-button">Save rendered PNG <span aria-hidden="true">↗</span></button><div class="settings-actions"><button type="button" id="save-settings">Save settings</button><button type="button" id="load-settings">Load settings</button></div><input type="file" id="settings-file" accept=".json,application/json" hidden></div>
+      </aside>
+    </div>
+    <p id="error" class="error" role="alert" hidden></p>
+    <footer class="page-footer"><span>Locally generated artwork. Colodore model by <a href="https://www.colodore.com/" target="_blank" rel="noopener">Pepto</a>.</span><span>Source view shows canonical colors. PNG export saves the rendered display.</span></footer>
+    <noscript><p class="error">Enable JavaScript to use this display lab.</p></noscript>
+  </main>
+</body>
+</html>

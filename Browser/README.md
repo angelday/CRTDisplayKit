@@ -1,6 +1,6 @@
 # C64DisplayKit Canvas Port
 
-This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer and its indexed-image/settings contract. It has no page-library dependencies and performs no playback or rendering scheduling. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, pending browser golden work, and upcoming example.
+This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer and its indexed-image/settings contract. It has no page-library dependencies and performs no playback or rendering scheduling. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, remaining historical-browser compatibility and example acceptance.
 
 The renderer requires a browser document and HTML Canvas 2D. Importing the package creates no DOM state; Node can use its data contract. Requirements for Node tests: Node.js 22 or later. The Node minimum is a test-tool requirement, not a claim about browser compatibility.
 
@@ -109,8 +109,14 @@ Open http://127.0.0.1:8765/Verification/Browser/story3.html, wait for the result
 node Verification/Browser/check-report.mjs /tmp/c64displaykit-canvas-story3-report.json
 ```
 
-The public suite checks 1,458 exact original/port comparisons across owned and supplied output canvases, plus snapshot/context/lifecycle pixel checks and nine lifecycle gates. The original uses the same drawing-oriented Canvas attributes as the public API. [Story 3 verification](../docs/CANVAS_STORY_3_VERIFICATION.md) records the actual engine and results. This automated page is not the upcoming visible example or user interaction acceptance.
+The public suite checks 1,458 exact original/port comparisons across owned and supplied output canvases, plus snapshot/context/lifecycle pixel checks and nine lifecycle gates. The original uses the same drawing-oriented Canvas attributes as the public API. [Story 3 verification](../docs/CANVAS_STORY_3_VERIFICATION.md) records the actual engine and results. This automated page is separate from the visible example and user interaction acceptance.
 
 ## Cross-Engine And Historical Golden Verification
 
 [The pinned test runner](../Verification/Browser/Runner/README.md) executes actual Chromium and WebKit at 1x/2x device density without changing the renderer's runtime dependencies. Both engines reproduce the pinned original exactly. WebKit also matches all historical PNGs exactly; Chromium retains four historical-capture comparisons outside the unchanged maximum-difference limit. The full strict command fails for those differences, while the explicitly selected source-only gate passes. [Story 4 verification](../docs/CANVAS_STORY_4_VERIFICATION.md) records the results and keeps full historical acceptance open.
+
+## Visual Example And Packed Consumer
+
+Run `node Examples/Browser/serve.mjs` from the repository root and open http://127.0.0.1:8765/Examples/Browser/. [The example guide](../Examples/Browser/README.md) covers locally generated artwork, live calibration, source comparison, 2x/3x/signal output, revision/effect controls, PNG export, and version-1 settings save/load. No dependency install is needed for the visual example.
+
+The pinned test-only runner's verify-example.mjs creates an actual renderer npm archive, installs it offline in an independent temporary consumer, and compares browser output with checkout output. The archive keeps only intentional source and license/notice files. The example, test/source reference assets, and verification tools are not runtime package resources. [Story 5 verification](../docs/CANVAS_STORY_5_VERIFICATION.md) records the automated checks; user experience and Story 4 historical acceptance remain explicit pending gates.

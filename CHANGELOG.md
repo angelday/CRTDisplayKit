@@ -15,3 +15,4 @@
 - Added the internal Colodore VIC-II Canvas pipeline and a local real-browser checker against the original renderer. The checker preserves the original source and compares actual browser Canvas pixels.
 - The browser package now exports createColodoreRenderer for synchronous rendering to an owned or supplied canvas, independent RGBA snapshots through readback, and explicit disposal. Each render starts with public defaults and accepts the shared version-1 configuration through its settings helper.
 - Browser rendering now preserves drawing-oriented Canvas interpolation, correcting the earlier readback allocation choice. Added repeatable Chromium/WebKit tests and explicit historical-reference results.
+- Added the browser display lab with synthetic artwork, source/rendered comparison, live calibration and effect controls, 2x/3x/signal output, PNG export, and version-1 settings save/load. Run it locally with node Examples/Browser/serve.mjs.

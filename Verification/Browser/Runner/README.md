@@ -47,3 +47,11 @@ The first command checks exact source/API gates and reports the historical failu
 ../golden-fixtures.json records the nine existing canonical/captured PNG paths, byte hashes, dimensions, roles, credits, and separate artwork permission status. The files remain owned by the native test fixture bundle; the browser package does not include them. Captures use the explicit source profile: Hanover bars on, U-only 1084 delay, and normal revision. Historical limits remain maximum RGB <= 4, mean RGB <= 0.600, and exact alpha.
 
 The public renderer requests willReadFrequently=false to preserve drawing-oriented interpolation and avoid adaptive readback fallback. Source oracles use the same mode. Diagnostics also measure the unmodified original's default allocation and the readback-oriented mode. Browser allocation can change output; no signal math or threshold is adjusted to fit a capture.
+
+## Visual Example And Packed Consumer
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers   node Verification/Browser/Runner/verify-example.mjs /tmp/c64displaykit-canvas-story5
+```
+
+This separate check exercises the public visual example and actually packs/installs the runtime package offline in an isolated temporary consumer. It records screenshots, downloaded files, and example-verification.json outside tracked sources. Both real engines check controls, configuration rejection, PNG pixel round-trip, responsive layout, and packed/checkout render parity. It does not publish or accept the still-failing historical gate. User-owned usability checks are listed in Examples/Browser/README.md.

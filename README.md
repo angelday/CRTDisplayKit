@@ -14,7 +14,7 @@ The checkout directory and project name use `C64DisplayKit`. The command-line ex
 
 The package provides the native public contract, CPU reference renderer, Metal renderer, reusable GPU sessions, import analysis/mapping, and indexed PNG encoder in one `C64DisplayKit` Swift package product. The library builds independently and includes its own shader resources.
 
-The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The browser package now exports createColodoreRenderer, its indexed-image/settings contract, and version-1 configuration helpers. Its public API supports an owned or supplied canvas, independent readback snapshots, and explicit disposal, backed by real-browser original-source comparisons. Cross-engine verification now runs in pinned Chromium and WebKit. WebKit matches the historical captures exactly; Chromium's historical compatibility gate remains open. The visible example is still pending. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
+The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The browser package now exports createColodoreRenderer, its indexed-image/settings contract, and version-1 configuration helpers. Its public API supports an owned or supplied canvas, independent readback snapshots, and explicit disposal, backed by real-browser original-source comparisons. Cross-engine verification now runs in pinned Chromium and WebKit. WebKit matches the historical captures exactly; Chromium's historical compatibility gate remains open. The visual browser example is available with synthetic artwork, live calibration, source comparison, and PNG/settings export; user interaction acceptance remains pending. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
 
 ## Render An Indexed Image
 
@@ -136,6 +136,7 @@ Sources/C64DisplayKit/Resources/    Package-owned Metal shader source
 Sources/C64DisplayKit/              CPU, Colodore, import/mapping, and PNG implementation
 Sources/C64DisplayKitCLI/           PNG import/render/palette/configuration CLI
 Examples/ColodoreLab/               Separate native example package and image resources
+Examples/Browser/                  Visual browser display lab with generated indexed artwork
 Scripts/                           Lab bundle builder and reference capture helpers
 Tests/C64DisplayKitTests/           Golden and configuration tests with PNG resources
 Verification/NativePackageProbe/    Separate synthetic package consumer
@@ -189,3 +190,5 @@ Third-party code and artwork retain their own terms. The repository license does
 - [Canvas Story 3 verification](docs/CANVAS_STORY_3_VERIFICATION.md)
 - [Browser test runner](Verification/Browser/Runner/README.md)
 - [Canvas Story 4 verification](docs/CANVAS_STORY_4_VERIFICATION.md)
+- [Visual browser example](Examples/Browser/README.md)
+- [Canvas Story 5 verification](docs/CANVAS_STORY_5_VERIFICATION.md)

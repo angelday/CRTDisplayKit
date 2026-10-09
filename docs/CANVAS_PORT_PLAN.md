@@ -76,6 +76,8 @@ Acceptance:
 - Browser numerical tests and native tests remain green. The user checks the visible example's controls, 2x/3x switching, chip revision, and PNG export; those interactions remain explicit pending gates until confirmed.
 - The renderer is documented as Canvas/CPU. Public source notices and unresolved original-code reuse terms remain accurate. No package publication, author contact, consumer migration, or remote operation occurs.
 
+Story 5 implementation and automated visual-demo/packed-consumer checks are ready; [its verification record](CANVAS_STORY_5_VERIFICATION.md) tracks user interaction acceptance separately. The user explicitly requested visuals while Story 4's Chromium historical gate remains open; that request does not waive the unresolved gate.
+
 ## Source Terms And Verification Discipline
 
 The supplied archived source has no explicit source-code license grant. Local research and source extraction retain its attribution and separate provenance; the repository's GPL-2.0-or-later license applies to its own wrapper/test code and does not supply a third-party grant. Resolve original-code distribution terms before publication. This does not prevent the local stories, and no author message is authorized.
@@ -90,3 +92,4 @@ Automated browser pixel tests are part of renderer verification. They do not est
 - [Canvas Story 2 verification](CANVAS_STORY_2_VERIFICATION.md)
 - [Canvas Story 3 verification](CANVAS_STORY_3_VERIFICATION.md)
 - [Canvas Story 4 verification](CANVAS_STORY_4_VERIFICATION.md)
+- [Canvas Story 5 verification](CANVAS_STORY_5_VERIFICATION.md)
