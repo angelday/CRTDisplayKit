@@ -11,6 +11,10 @@ npm test
 
 No npm install is needed: there are no dependencies. No package is published and the package remains private. Its initial 0.1.0 manifest version is independent of the native library or a consuming app's version.
 
+## Planned Image And Component APIs
+
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Its twelve stories begin with native extraction; those new APIs/exports are not implemented yet. The current public renderer is described below.
+
 ## Public Renderer
 
 Use the package entry with a bundler/import map, or import its ES-module file directly from a locally served checkout:

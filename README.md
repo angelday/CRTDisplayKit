@@ -16,6 +16,10 @@ The package provides the native public contract, CPU reference renderer, Metal r
 
 The package includes the `c64displaykit` CLI, a separate native Colodore lab example, a public versioned JSON configuration, and verification tools. Its XCTest suite contains 23 golden/import/PNG tests plus eight configuration compatibility tests. The browser package now exports createColodoreRenderer, its indexed-image/settings contract, and version-1 configuration helpers. Its public API supports an owned or supplied canvas, independent readback snapshots, and explicit disposal, backed by real-browser original-source comparisons. Cross-engine verification now runs in pinned Chromium and WebKit. WebKit matches the historical captures exactly. Chromium's documented historical-reference variation is accepted as a compatibility limitation, with strict numerical results and thresholds preserved. The browser renderer accepts variable-sized indexed rasters. The visual example accepts local PNGs with up to sixteen decoded colors at their original dimensions alongside synthetic artwork, with live calibration, original/CRT comparison, and PNG/settings export; user interaction acceptance remains pending. [The Canvas plan](docs/CANVAS_PORT_PLAN.md) defines five verified stories; [Browser/README.md](Browser/README.md) describes the current contract. No VICE implementation is included.
 
+## Next Work
+
+[The image import and browser display plan](docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) defines twelve unstarted stories: complete native import/model extraction and consumer integration first, then browser import parity, image → Canvas convenience APIs, a declarative c64-display component, and independent package examples. The new browser layers are planned, not available APIs. The existing indexed renderer remains the underlying engine.
+
 ## Render An Indexed Image
 
 Each input pixel is a canonical C64 color index from `0...15`, with exactly `width * height` entries. RGB import is a separate step before rendering.
