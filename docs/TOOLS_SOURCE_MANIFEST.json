@@ -1,0 +1,145 @@
+{
+  "sourceRevision": "bfa4860bea1d739fed7fdf4ef5b7732c56b331ea",
+  "files": [
+    {
+      "sourcePath": "Sources/c64displaykit/main.swift",
+      "packagePath": "Sources/C64DisplayKit/C64DisplayConfiguration.swift",
+      "sourceSHA256": "9788680377f704584899ccf01d716fb0b188ef37b30a53a0a6e9e8d509ea1ae2",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Extracted the version-1 schema, validation, diagnostics, and enum string mappings into public library types.",
+        "Replaced the CLI-only encoding error with a library-owned equivalent."
+      ]
+    },
+    {
+      "sourcePath": "Sources/c64displaykit/main.swift",
+      "packagePath": "Sources/C64DisplayKitCLI/main.swift",
+      "sourceSHA256": "9788680377f704584899ccf01d716fb0b188ef37b30a53a0a6e9e8d509ea1ae2",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX/copyright header.",
+        "Uses the public configuration type; argument parsing, image decoding, rendering, output, and preview behavior retained."
+      ]
+    },
+    {
+      "sourcePath": "ColodoreLab/ColodoreLabApp.swift",
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/ColodoreLabApp.swift",
+      "sourceSHA256": "72c03a14369fcf69e52b3ac8a4ef42e3d5e570d10f1fd170437508d44c8186c0",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX/copyright header."
+      ]
+    },
+    {
+      "sourcePath": "ColodoreLab/ColodoreLabView.swift",
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/ColodoreLabView.swift",
+      "sourceSHA256": "4ee5aad95f965c28cc95bdf9b4f12552c53e57bb642442d45a684e8ccf75562c",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX/copyright header.",
+        "Loads input/reference PNGs through the example package resource bundle instead of named app assets."
+      ]
+    },
+    {
+      "sourcePath": "ColodoreLab/ColodoreMetalPreviewView.swift",
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/ColodoreMetalPreviewView.swift",
+      "sourceSHA256": "ef9023707e6cf8c3804572e8d862d491489c2e86f5bd2c2e71345692fd77571a",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX/copyright header."
+      ]
+    },
+    {
+      "sourcePath": "ColodoreLab/ColodoreLab.entitlements",
+      "packagePath": "Examples/ColodoreLab/ColodoreLab.entitlements",
+      "sourceSHA256": "f2e96d699140991e813f28f42f418789a730336e0a4c569806e3c0ffafca91fd",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Unchanged sandbox and user-selected file access entitlements."
+      ]
+    },
+    {
+      "sourcePath": "Scripts/pepto-colodore-capture-selected.js",
+      "packagePath": "Scripts/pepto-colodore-capture-selected.js",
+      "sourceSHA256": "04ad4937bd869226a4d6a4e1ded86a11eb50f8583ce210b03648cd9202a99344",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX/copyright header; fixture-selection instructions use this package's golden fixture path. No website renderer code was copied."
+      ]
+    },
+    {
+      "sourcePath": "Scripts/colodore-inject-chroma-stress.js",
+      "packagePath": "Scripts/colodore-inject-chroma-stress.js",
+      "sourceSHA256": "1352e7ebfb4b1961744ecbd38d1166cf50b6332e68db6c2a88892cd5587a8456",
+      "originalNotices": "No file-level copyright or license notice present.",
+      "changes": [
+        "Added SPDX/copyright header; fixture-selection instructions use this package's golden fixture path. No website renderer code was copied."
+      ]
+    }
+  ],
+  "exampleFixtures": [
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/strikeforce-canonical-display-input-320x200.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/strikeforce-canonical-display-input-320x200.png",
+      "sha256": "53775120b02a707b3769d0111e1f37a54dc74736ed40afb3e8fdabf12eee9ab6",
+      "credit": "Prowler",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/pepto-colodore-strikeforce-display-rgb-320x200.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-strikeforce-display-rgb-320x200.png",
+      "sha256": "2e9a51e9ea2e7191646039e75db275556355dcb99f353e3ee99b82595d7ae09f",
+      "credit": "Prowler",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/pepto-colodore-strikeforce-900x598.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-strikeforce-900x598.png",
+      "sha256": "4909ed15d06456e1eeaca4405f54eb9f7e0b83ddf28c8af87bb7bd36b82d6287",
+      "credit": "Prowler",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/deus-ex-machina-intro-canonical-display-input-320x200.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/deus-ex-machina-intro-canonical-display-input-320x200.png",
+      "sha256": "07c7aa40cfebbb01148afde973a0bc32ade963f804d56f3eba052b5e83fe444f",
+      "credit": "DeeKay",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-display-rgb-320x200.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-display-rgb-320x200.png",
+      "sha256": "54ebde0df55643d0ff81ccdea60460a22613cb419a44ce9cf05c033d11ac4849",
+      "credit": "DeeKay",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-900x598.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-900x598.png",
+      "sha256": "74a5bf041ccde7a9bdeb93b9c04f03bb5109b4f642265f0420a42775dfd3db90",
+      "credit": "DeeKay",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/colodore-chroma-stress-canonical.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-canonical.png",
+      "sha256": "7171daa56fb891cd749ddffa65d4695f40dfa407a557975c681c7d5ef8ccbfa2",
+      "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/colodore-chroma-stress-display-rgb-320x200.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-display-rgb-320x200.png",
+      "sha256": "06ae42b47f9e6730eb69eb45c82432980116e3d34ff2aa8955b1717396613149",
+      "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    },
+    {
+      "packagePath": "Examples/ColodoreLab/Sources/ColodoreLab/Resources/Goldens/colodore-chroma-stress-900x598.png",
+      "testFixturePath": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-900x598.png",
+      "sha256": "96caaa680156a1aeee9a532b79b5e6c71a5746f45740a4bc638f1bf67502ceaa",
+      "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
+      "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+    }
+  ]
+}

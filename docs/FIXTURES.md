@@ -1,6 +1,6 @@
 # Golden And Import Fixtures
 
-Recorded October 9, 2026. These PNGs are local test/reference materials, bundled only with the `C64DisplayKitTests` target. They are not library runtime resources. Files are copied without pixel or metadata changes; [the fixture manifest](FIXTURE_MANIFEST.json) records each source path, package destination, size, SHA-256, credit, and permission status.
+Recorded October 9, 2026. These PNGs are local test/reference materials, bundled only with the `C64DisplayKitTests` target. They are not library runtime resources. Story 4 adds separate hash-identical golden copies to the optional native lab example; the CLI still has no bundled artwork. Files are copied without pixel or metadata changes; [the fixture manifest](FIXTURE_MANIFEST.json) records each source path, package destination, size, SHA-256, credit, and permission status.
 
 ## Golden Inputs And Captures
 

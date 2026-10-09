@@ -1,0 +1,156 @@
+# C64DisplayKit Usage
+
+The library renders canonical C64 color indices through the Colodore display model. Import mapping, rendering, presentation, and file export have separate interfaces.
+
+```text
+decoded RGBA → reviewed/accepted mapping → canonical indices → Colodore output
+```
+
+## Library Input And Output
+
+```swift
+import C64DisplayKit
+
+let image = C64IndexedImage(width: 320, height: 200, indices: indices)
+let settings = C64DisplaySettings.default
+let renderer = C64DisplayCPUReferenceRenderer()
+let rendered = try renderer.render(image, settings: settings, output: .presentation3x)
+// 900x598 opaque RGBA bytes in rendered.rgba.
+```
+
+Each source pixel is an index from `0...15` in canonical order: black, white, red, cyan, purple, green, blue, yellow, orange, brown, light red, dark gray, gray, light green, light blue, light gray. Dimensions must be positive and the index count must equal `width * height`.
+
+Outputs are `.signalRGB`, `.presentation2x`, `.presentation3x`, `.presentation(scale:)`, and `.squarePixels(scale:)`. For 320x200 input, signal RGB is 320x200, 2x presentation is 600x399, 3x presentation is 900x598, and square-pixel 3x is 960x600. Signal RGB excludes presentation scanlines. Border-inclusive artwork is a larger indexed raster; the renderer does not add an emulator border.
+
+Public defaults are 50 brightness, 100 contrast, 50 saturation, scanlines on, Hanover bars off, chroma subsampling on, delay line on, full-chroma delay, and normal VIC-II revision. Source/target gamma and phase remain Colodore compatibility internals in the normal rendering contract.
+
+## Metal And Reusable Sessions
+
+`C64DisplayMetalRenderer` accepts the same image/settings/output values as the CPU renderer. Its byte-returning `render` call is useful for export and comparisons. `renderTexture` returns a GPU texture without image-object construction:
+
+```swift
+let metal = C64DisplayMetalRenderer()
+let texture = try metal.renderTexture(image, settings: settings, output: .presentation3x)
+```
+
+Callers with a frame loop can use `makeTexture` and `encodeRender(... into:commandBuffer:)`. `makeSession(for:)` keeps index, palette, and intermediate resources alive across draws. `session.update(image:)` accepts a new same-sized indexed image; session rendering accepts new settings and output geometry.
+
+The caller owns synchronization with in-flight GPU work. Do not update resources still being read by the GPU; wait for completion or use a small ring of sessions. The supplied probe demonstrates completion before updating and restoring a session.
+
+Shader source belongs to the package and is compiled when creating a renderer; its pipelines are reused afterward. The normal initializer uses the package bundle. An explicit `libraryBundle` may instead supply a compiled `default.metallib`. Keep the package resource bundle with a deployed consumer. Missing Metal, resource loading, or pipeline creation is reported through the existing backend error path.
+
+## Import And Indexed Export
+
+```swift
+let analysis = try C64ImageImportAnalyzer.analyze(rgba: rgba, width: width, height: height)
+
+switch analysis {
+case .alreadyCanonical(let image):
+    let png = try C64IndexedPNGEncoder.encode(image)
+case .needsMapping(let proposal):
+    let image = try proposal.acceptedImage()
+    let png = try C64IndexedPNGEncoder.encode(image)
+}
+```
+
+The caller may use `proposal.indexedImage(applying:)` for a revised explicit mapping. Mapping review UI and image file decoding belong to the consumer. The analyzer accepts at most 16 visible colors and does not silently quantize photographs. Partially transparent pixels are rejected. Fully transparent pixels are outside the canonical index plane; keep their binary mask when exporting with `C64IndexedPNGEncoder.encode(_:transparentPixels:)`. The PNG-only transparency entry is index 16, which never enters the renderer.
+
+## Shared JSON Configuration
+
+`C64DisplayConfiguration` is the public version-1 configuration type. The CLI and library share its schema and validation:
+
+```swift
+let configuration = try JSONDecoder().decode(C64DisplayConfiguration.self, from: data)
+let settings = try configuration.displaySettings()
+let saved = try JSONEncoder().encode(C64DisplayConfiguration(settings: settings))
+let defaults = try C64DisplayConfiguration.defaultJSON()
+```
+
+Decoding enforces field presence/types and rejects unknown keys. Call `displaySettings()` to validate version, finite calibration values in `0...100`, and the delay/chip values. Encoding an instance is serialization, not a substitute for validating settings received from an untrusted source.
+
+```json
+{
+  "brightness": 50,
+  "chip_revision": "vicii-normal",
+  "chroma_subsampling": true,
+  "contrast": 100,
+  "delay_line": true,
+  "delay_type": "full-chroma",
+  "hanover_bars": false,
+  "saturation": 50,
+  "scan_lines": true,
+  "version": 1
+}
+```
+
+Delay values are `full-chroma` and `u-only-1084`; chip values are `vicii-normal` and `vicii-first`. `C64DisplayConfigurationError` provides configuration validation diagnostics. Output scale remains a separate rendering decision.
+
+## Command-Line Tool
+
+Build and locate the executable from the repository root:
+
+```sh
+swift build --scratch-path /tmp/c64displaykit-agent-build -c release --product c64displaykit
+cli_bin="$(swift build --scratch-path /tmp/c64displaykit-agent-build -c release --show-bin-path)/c64displaykit"
+```
+
+Default output maps a decoded PNG to a canonical indexed PNG. The output path is optional; without one, the tool writes `<input>-c64-indexed.png` in the current working directory. Fully transparent pixels use the separate transparent palette entry.
+
+```sh
+"$cli_bin" Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-indexed.png
+"$cli_bin" --render 2x Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-2x.png
+"$cli_bin" --render 3x Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-3x.png
+"$cli_bin" --render 3x --square-pixels Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-square.png
+"$cli_bin" --palette /tmp/c64-palette.png --brightness 55 --contrast 95 --saturation 60
+"$cli_bin" config > /tmp/display.json
+"$cli_bin" --render 3x --config /tmp/display.json Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-configured.png
+```
+
+CRT output uses the CPU reference renderer. It requires opaque input. If its output path is omitted, the tool writes `<input>-displaykit-2x.png` or `<input>-displaykit-3x.png` in the current working directory.
+
+Render options are `--square-pixels`, `--brightness`, `--contrast`, `--saturation`, `--vicii-first-revision`, `--scanlines`/`--no-scanlines`, `--hanover-bars`/`--no-hanover-bars`, `--chroma-subsampling`/`--no-chroma-subsampling`, `--delay-line`/`--no-delay-line`, and `--delay-type full-chroma|u-only-1084`. Explicit render options override a supplied configuration. `--config` is accepted only with `--render`. Palette export accepts calibration and chip revision, with no image-dependent spatial effects. Use `--help` for argument details.
+
+`--preview input.png` opens the input unchanged in a native macOS window. It does not map colors or render Colodore effects. Preview is an interactive path and is not part of the automated CLI verification.
+
+## Native Lab Example
+
+The separate package in `Examples/ColodoreLab` depends on the public library product. Its fixed fixture picker uses package-owned copies of the golden images, with credits and provenance in [the fixture notes](docs/FIXTURES.md) and [tools manifest](docs/TOOLS_SOURCE_MANIFEST.json). These assets belong only to the optional example, not the library or CLI runtime.
+
+Compile the example without launching it:
+
+```sh
+swift build --package-path Examples/ColodoreLab \
+  --scratch-path /tmp/c64displaykit-lab-build -c release --product colodore-lab
+```
+
+Build a runnable app bundle with its resources and sandbox entitlements:
+
+```sh
+Scripts/build-colodore-lab.sh
+```
+
+The default output is `/tmp/c64displaykit-lab-app/Colodore Lab.app`, signed ad hoc for local development. The script does not launch it. Its optional arguments are output directory and scratch directory. The bundle version is a fixed example-development value, independent of library releases. It is not a notarized distribution.
+
+For source editing and running in Xcode, open the example's Package.swift and select the `colodore-lab` executable scheme. The packaged app is also available for user launch. Keep both package resource bundles inside its Contents/Resources directory when moving the bundle.
+
+The user should exercise:
+
+1. Startup and all three fixtures: Strikeforce, Deus Ex Machina Intro, and Chroma Stress.
+2. Space to switch original input and CPU-rendered preview.
+3. Signal RGB, 900x598 presentation, and AR Correction off for 960x600 square pixels.
+4. Calibration, scanlines, Hanover bars, subsampling, and both delay types; Reset restores the lab calibration values.
+5. Metal preview with public calibration and Canvas Bilinear, then Metal Diff and Pepto Diff with the applicable presentation geometry. Expert gamma/phase and other scaler paths use CPU compatibility helpers.
+6. Rendered PNG and amplified diff export. Save to a user-selected location and check dimensions and content.
+
+The lab's initial settings match the Pepto references, with Hanover bars on and U-only delay. They are deliberately different from the library defaults. Compilation and resource inspection are not verification of those interactions.
+
+## Verification And Reference Capture Tools
+
+```sh
+swift test --scratch-path /tmp/c64displaykit-agent-build
+python3 Verification/CLI/verify_cli.py "$cli_bin" --output-directory /tmp/c64displaykit-cli-check
+```
+
+The CLI checker uses Python 3's standard library and never invokes `--preview`. It checks indexed and rendered output, palette/configuration, override precedence, transparency and rejection paths, and import samples. `--reference-executable` optionally compares exported pixels and defaults with a supplied reference binary. The generated verification.json records the cases and pixel hashes.
+
+`Scripts/pepto-colodore-capture-selected.js` captures the currently selected VIC-II image on colodore.com. `Scripts/colodore-inject-chroma-stress.js` lets the user select the synthetic canonical PNG and capture the original site's signal and presentation output. Their file headers describe the manual DevTools workflow. Preserve raw captures and settings when updating fixtures; helper syntax checks do not verify a live browser capture. These helpers do not contain a packaged copy of Pepto's renderer.

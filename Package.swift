@@ -10,12 +10,18 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .library(name: "C64DisplayKit", targets: ["C64DisplayKit"])
+        .library(name: "C64DisplayKit", targets: ["C64DisplayKit"]),
+        .executable(name: "c64displaykit", targets: ["C64DisplayKitCLI"])
     ],
     targets: [
         .target(
             name: "C64DisplayKit",
             resources: [.copy("Resources/C64DisplayShaders.metal")]
+        ),
+        .executableTarget(
+            name: "C64DisplayKitCLI",
+            dependencies: ["C64DisplayKit"],
+            path: "Sources/C64DisplayKitCLI"
         ),
         .testTarget(
             name: "C64DisplayKitTests",

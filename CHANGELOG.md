@@ -8,3 +8,5 @@
 - Render canonical C64 color indices to RGBA with the CPU reference or Metal renderer. Metal also supports texture output and reusable sessions for changing images and display settings.
 - Analyze decoded RGBA artwork, review or accept a C64 color mapping, and export canonical indexed PNG data, including binary transparency masks.
 - Added a package-owned golden test suite for Colodore rendering, Metal textures and sessions, import mapping, and indexed PNG output. Run it with `swift test` on a Mac with Metal available.
+- Added the `c64displaykit` command-line tool for PNG mapping, CRT export, palette swatches, and JSON configuration. The versioned configuration is also available through the library API.
+- Added the native Colodore Lab example for inspecting fixtures, calibration, CPU/Metal output, and differences against captured references. Build its local app bundle with `Scripts/build-colodore-lab.sh`.

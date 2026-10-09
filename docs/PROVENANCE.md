@@ -1,6 +1,6 @@
 # License And Provenance Record
 
-Recorded October 9, 2026; updated for Story 3. This is a source inventory, not a claim that third-party redistribution permissions have been established.
+Recorded October 9, 2026; updated for Story 4. This is a source inventory, not a claim that third-party redistribution permissions have been established.
 
 ## Repository License
 
@@ -22,9 +22,15 @@ The [fixture manifest](FIXTURE_MANIFEST.json) records the supplied test source r
 
 The test source contains no original file-level notice to remove and receives the project SPDX/copyright header. Its 23 cases and numerical limits are retained, with package resource lookup, independent names, and failures instead of Metal skips. All image files remain byte-identical; their attribution and terms are separate from the test code's GPL grant. Strikeforce is credited to Prowler and Deus Ex Machina Intro to DeeKay, as checked in Pepto's published metadata. The three import samples' individual artists and original URLs remain unresolved. No fixture publication occurred.
 
+## Tools And Native Example Added In Story 4
+
+The [tools source manifest](TOOLS_SOURCE_MANIFEST.json) records source revision/hashes and packaging changes for the CLI, configuration extracted from it, native lab sources/entitlements, and capture helpers. No original file-level source notice was removed. Project-owned source receives GPL-2.0-or-later headers; the supplied sandbox entitlements remain unchanged.
+
+The example has its own copies of the nine golden PNGs, each matched by hash to the existing fixture manifest. These are optional example resources, not library or CLI runtime resources. Their artwork credits and unresolved terms remain as recorded in the fixture notes. No new image collection, website renderer, or external app source was incorporated.
+
 ## Material Inventory
 
-The paths below identify supplied implementation and reference materials planned for the native stories. The native library sources are incorporated in Story 2 with destinations recorded in the manifest. Tests and their twelve required PNG fixtures are incorporated in Story 3. CLI, lab, and website material remain pending.
+The paths below identify supplied implementation and reference materials planned for the native stories. The native library sources are incorporated in Story 2 with destinations recorded in the manifest. Tests and their twelve required PNG fixtures are incorporated in Story 3. The CLI, shared configuration, lab, and capture helpers are incorporated in Story 4. Website renderer code remains deferred.
 
 | Material | Origin and current role | Treatment when incorporated |
 |---|---|---|

@@ -61,6 +61,8 @@ Acceptance:
 - The user confirms native lab preview and controls when exercising this story; agent build success alone is not a runtime verdict.
 - Public configuration and documentation belong to this package, while preserving established CLI behavior.
 
+Story 4 implementation and automated checks are ready; [its verification record](STORY_4_VERIFICATION.md) lists the native lab interactions awaiting user confirmation.
+
 ## Story 5: Consumer Integration
 
 Connect a consuming application through a local Swift package dependency. Link the package product and remove any duplicate library target, source ownership, or obsolete framework embedding from that consumer. Its integration adapter and presentation/playback code remain consumer-owned. Update its dependency/distribution notices to reflect the GPL library dependency.
