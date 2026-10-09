@@ -1,0 +1,19 @@
+// swift-tools-version: 6.0
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Jozsef Schaffer
+
+import PackageDescription
+
+let package = Package(
+    name: "C64DisplayKit",
+    platforms: [
+        .macOS(.v15)
+    ],
+    products: [
+        .library(name: "C64DisplayKit", targets: ["C64DisplayKit"])
+    ],
+    targets: [
+        .target(name: "C64DisplayKit")
+    ],
+    swiftLanguageModes: [.v5]
+)
