@@ -112,3 +112,7 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 The final runner checks exact archive/export/license/dependency inventory, installs the real private package offline, copies only example runtime files into that consumer, and serves installed library modules without consulting checkout library/native/reference/test files. Chromium/WebKit at both densities exercise equivalent default and adjusted pixels/import decisions, editable source mapping/reset/indexed PNG, one-call rendered PNG, component defaults/phase-file intent controls, and failed-upload preservation. Packed/checkout hashes must agree. report.json records engine/package/frame observations; no source/historical threshold is widened. The final gate table lives in docs/IMAGE_IMPORT_STORY_12_VERIFICATION.md. Native/manual interaction and public-release permissions remain separate.
+
+## Known Palette Recognition
+
+Run `PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-known-palettes.mjs /tmp/c64displaykit-known-palettes-browser` from the repository root. It checks Hawkeye and both Iron Lord PNGs in Chromium/WebKit through checkout and an installed package, including exact assignments, every accepted index, indexed PNG round trips, convenience rendering, and web component rendering. The known-palette database ships as generated source; fixture artwork stays outside the runtime archive.

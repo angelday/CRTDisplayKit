@@ -269,3 +269,7 @@ C64AcceptedRelatedPhases contains intent, phaseA, phaseB, sharedMappings, phaseO
 ## Independent Browser Consumers
 
 From the C64DisplayKit repository root, run node Examples/Browser/serve.mjs. Open http://127.0.0.1:8765/Examples/Browser/Core/ for proposal review/edit/indexed export, /Examples/Browser/Convenience/ for one-call rendering, or /Examples/Browser/Component/ for a declarative display with defaults and optional phase controls. The lab stays at /Examples/Browser/. [The example guide](Examples/Browser/README.md) describes copying only the chosen page/runtime helpers/sample and resolving imports through the actual installed package. [Story 12 verification](docs/IMAGE_IMPORT_STORY_12_VERIFICATION.md) is the final gate table; native/browser manual acceptance and original-source publication terms remain explicit.
+
+## Known Source Palette Recognition
+
+Ordinary Swift and browser preparation automatically recognizes exact subsets of verified palettes before using the existing perceptual matcher. The Iron Lord title and castle share one sixteen-color profile; Hawkeye uses the fifteen mappings confirmed by the user. Callers keep using the same prepare/review/accept/render APIs. Source pixels, renderer settings, and explicit reviewed mappings retain their existing meaning. [Known palettes](docs/KNOWN_PALETTES.md) describes the authoritative catalog, shared fixtures, exact-match and ambiguity policy, and regeneration command.

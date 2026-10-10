@@ -240,6 +240,9 @@ public enum C64ImageImportAnalyzer {
     /// Internal constrained matching for phase-only colors after intent targets are reserved.
     static func proposedMappings(for sourceColors: [C64RGBColor], targetIndices: [UInt8]) -> [C64SourceColorMapping] {
         guard !sourceColors.isEmpty else { return [] }
+        if let known = C64KnownPalettes.mappings(for: sourceColors, targetIndices: targetIndices) {
+            return known
+        }
         let sourceLabs = sourceColors.map { rgbToLab($0) }
         let targetLabs = targetIndices.map { rgbToLab(canonicalPalette[Int($0)]) }
         var costMatrix = [[Double]](repeating: [Double](repeating: 0, count: targetIndices.count), count: sourceColors.count)

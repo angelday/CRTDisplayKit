@@ -852,7 +852,8 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     private func loadImportFixture(_ fixture: ImportPNGFixture) throws -> PixelBuffer {
-        let url = try bundledFixtureURL(named: fixture.filename, subdirectory: "ImportPNGs")
+        let directory = fixture.filename == "129117.png" ? "ImportPNGs" : "PaletteMappings"
+        let url = try bundledFixtureURL(named: fixture.filename, subdirectory: directory)
         let imageSource = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil),
                                         "Could not load \(url.path)")
         let cgImage = try XCTUnwrap(CGImageSourceCreateImageAtIndex(imageSource, 0, nil),

@@ -1,0 +1,64 @@
+# Palette Mapping Cases
+
+Observed assignments below are the proposals captured before known palette recognition. Current imports use the expected assignments. Expected Hawkeye assignments came from the user's screenshot; the user confirmed Iron Lord title assignments, which also define the castle subset. [Storage and recognition](KNOWN_PALETTES.md) describe the shared catalog.
+
+## PM-001: Hawkeye
+
+[Source PNG](../Tests/C64DisplayKitTests/Resources/PaletteMappings/16509247-hawkeye-commodore-64-loading-screen.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/hawkeye.json)
+
+| Source RGB | Observed mapping | Expected mapping |
+|---|---|---|
+| 198, 146, 50 | 8 · orange | 8 · orange |
+| 255, 255, 123 | 7 · yellow | 7 · yellow |
+| 255, 255, 255 | 1 · white | 1 · white |
+| 187, 106, 81 | 2 · red | 2 · red |
+| 0, 0, 0 | 0 · black | 0 · black |
+| 129, 129, 129 | 11 · dark gray | 11 · dark gray |
+| 219, 255, 158 | 13 · light green | 13 · light green |
+| 182, 182, 182 | 15 · light gray | 12 · gray |
+| 224, 224, 224 | 12 · gray | 15 · light gray |
+| 177, 158, 255 | 14 · light blue | 14 · light blue |
+| 169, 243, 255 | 3 · cyan | 3 · cyan |
+| 141, 121, 0 | 9 · brown | 9 · brown |
+| 245, 171, 150 | 10 · light red | 10 · light red |
+| 105, 83, 245 | 4 · purple | 6 · blue |
+| 152, 229, 81 | 5 · green | 5 · green |
+
+## PM-002: Iron Lord Title
+
+[Source PNG](../Tests/C64DisplayKitTests/Resources/PaletteMappings/15699738-iron-lord-commodore-64-title-screen.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/iron-lord-title.json)
+
+| Source RGB | Observed mapping | Expected mapping |
+|---|---|---|
+| 183, 251, 191 | 13 · light green | 13 · light green |
+| 251, 251, 139 | 7 · yellow | 7 · yellow |
+| 239, 233, 231 | 15 · light gray | 15 · light gray |
+| 239, 131, 159 | 10 · light red | 10 · light red |
+| 216, 156, 91 | 8 · orange | 8 · orange |
+| 252, 249, 252 | 1 · white | 1 · white |
+| 127, 83, 7 | 9 · brown | 9 · brown |
+| 87, 87, 83 | 11 · dark gray | 11 · dark gray |
+| 25, 29, 25 | 0 · black | 0 · black |
+| 163, 167, 167 | 12 · gray | 12 · gray |
+| 147, 58, 76 | 2 · red | 2 · red |
+| 79, 68, 216 | 6 · blue | 6 · blue |
+| 210, 125, 237 | 4 · purple | 4 · purple |
+| 163, 151, 255 | 14 · light blue | 14 · light blue |
+| 182, 250, 250 | 3 · cyan | 3 · cyan |
+| 106, 207, 111 | 5 · green | 5 · green |
+
+## PM-003: Iron Lord Castle
+
+[Source PNG](../Tests/C64DisplayKitTests/Resources/PaletteMappings/15699768-iron-lord-commodore-64-entering-your-family-castle.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/iron-lord-castle.json)
+
+| Source RGB | Observed mapping | Expected mapping |
+|---|---|---|
+| 25, 29, 25 | 0 · black | 0 · black |
+| 127, 83, 7 | 8 · orange | 9 · brown |
+| 147, 58, 76 | 2 · red | 2 · red |
+| 216, 156, 91 | 12 · gray | 8 · orange |
+| 239, 131, 159 | 10 · light red | 10 · light red |
+| 87, 87, 83 | 11 · dark gray | 11 · dark gray |
+| 163, 167, 167 | 15 · light gray | 12 · gray |
+| 251, 251, 139 | 7 · yellow | 7 · yellow |
+| 252, 249, 252 | 1 · white | 1 · white |

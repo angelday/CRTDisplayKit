@@ -265,7 +265,7 @@
     },
     {
       "sourcePath": "C64DisplayKit/ReferenceFixtures/ImportPNGs/15699738-iron-lord-commodore-64-title-screen.png",
-      "packagePath": "Tests/C64DisplayKitTests/Resources/ImportPNGs/15699738-iron-lord-commodore-64-title-screen.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/15699738-iron-lord-commodore-64-title-screen.png",
       "title": "Iron Lord title screen",
       "credit": null,
       "role": "import-sample",
@@ -279,7 +279,7 @@
     },
     {
       "sourcePath": "C64DisplayKit/ReferenceFixtures/ImportPNGs/15699768-iron-lord-commodore-64-entering-your-family-castle.png",
-      "packagePath": "Tests/C64DisplayKitTests/Resources/ImportPNGs/15699768-iron-lord-commodore-64-entering-your-family-castle.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/15699768-iron-lord-commodore-64-entering-your-family-castle.png",
       "title": "Iron Lord entering your family castle",
       "credit": null,
       "role": "import-sample",
@@ -288,6 +288,18 @@
       "redistributionTerms": "Original source URL, artwork author, and redistribution terms were not supplied; retain as local test material pending publication review.",
       "sha256": "7ba051334721b326a2d44c1ca47e01440c38c4edabd87b7612d33f3258e80553",
       "byteCount": 6098,
+      "width": 320,
+      "height": 200
+    },
+    {
+      "sourcePath": "User-supplied 16509247-hawkeye-commodore-64-loading-screen.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/16509247-hawkeye-commodore-64-loading-screen.png",
+      "title": "Hawkeye loading screen",
+      "role": "palette-mapping-input",
+      "credit": "Not supplied",
+      "sourceStatus": "Supplied locally by the user; artwork author and license terms not supplied.",
+      "sha256": "238f386ec949f5fd8f6f5ed32236d5c622cbefdbe57a6b8ec703d462a07dd917",
+      "bytes": 14934,
       "width": 320,
       "height": 200
     }

@@ -61,6 +61,10 @@ Phase inputs are prepared values. Explicit roles default to phaseB owning even c
 
 The prepared pair owns intent and both inputs, evenColumnPhase, and RGB-sorted phaseOnlyColors. accept(state?) locks the intent choices and jointly maps phase-only colors into ascending unused targets. Both phases share assignments; no independent fallback/collision occurs. More than sixteen combined visible source RGB identities fails. The accepted pair exposes intent/phaseA/phaseB, sharedMappings, phaseOnlyMappings, and evenColumnPhase. [The native phase policy](../docs/RELATED_PHASE_POLICY.md) applies in both languages. No phase loop is started; the managed controller now owns browser presentation, with the component providing its declarative lifecycle wrapper.
 
+## Known Source Palettes
+
+Noncanonical proposals first check exact subsets of the verified source RGB → C64 index catalog. Hawkeye uses its fifteen user-confirmed assignments; Iron Lord uses the complete title palette, so the castle scene inherits the same nine identities. Every visible color must match, and all covering profiles must agree. Unknown colors, conflicting identities, or caller-reserved phase targets retain the existing perceptual fallback. Manual mapping edits and accepted inputs remain authoritative. [The catalog guide](../docs/KNOWN_PALETTES.md) describes storage, generated Swift/browser tables, and adding cases. Recognition is synchronous and requires no network fetch or runtime JSON import.
+
 ## Import Core Verification
 
 [Story 7](../docs/IMAGE_IMPORT_STORY_7_VERIFICATION.md) records 365 exact Swift/Node/Chromium/WebKit observations, ownership/edit/error tests, and a clean installed-package consumer. The corpus replays actual native-decoded bytes for nine synthetic PNGs; it does not claim browser PNG decoder parity. [The verification tools](../Verification/BrowserImportParity/README.md) regenerate or compare the native public-engine oracle without widening numerical gates.
@@ -107,7 +111,7 @@ const canvas = await renderColodore(file, {
 document.querySelector("#artwork").replaceChildren(canvas);
 ```
 
-PNG input follows preparePNG; decoded RGBA follows prepareImageImport. Both automatically accept the valid proposed mapping, including the existing CIEDE2000 policy for noncanonical colors. More than sixteen visible colors, partial alpha, and fully clear images still fail; no color reduction or source fitting is added. A prepared value can be supplied with mapping as its edited PaletteMappingState or complete mapping array. An accepted value renders its accepted indices directly, without decoding/preparing/rematching; supplying mapping alongside it fails. Callers wanting review should use preparePNG/prepareImageImport → makeMappingState/edit → accept → renderColodore rather than autoaccept.
+PNG input follows preparePNG; decoded RGBA follows prepareImageImport. Both automatically accept the valid proposed mapping, including exact known-palette recognition followed by the existing CIEDE2000 fallback for noncanonical colors. More than sixteen visible colors, partial alpha, and fully clear images still fail; no color reduction or source fitting is added. A prepared value can be supplied with mapping as its edited PaletteMappingState or complete mapping array. An accepted value renders its accepted indices directly, without decoding/preparing/rematching; supplying mapping alongside it fails. Callers wanting review should use preparePNG/prepareImageImport → makeMappingState/edit → accept → renderColodore rather than autoaccept.
 
 ```js
 import {preparePNG, renderColodore} from "@c64displaykit/canvas";

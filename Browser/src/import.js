@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Jozsef Schaffer
 // Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
 import {rgbToLab, ciede2000, hungarianAssignment} from "./import/math.js";
+import {recognizeKnownPalette} from "./import/known-palettes.js";
 import {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError,
   importValueKinds, colorKey, ownColor, fail, byteArray, validateDimensions, validateLimits, validateMappings} from "./import/shared.js";
 export {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError};
@@ -75,6 +76,8 @@ export function orderSourceColors(colors, metadata = null) {
 }
 function proposed(colors, available = targetIndices) {
   if (!colors.length) return Object.freeze([]);
+  const known = recognizeKnownPalette(colors, available);
+  if (known) return immutableMappings(colors.map((sourceColor, i) => ({sourceColor, targetIndex: known[i]})));
   const costs = colors.map(c => { const lab = rgbToLab(c); return available.map(index => ciede2000(lab, canonicalLabs[index])); });
   const assignment = hungarianAssignment(costs);
   return immutableMappings(colors.map((sourceColor, i) => ({sourceColor, targetIndex: available[assignment[i]]})));
