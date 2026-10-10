@@ -47,7 +47,8 @@
         "Added SPDX and copyright header; no source notices removed.",
         "Added checked Sendable conformance to immutable RGB colors, source-color mappings, and palette proposals for background import preparation.",
         "Image import Story 4 makes the existing mapping dictionary validator package-internal for reuse; its body and public matching behavior are unchanged. See IMAGE_IMPORT_MAPPING_SOURCE_MANIFEST.json.",
-        "Image import Story 5 adds canonical index-order lowercase color names beside the existing palette. See IMAGE_IMPORT_INTEGRATION_SOURCE_MANIFEST.json; matching/validation/math are unchanged."
+        "Image import Story 5 adds canonical index-order lowercase color names beside the existing palette. See IMAGE_IMPORT_INTEGRATION_SOURCE_MANIFEST.json; matching/validation/math are unchanged.",
+        "Image import Story 6 extracts an internal target-column matcher for reserved-intent phase acceptance. Ordinary public matching keeps all target columns/order and frozen results. See IMAGE_IMPORT_PHASE_SOURCE_MANIFEST.json."
       ]
     },
     {

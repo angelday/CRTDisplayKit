@@ -228,3 +228,28 @@ From the repository root, run `node Examples/Browser/serve.mjs`, then open http:
 ## Canonical Color Names
 
 C64ImageImportAnalyzer.canonicalColorNames provides the sixteen lowercase US-spelled names in the same index order as canonicalPalette, including dark gray, gray, and light gray. Consumers may capitalize or format labels; the names and RGB values have one native package authority.
+
+## Prepare And Accept A Related Phase Pair
+
+Prepare each phase through the normal native factory, then optionally measure which owns the even columns. Ambiguous alignment returns nil, leaving filename/manual ordering to the consumer. Equal dimensions and matching color/alpha interpretation are required. Phase roles are explicit; the default convention is phase B for even columns. PNG interlace metadata does not identify this temporal phase relationship.
+
+```swift
+let a = try C64ImageImportPreparation.prepare(data: phaseAData)
+let b = try C64ImageImportPreparation.prepare(data: phaseBData)
+let measured = C64RelatedPhasePreparation.evenColumnPhaseIndex(a.sourceImage, b.sourceImage)
+let pair = try C64RelatedPhasePreparation.prepare(
+    phaseA: a, phaseB: b, evenColumnPhase: measured == 0 ? .phaseA : .phaseB
+)
+var mapping = try pair.intent.makeMappingState()
+// Optional user edits to the intent mapping go here.
+let accepted = try pair.accept(using: mapping)
+let intentPNG = try accepted.intent.indexedPNGData()
+let phasePNG = try accepted.phaseA.indexedPNGData()
+let frame = try C64DisplayCPUReferenceRenderer().render(accepted.phaseA.indexedImage, output: .signalRGB)
+```
+
+C64RelatedPhasePreparation.reconstructIntent(evenColumns:oddColumns:limits:) copies whole RGBA pixels directly, including odd-width tails, retaining their tags and alpha. No PNG encoding/decoding occurs. The low-level copying helper can carry partial alpha; normal import preparation still rejects partial alpha and empty visible palettes. evenColumnPairingBias(_:) and evenColumnPhaseIndex(_:_:) expose the established adjacent-RGBA equality score and 0.02 decision threshold without views or scheduling.
+
+C64PreparedRelatedPhases retains both prepared inputs, the prepared intent, the even-column role, and stable RGB-sorted phaseOnlyColors. accept() uses the intent proposal; accept(using:) preserves a complete validated intent mapping. Colors visible only in discarded phase columns are matched jointly with CIEDE2000/Hungarian into remaining canonical indices in ascending index order. They cannot reuse an intent target, collapse into one another, or differ between phases. They may move to another remaining slot when the intent is edited. More than sixteen combined visible source colors throws C64RelatedPhaseError.tooManySourceColors; geometry/format mismatches have their own structured errors. The old accidental phase-only target collision is intentionally corrected rather than retained.
+
+C64AcceptedRelatedPhases contains intent, phaseA, phaseB, sharedMappings, phaseOnlyMappings, and the even-column role as immutable checked-Sendable values. Each image independently supplies canonicalPreview(), indexedPNGData(), and indexedImage using its own mask but the shared assignments. Renderer planes still use black index 0 for clear locations; preview/export keeps transparency. The consumer owns filename order, tab labels, document composition, phase alternation, pause/resume, and native clocks. The future browser controller/component will handle its own presentation lifecycle; it is not implemented by this native data API.

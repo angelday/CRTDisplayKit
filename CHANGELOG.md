@@ -23,3 +23,4 @@
 - Prepare native image bytes or decoded RGBA into reusable import results with source metadata, proposed C64 mapping, and preserved transparency. Added native CGImage/CIImage conversion adapters and structured input errors.
 - Edit C64 color assignments through a reusable mapping model, then accept one result for canonical preview, indexed PNG export, and display rendering. Palette swaps preserve distinct source colors and transparency.
 - Canonical C64 color names are now available alongside the RGB palette in index order, so native consumers can use the same names and values for their own labels.
+- Prepare related C64 phases, reconstruct their artistic intent without an intermediate PNG, and accept one shared mapping for intent and both phases. Intent edits remain fixed, while phase-only colors use distinct remaining C64 slots.

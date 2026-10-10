@@ -1,6 +1,6 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: Stories 1–5 and their automated gates are complete; Stories 6–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–6 and their automated gates are complete; Stories 7–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
@@ -136,7 +136,7 @@ Acceptance:
 
 Record: IMAGE_IMPORT_STORY_4_VERIFICATION.md and accepted-result/edit-operation documentation.
 
-Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is next.
+Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is complete; [its verification record](IMAGE_IMPORT_STORY_6_VERIFICATION.md) covers direct reconstruction parity and the explicit collision-free phase-only policy. Story 7 is next.
 
 ### Story 5: Native Consumer Integration
 
@@ -165,7 +165,7 @@ Acceptance:
 - Phase operations require no view/window/document types. Native regressions and the consumer build pass.
 - User checks phase tabs, shared palette edits, swap order, per-tab Save, Accept, and existing Pixels/Display playback. Manual checks remain separate from pixel tests.
 
-Record: IMAGE_IMPORT_STORY_6_VERIFICATION.md and phase-policy notes.
+Record: [IMAGE_IMPORT_STORY_6_VERIFICATION.md](IMAGE_IMPORT_STORY_6_VERIFICATION.md) and [RELATED_PHASE_POLICY.md](RELATED_PHASE_POLICY.md).
 
 ### Story 7: Browser Core Import Parity
 

@@ -234,24 +234,23 @@ public enum C64ImageImportAnalyzer {
     }
 
     public static func proposedMappings(for sourceColors: [C64RGBColor]) -> [C64SourceColorMapping] {
+        proposedMappings(for: sourceColors, targetIndices: canonicalPalette.indices.map(UInt8.init))
+    }
+
+    /// Internal constrained matching for phase-only colors after intent targets are reserved.
+    static func proposedMappings(for sourceColors: [C64RGBColor], targetIndices: [UInt8]) -> [C64SourceColorMapping] {
         guard !sourceColors.isEmpty else { return [] }
-
         let sourceLabs = sourceColors.map { rgbToLab($0) }
-        let canonicalLabs = canonicalPalette.map { rgbToLab($0) }
-        var costMatrix = [[Double]](repeating: [Double](repeating: 0, count: canonicalPalette.count),
-                                    count: sourceColors.count)
-
+        let targetLabs = targetIndices.map { rgbToLab(canonicalPalette[Int($0)]) }
+        var costMatrix = [[Double]](repeating: [Double](repeating: 0, count: targetIndices.count), count: sourceColors.count)
         for sourceIndex in sourceColors.indices {
-            for canonicalIndex in canonicalPalette.indices {
-                costMatrix[sourceIndex][canonicalIndex] = ciede2000(lab1: sourceLabs[sourceIndex],
-                                                                    lab2: canonicalLabs[canonicalIndex])
+            for targetIndex in targetIndices.indices {
+                costMatrix[sourceIndex][targetIndex] = ciede2000(lab1: sourceLabs[sourceIndex], lab2: targetLabs[targetIndex])
             }
         }
-
         let assignment = hungarianAlgorithm(costMatrix: costMatrix)
         return zip(sourceColors, assignment).map { sourceColor, targetIndex in
-            C64SourceColorMapping(sourceColor: sourceColor,
-                                  targetIndex: UInt8(targetIndex))
+            C64SourceColorMapping(sourceColor: sourceColor, targetIndex: targetIndices[targetIndex])
         }
     }
 

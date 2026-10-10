@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-10-10",
+  "nativePackageStartingRevision": "8468116552a2513804394acbd9c7cd98b16bac2d",
+  "suppliedSourceRevision": "fbabe627fad52d71fca2f20699b574c99827a2fd",
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "origins": [
+    {
+      "sourceFile": "ImageProcessing.swift",
+      "sourceSHA256": "3515d6d2ba7687d2fcbf5f1e8121100ed11dfd71dc418ad7f646a23fd06eeb9a",
+      "phaseSpanSHA256": "642b03ac6ceca3a83d834aae0bd5df98b2d0880accc5ad18d78c8a47a4774bcb",
+      "roles": [
+        "adjacent-RGBA column alignment and 0.02 threshold",
+        "whole-column intent reconstruction",
+        "test-only native PNG round-trip oracle"
+      ]
+    },
+    {
+      "sourceFile": "ContentView.swift",
+      "roles": [
+        "intent/phase shared-mapping workflow and phase-only fallback characterized in the frozen fixtures"
+      ],
+      "sourceSHA256": "1d3fbf2868a24c589290ce9a89e3b6dcdf93da856f8d280de7b70e0372828c7e"
+    }
+  ],
+  "matcherAdaptation": {
+    "path": "Sources/C64DisplayKit/C64ImportMapping.swift",
+    "beforeSHA256": "b2b61c624e2030070d555663012ee60066bea84772df2cc447433ad9410f5dce",
+    "afterSHA256": "5be9555856f4f93864b20820debcfbe1b9eca6a4087fd0c5d0ecb118920b7edd",
+    "change": "Reuse the existing perceptual costs/solver with a subset of ascending target columns. Public ordinary matching still supplies every canonical column in its original order."
+  },
+  "derivedFiles": [
+    {
+      "path": "Sources/C64DisplayKit/Import/C64RelatedPhases.swift",
+      "sha256": "f5867369011886e6c91dfa1a38f6b228d752c4f24c19e3eb9af9c34ac4761ae9"
+    },
+    {
+      "path": "Tests/C64DisplayKitTests/RelatedPhaseTests.swift",
+      "sha256": "75f4364f0ce0c23f7fd3ebfe180f064fef6699b5371399d436fd3837da3399e7"
+    },
+    {
+      "path": "Tests/C64DisplayKitTests/LegacyPhaseOracle.swift",
+      "sha256": "c808b1032a64d00f8533bf22bc0723ec63b1eb87a770266049c49855bad3c420"
+    },
+    {
+      "path": "Verification/RelatedPhaseProbe/Package.swift",
+      "sha256": "0f6eea6fc6617b9f4aef047b86aff7bab232c4cfbf9c2c3bd077dbb922851c6e"
+    },
+    {
+      "path": "Verification/RelatedPhaseProbe/Sources/RelatedPhaseProbe/main.swift",
+      "sha256": "30a1624dc16c7e44e54577aebcbfb832e4c2f5e179f2924cc413ffe10091b22d"
+    }
+  ],
+  "frozenExpectedSHA256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
+  "intentionalPolicyChanges": [
+    "Joint phase-only assignment into unused targets; preserve reviewed intent choices and one-to-one union mapping.",
+    "Reject more than sixteen combined visible source colors; do not silently collapse phase-only identities."
+  ],
+  "transformations": [
+    "Operate on owned byte values; native contexts remain only in test oracle/adapters.",
+    "Prepare intent directly from reconstructed RGBA; validated exact round-trip parity.",
+    "Leave filenames, UI, document composition, and native scheduling with consumers."
+  ]
+}
