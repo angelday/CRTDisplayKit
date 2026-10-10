@@ -1,6 +1,6 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: Stories 1–4 and their automated gates are complete; Stories 5–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–5 and their automated gates are complete; Stories 6–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
@@ -136,7 +136,7 @@ Acceptance:
 
 Record: IMAGE_IMPORT_STORY_4_VERIFICATION.md and accepted-result/edit-operation documentation.
 
-Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is the first consumer integration pass.
+Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is next.
 
 ### Story 5: Native Consumer Integration
 
@@ -169,7 +169,7 @@ Record: IMAGE_IMPORT_STORY_6_VERIFICATION.md and phase-policy notes.
 
 ### Story 7: Browser Core Import Parity
 
-Implement the native import contract in browser ES modules: decoded RGBA validation, ordered source colors, bounded scanning, canonical detection, CIEDE2000/Hungarian proposals, mapping state, accepted indices/masks, and canonical preview generation. Share versioned fixture data with Swift rather than attempting to run Swift in the browser. Expose core operations independently of DOM/Canvas.
+Implement the native import contract, including the related-phase data preparation from Story 6, in browser ES modules: decoded RGBA validation, ordered source colors, bounded scanning, canonical detection, CIEDE2000/Hungarian proposals, mapping state, accepted indices/masks, and canonical preview generation. Share versioned fixture data with Swift rather than attempting to run Swift in the browser. Expose core operations independently of DOM/Canvas.
 
 Acceptance:
 
@@ -222,18 +222,20 @@ Record: IMAGE_IMPORT_STORY_9_VERIFICATION.md and convenience ownership/error/can
 
 Add a managed controller using the same engine for live controls: prepare/set image, update settings/output, readback/export, and dispose. Decode a source once; keep its accepted index plane for parameter changes. Specify stateful partial-update semantics separately from the existing low-level render call, whose omitted settings still start from defaults.
 
+The controller also accepts the related-phase preparation produced by the browser core and owns intent/phase mode selection, phase alternation, playback state, and timing/resource cleanup. The component delegates to this loop, so embedding pages do not implement scheduling.
+
 Acceptance:
 
 - Setting updates patch the current controller settings and reuse prepared indices; an explicit reset restores defaults. Image replacement retains current valid display parameters unless documented otherwise.
 - Latest source request wins. Source replacement, invalid settings, cancellation, and failed preparation preserve the previous valid display and cannot publish stale completion.
 - Independent controllers do not share state. Readbacks/export snapshots remain owned. Dispose aborts pending work, releases scratch/URL resources, is idempotent, and leaves caller-owned canvas pixels/DOM in place.
-- Repeated update/source/output sequences match explicit core rendering; setting changes do not refetch/redecode the same source. No continuous animation or playback loop is introduced.
+- Repeated update/source/output sequences match explicit core rendering; setting changes do not refetch/redecode the same source. Still images rerender on source/settings changes only. Related-phase sources use the controller-owned presentation loop; pause, mode changes, replacement, and disposal have defined scheduling/resource behavior.
 
 Record: IMAGE_IMPORT_STORY_10_VERIFICATION.md and complete controller state/lifecycle documentation.
 
 ### Story 11: Declarative Web Component
 
-Add the optional @c64displaykit/canvas/component entry that registers c64-display and wraps the managed controller. The element owns its canvas, source loading, and connection lifecycle. It exposes src plus image/settings properties, documented display attributes, loading/ready/error/render events, and a ready mechanism for consumers to await output. Keep page controls and palette-review UI outside the element.
+Add the optional @c64displaykit/canvas/component entry that registers c64-display and wraps the managed controller. The element owns its canvas, source loading, and connection lifecycle. As agreed October 10, it also owns laced presentation: accept a prepared related-phase source, show the reconstructed intent in Pixels mode, alternate the accepted phases in Display mode, and manage start/pause/resume/disconnect scheduling. Page code supplies the source/settings and optional playback controls; it does not assemble its own frame loop. Browser core related-phase data preparation follows the Story 6 contract, the managed controller owns scheduling, and the component delegates to it. Native consumers continue to own their presentation clocks. It exposes src plus image/settings properties, documented display attributes, loading/ready/error/render events, and a ready mechanism for consumers to await output. Keep page controls and palette-review UI outside the element.
 
 Proposed example, not an implemented API:
 
@@ -258,6 +260,7 @@ Acceptance:
 - src loads through the browser adapter with normal fetch/CORS behavior; a File/Blob or accepted import can be supplied by property without uploading it. Changing src/image supersedes old requests. Settings changed during loading apply to the eventual latest source.
 - Parameter changes reuse prepared indices. Multiple elements remain independent. Connection, removal, reinsertion, document changes, and disconnect during loading do not leak resources or allow stale renders. Reconnection creates a valid controller as needed.
 - Events and readiness expose success/failure without requiring internal DOM access. Accessible image labeling, a visible loading/error presentation or documented fallback slot, responsive sizing, and theme/style hooks work without changing intrinsic rendered pixels.
+- Laced component/controller checks cover intent versus phase output, shared mapping, settings updates, replacement while loading/playing, pause/resume, disconnection cleanup, and documented timing. Browser scheduling is presentation timing, not a guarantee of physical PAL refresh. Layered document support remains deferred.
 - Component import is the explicit registration step. Core/default imports still work without DOM and perform no registration. Repeated component loading has a defined registration policy.
 - Real Chromium/WebKit element tests cover attributes/properties, source replacement, HTTP/decode/mapping errors, multiple elements, remove/reinsert, and exact Canvas parity with the convenience/core paths. Controls/review usability remain user checks.
 

@@ -9,7 +9,7 @@ Complete only the authorized story. Each story must leave a buildable, reviewabl
 ## Package Boundaries
 
 - C64DisplayKit owns indexed image types, rendering, non-visual import/mapping, PNG encoding, configuration, renderer tools, and renderer tests/examples.
-- Consuming applications own their UI, camera, gallery, document composition, review workflows, and playback scheduling. Their integration adapters stay with them.
+- Native consuming applications own their UI, camera, gallery, document composition, review workflows, and playback scheduling. Their integration adapters stay with them. As agreed for the planned browser layers, the managed display controller/web component owns its laced presentation loop and lifecycle on behalf of embedding pages; core preparation remains free of scheduling.
 - Present C64DisplayKit as its own project. Do not name individual consuming applications or their repository paths in this project's documentation, comments, or commit messages.
 - Use `C64DisplayKit` for the project and checkout directory. Preserve the lowercase `c64displaykit` executable name and normalized SwiftPM dependency identity; historical source paths and recorded temporary logs retain their actual spellings.
 - Preserve the `C64DisplayKit` import and public types when bringing in native implementations. Avoid combining this work with a public API redesign or broad platform expansion.

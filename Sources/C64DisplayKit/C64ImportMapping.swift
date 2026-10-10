@@ -104,6 +104,12 @@ public enum C64ImageImportError: Error, Equatable {
 public enum C64ImageImportAnalyzer {
     public static let maximumSourceColors = 16
 
+    /// Canonical index-order names. Consumers own capitalization and label formatting.
+    public static let canonicalColorNames: [String] = [
+        "black", "white", "red", "cyan", "purple", "green", "blue", "yellow",
+        "orange", "brown", "light red", "dark gray", "gray", "light green", "light blue", "light gray"
+    ]
+
     public static let canonicalPalette: [C64RGBColor] = [
         C64RGBColor(r: 0x00, g: 0x00, b: 0x00),
         C64RGBColor(r: 0xff, g: 0xff, b: 0xff),

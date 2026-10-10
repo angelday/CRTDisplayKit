@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-10-10",
+  "nativePackageStartingRevision": "c372eb76b0522a733b63f628de5ab8adab7e8d18",
+  "suppliedSourceRevision": "32a8f1050920b4f3be29fbc08536dfe5c57c20ad",
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "origins": [
+    {
+      "sourceFile": "ColorScience.swift",
+      "sourceSHA256": "df31b8ad1f70477896c5130abc16f5948dbaf6269764d1454fa55d67e24512c8",
+      "role": "Canonical index-order lowercase color names"
+    }
+  ],
+  "adaptations": [
+    {
+      "path": "Sources/C64DisplayKit/C64ImportMapping.swift",
+      "beforeSHA256": "d4d7990ed4b5ff169cafa20fab35a73ce5af017b9fd8af156c76bb1fd3408ac1",
+      "afterSHA256": "b2b61c624e2030070d555663012ee60066bea84772df2cc447433ad9410f5dce",
+      "change": "Added public canonicalColorNames beside the existing palette. Existing matching/validation/math/notices are unchanged."
+    }
+  ],
+  "frozenExpectedSHA256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
+  "consumerIntegration": "Consumer-owned review/load/export adapters and tests use the public prepared/mapping/accepted APIs; consumer paths and commands are recorded outside this repository."
+}
