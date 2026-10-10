@@ -11,7 +11,8 @@
     "./import": "./src/import.js",
     "./png": "./src/png.js",
     "./convenience": "./src/convenience.js",
-    "./controller": "./src/controller.js"
+    "./controller": "./src/controller.js",
+    "./component": "./src/component.js"
   },
   "files": [
     "src",

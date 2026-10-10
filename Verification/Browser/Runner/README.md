@@ -96,3 +96,11 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 The Story 10 runner packs/installs the actual package offline and tests checkout/installed controller copies in Chromium/WebKit at densities 1 and 2. Exact pixels match explicit fresh core rendering; packed frame hashes must also match. Scripted PNG source updates count decodes to prove controls reuse accepted indices. It checks settings/reset/output, current parameters during loading, source replacement/abort/disposal races, owned readback/export snapshots, invalid-input preservation, shared laced mapping, intent versus phase output, deterministic boundary/missed-slot/pause/resume timing, real browser requestAnimationFrame, loop errors, iframe output, and scratch/URL cleanup. report.json records assertions/frame hashes and a separate retained-versus-fresh low-level Canvas diagnostic. No original source/fixture/golden threshold is changed; manual embedding/playback feel remains user-owned. All test servers/browsers close automatically.
+
+## Web Component Verification
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-component.mjs /tmp/c64displaykit-component
+```
+
+The Story 11 runner packs/installs the actual package offline and executes checkout/installed component copies in Chromium/WebKit at both densities. It checks optional/duplicate/conflicting registration and SSR imports, attributes/properties, pre-registration property upgrade, lifecycle events/readiness, exact Canvas/core/convenience pixels, real HTTP/CORS/PNG/mapping failures, source replacement, parameter updates during loading, owned PNG exports, accessibility/style hooks, decoder cleanup, prepared/accepted laced playback, removal/reinsertion, and document/base-URI adoption. It starts local fixture/CORS servers, blocks other page requests, and closes all browsers/servers. report.json records frame hashes and expected browser diagnostics. WebKit's diagnostic for the deliberately denied cross-origin fixture is accepted only for that server/path/message; other page errors fail. Decoder cleanup is checked after abort-finally microtasks settle, without permitting a stale commit. Visible artwork/control usability remains user-owned.
