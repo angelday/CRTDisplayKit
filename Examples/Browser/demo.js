@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Jozsef Schaffer
 
-import {createColodoreRenderer, normalizeSettings, DEFAULT_SETTINGS,
+import {createColodoreDisplay, normalizeSettings, DEFAULT_SETTINGS,
   COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration, outputDimensions, prepareImageImport} from "@c64displaykit/canvas";
 import {SAMPLES, createSample, sourceRGBA} from "./patterns.js";
-import {readPNGSource,preparePNG,encodeIndexedPNG,encodeRenderedPNG} from "@c64displaykit/canvas/png";
+import {readPNGSource,preparePNG,encodeRenderedPNG} from "@c64displaykit/canvas/png";
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId("rendered"), source = byId("source");
-const renderer = createColodoreRenderer({canvas});
+const display = createColodoreDisplay({canvas});
 let sampleId = SAMPLES[0].id, sampleName = SAMPLES[0].name, image = createSample(sampleId);
-let importRevision = 0, importController = null, acceptedImport = null;
-let settings = normalizeSettings(), view = "colodore", pending = false;
+let importRevision = 0, importController = null;
+let settings = normalizeSettings(), view = "colodore", pending = null;
 const numbers = ["saturation", "contrast", "brightness"];
 const switches = ["scanLines", "hanoverBars", "chromaSubsampling", "delayLine"];
 const error = byId("error");
@@ -50,7 +50,8 @@ function updateView() {
 }
 function render() {
   try {
-    renderer.render(image, {settings, output: byId("output").value});
+    display.updateSettings(settings);
+    display.setOutput(byId("output").value);
     byId("screen").style.width = canvas.width + "px";
     byId("screen").style.aspectRatio = canvas.width + " / " + canvas.height;
     for (const option of byId("output").options) {
@@ -68,14 +69,17 @@ function render() {
   } catch (problem) { showError(problem); }
 }
 function scheduleRender() {
-  if (pending) return;
-  pending = true;
-  requestAnimationFrame(() => { pending = false; render(); });
+  if (pending !== null) return;
+  pending = requestAnimationFrame(() => { pending = null; render(); });
 }
-function chooseSample(id) {
+async function chooseSample(id) {
   importController?.abort(); importController = null; importRevision++; setLoading(false);
-  sampleId = id; image = createSample(id); drawSource(source, image);
-  acceptedImport = prepareImageImport({width:image.width,height:image.height,rgba:sourceRGBA(image)}).accept();
+  const revision = importRevision, candidate = createSample(id);
+  const accepted = prepareImageImport({width:candidate.width,height:candidate.height,rgba:sourceRGBA(candidate)}).accept();
+  try { await display.setImage(accepted); }
+  catch (problem) { if (revision === importRevision && problem.code !== "superseded") showError(problem); return; }
+  if (revision !== importRevision) return;
+  sampleId = id; image = candidate; drawSource(source, image);
   const sample = SAMPLES.find((sample) => sample.id === id); sampleName = sample.name;
   byId("sample-name").title = sample.name;
   byId("source-dimensions").textContent = "320 × 200 source";
@@ -104,8 +108,12 @@ async function openPNG(file) {
     if (revision !== importRevision) return;
     const importedImage = accepted.indexedImage;
     outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, importedImage);
-    // Only a complete accepted input commits. Validation failures preserve the previous display.
-    image = importedImage; acceptedImport = accepted; sampleName = file.name;
+    // The controller commits only a valid source, using the current display
+    // parameters. The page still owns original-color preview and file labels.
+    display.updateSettings(settings); display.setOutput(byId("output").value);
+    await display.setImage(accepted, {signal:controller.signal});
+    if (revision !== importRevision) return;
+    image = importedImage; sampleName = file.name;
     sampleId = "upload-" + (file.name.replace(/\.png$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "image");
     source.width = image.width; source.height = image.height;
     source.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(prepared.sourceImage.rgba), image.width, image.height), 0, 0);
@@ -172,15 +180,15 @@ for (const button of document.querySelectorAll("[data-view]")) button.addEventLi
 byId("export").addEventListener("click", async () => {
   try {
     render();
-    const frame = renderer.readback();
+    const frame = display.readback();
     const filename = `c64displaykit-${sampleId}-${byId("output").value}.png`;
     download(await encodeRenderedPNG(frame), filename);
   } catch (problem) { showError(problem); }
 });
 byId("export-indexed").addEventListener("click", async () => {
   try {
-    const accepted = acceptedImport, filename = `c64displaykit-${sampleId}-indexed.png`;
-    download(await encodeIndexedPNG(accepted), filename);
+    const filename = `c64displaykit-${sampleId}-indexed.png`;
+    download(await display.exportIndexedPNG(), filename);
   } catch (problem) { showError(problem); }
 });
 byId("save-settings").addEventListener("click", () => download(new Blob([JSON.stringify(configurationFromSettings(settings), null, 2) + "\n"], {type: "application/json"}), "c64displaykit-settings.json"));
@@ -191,5 +199,5 @@ byId("settings-file").addEventListener("change", async () => {
   catch (problem) { showError(problem); }
   finally { byId("settings-file").value = ""; }
 });
-window.addEventListener("pagehide", (event) => { if (!event.persisted) { importController?.abort(); renderer.dispose(); } });
+window.addEventListener("pagehide", (event) => { if (!event.persisted) { importController?.abort(); if (pending !== null) cancelAnimationFrame(pending); display.dispose(); } });
 syncControls(); chooseSample(sampleId);

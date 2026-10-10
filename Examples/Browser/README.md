@@ -1,6 +1,6 @@
 # Colodore Browser Display Lab
 
-A local visual consumer of C64DisplayKit's public browser API. It includes four project-owned synthetic indexed images and accepts a local PNG through Open PNG or drag/drop, with no page libraries, external fonts, or network services. The renderer remains JavaScript/Canvas 2D, with Canvas acceleration controlled by the browser. The example owns its UI, event scheduling, file interaction, and source preview; the library owns PNG preparation, mapping, encoding, and the display pipeline.
+A local visual consumer of C64DisplayKit's public browser API. It includes four project-owned synthetic indexed images and accepts a local PNG through Open PNG or drag/drop, with no page libraries, external fonts, or network services. The renderer remains JavaScript/Canvas 2D, with Canvas acceleration controlled by the browser. The example owns UI control coalescing, file interaction, source preview, and filenames; the managed controller owns accepted indices, display updates, snapshots/export, and disposal. PNG preparation/mapping/encoding and rendering stay in the library.
 
 ## Run Locally
 
@@ -10,7 +10,7 @@ From the repository root:
 node Examples/Browser/serve.mjs
 ```
 
-Open http://127.0.0.1:8765/Examples/Browser/. No dependency install or build is needed for the demo. An optional numeric argument selects a different port. The server binds to loopback and serves only example/library files. Stop it with Ctrl+C when finished. ES modules require an HTTP server; opening index.html directly from the filesystem is not the supported launch path.
+Open http://127.0.0.1:8765/Examples/Browser/. The header links to the independent [mapping review](Core/README.md), [one-call Canvas](Convenience/README.md), and [web component](Component/README.md) examples at Core/, Convenience/, and Component/. No dependency install or build is needed for the demo. An optional numeric argument selects a different port. The server binds to loopback and serves only example/library files. Stop it with Ctrl+C when finished. ES modules require an HTTP server; opening index.html directly from the filesystem is not the supported launch path.
 
 ## Open A PNG
 
@@ -39,21 +39,18 @@ The user should check a chosen PNG through Open PNG and drop, its original-size 
 The HTML import map maps @c64displaykit/canvas to /Browser/src/index.js for local checkout development. With a bundler or installed package, import the same public entry normally. No example code imports the internal core, original oracle, test fixtures, or native source.
 
 ```js
-import {createColodoreRenderer, configurationFromSettings, settingsFromConfiguration} from "@c64displaykit/canvas";
+import {createColodoreDisplay, configurationFromSettings, settingsFromConfiguration} from "@c64displaykit/canvas";
+import {preparePNG} from "@c64displaykit/canvas/png";
 
-const renderer = createColodoreRenderer({canvas: document.querySelector("canvas")});
-renderer.render({width: 320, height: 200, indices}, {
-  settings: settingsFromConfiguration(configuration),
-  output: "presentation-3x",
-});
-const frame = renderer.readback(); // owned opaque sRGB RGBA bytes
-const exportCanvas = document.createElement("canvas");
-exportCanvas.width = frame.width;
-exportCanvas.height = frame.height;
-exportCanvas.getContext("2d").putImageData(new ImageData(frame.rgba, frame.width, frame.height), 0, 0);
-exportCanvas.toBlob((blob) => { /* the consumer owns its save interaction */ }, "image/png");
-const json = JSON.stringify(configurationFromSettings(settings));
-renderer.dispose();
+const prepared = await preparePNG(file);
+const display = createColodoreDisplay({canvas: document.querySelector("canvas")});
+await display.setImage(prepared.accept());
+display.updateSettings(settingsFromConfiguration(configuration));
+display.setOutput("presentation-3x");
+const blob = await display.exportRenderedPNG();
+const json = JSON.stringify(configurationFromSettings(display.state.settings));
+// The consumer owns the Blob's save interaction.
+display.dispose();
 ```
 
 ## Verify Example And Actual Packed Consumer
@@ -68,3 +65,13 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers \
 The test runs real headless Chromium/WebKit and also checks PNG selection/drop, exact canonical upload output, limited-palette original-size/transparency, 17-color file-selection/drop rejection, invalid-file preservation, pending-import cancellation, and upload export. It checks controls and PNG/settings downloads, checks decoded PNG pixels, records desktop/mobile screenshots outside the repository, creates an actual local npm archive, installs it offline into a temporary independent consumer, imports both public entries in Node, and compares five packed-consumer render outputs with checkout output. It does not publish the archive or use repository-relative runtime resources in the packed consumer.
 
 The browser archive contains its public contract/renderer/import/PNG modules and README/license/notices. This example, generator artwork code, original reference HTML, test PNGs, browser binaries, runner, and reports stay outside its runtime package. Original renderer terms remain separately attributed in Browser/NOTICE.md; project-owned example code has GPL-2.0-or-later source headers. See [image import Story 8 verification](../../docs/IMAGE_IMPORT_STORY_8_VERIFICATION.md) for current PNG results and pending gates; [Canvas Story 5](../../docs/CANVAS_STORY_5_VERIFICATION.md) retains the earlier example history. Story 4's Chromium variation is [accepted as a documented compatibility limitation](../../docs/BROWSER_COMPATIBILITY_ACCEPTANCE.md); its strict raw checker still reports the historical difference.
+
+## Three-Layer Readiness
+
+The new examples use the same owned sample.png asset and converge on the same proposal/indices/default rendered pixels. Their exact code is intentionally small and uses public package imports; shared example-ui.js contains only UI status/errors/downloads, with no image-processing logic. generate-sample.mjs regenerates the project-owned truecolor sample through the public PNG encoder. No image is fetched from a gallery or original renderer site. The archive excludes all example/artwork/test resources; an embedding page supplies its own asset.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-readiness.mjs /tmp/c64displaykit-readiness
+```
+
+This installs an actual local package into an independent consumer, copies only example runtime files, and serves its modules from node_modules. Core mapping edits/reset/indexed export, one-call parameter/rendered export, component src-only defaults/settings/phase-file controls, failed-upload preservation, and cross-layer/packed pixel equivalence are checked in Chromium/WebKit at both densities. [The final record](../../docs/IMAGE_IMPORT_STORY_12_VERIFICATION.md) keeps automated results, accepted reference variation, licensing/publication boundaries, and user checks distinct. All ephemeral test servers close automatically; no user server is left running.

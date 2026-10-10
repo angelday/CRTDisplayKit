@@ -11,9 +11,9 @@ npm test
 
 No npm install is needed: there are no dependencies. No package is published and the package remains private. Its initial 0.1.0 manifest version is independent of the native library or a consuming app's version.
 
-## Planned Image And Component APIs
+## Image And Component APIs
 
-[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience is complete in Story 9. The managed controller is complete in Story 10. The component is complete in Story 11; final independent examples remain Story 12. The current public renderer is described below.
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience is complete in Story 9. The managed controller is complete in Story 10. The component is complete in Story 11; independent examples and final consumer verification are complete in Story 12. Manual usability remains user-owned. The current public renderer is described below.
 
 ## Public Import Core
 
@@ -203,6 +203,8 @@ Import @c64displaykit/canvas/component explicitly to register c64-display. Defau
   import "./Browser/src/component.js";
 </script>
 ```
+
+Only src is required: `<c64-display src="/artwork.png"></c64-display>` renders automatically using all public defaults, including Display mode and presentation-3x output. Every display attribute/property is optional.
 
 With an installed package/import map/bundler, the import is @c64displaykit/canvas/component. The direct file path above assumes the page is served from the repository root. Serve PNG/module files over HTTP; opening a module page through file:// is subject to normal browser fetch restrictions. The example uses the actual PNG raster size with no fitting or palette reduction. src must decode as a supported PNG under the existing visible-color/alpha policy. It follows normal fetch/CORS behavior, resolves against the element's current document base URI, and reports HTTP/network/PNG/preparation failures. File/Blob input through image remains local and creates no upload.
 
@@ -397,3 +399,7 @@ The visual consumer accepts local PNGs through the public preparation/export ada
 ## Original-Size Geometry Verification
 
 The original-size follow-up has its own [verification record](../docs/ORIGINAL_SIZE_CANVAS_VERIFICATION.md). Run node Verification/Browser/Runner/verify-geometry.mjs with the pinned browser environment to compare even-width variable rasters against the unchanged original function bodies with page geometry globals supplied by the adapter. Odd widths and degenerate edges are extensions, checked separately for output geometry, opacity, exact flat-white signal, fresh/reused equality, and oversized-input preservation. Historical 320x200 source/PNG gates remain separate and unchanged.
+
+## Independent Three-Layer Examples
+
+Run node Examples/Browser/serve.mjs from the repository root and use /Examples/Browser/Core/ for editable mapping review/indexed export, /Examples/Browser/Convenience/ for one-call image → Canvas, or /Examples/Browser/Component/ for src-only display plus optional file/phase controls. The existing lab now consumes createColodoreDisplay while keeping its original-color Source preview and controls. [The example guide](../Examples/Browser/README.md) explains setup/copying and sample provenance. [Story 12](../docs/IMAGE_IMPORT_STORY_12_VERIFICATION.md) records equivalent decisions/pixels through the actual installed entries, expanded archive/license inventory, and final automated/manual gates. The package remains private and is not published by these checks.

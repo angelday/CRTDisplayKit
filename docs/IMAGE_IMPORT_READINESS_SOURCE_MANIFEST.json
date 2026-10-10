@@ -1,0 +1,189 @@
+{
+  "recordedOn": "2026-10-10",
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "scope": "Story 12 independent core/convenience/component examples, managed lab consumer, package readiness verification and final documentation.",
+  "newFiles": [
+    {
+      "path": "Examples/Browser/Core/README.md",
+      "sha256": "e23663b127004634a1606e327efc0d6f922e3daa23fa8e52d97d752e06a04930"
+    },
+    {
+      "path": "Examples/Browser/Core/index.html",
+      "sha256": "c2117e88992868375f8e355b8ae5ba89f7d7500c8dfac0642ed66f26e862a72a"
+    },
+    {
+      "path": "Examples/Browser/Core/main.js",
+      "sha256": "421f3ee93370f4c3531dc79c4195681398fda8c3a73a200780e76c32139920af"
+    },
+    {
+      "path": "Examples/Browser/Convenience/README.md",
+      "sha256": "cdcc07aefefc22938be21008936c1cf750bf16e59e2162209f886f5f6dc881c0"
+    },
+    {
+      "path": "Examples/Browser/Convenience/index.html",
+      "sha256": "d8b07ce8b1b1e5e76bf30358b6e5b934b583fd8829e6fbeb687f7d6899f8244e"
+    },
+    {
+      "path": "Examples/Browser/Convenience/main.js",
+      "sha256": "46adb21ddeb3e720eb00c52023abbe619fbb5a2d9dd3c8ae460e6b1fe0a910a0"
+    },
+    {
+      "path": "Examples/Browser/Component/README.md",
+      "sha256": "4d1950d446cdb797c5eb33f43f012c61eb922a481924b58a06e96a07757873dd"
+    },
+    {
+      "path": "Examples/Browser/Component/index.html",
+      "sha256": "1e678f4fa740534e496c99d70efff7eb0c14c257f4c408ba1935f1fdcd50e2f5"
+    },
+    {
+      "path": "Examples/Browser/Component/main.js",
+      "sha256": "ec1affecb2b80d5644e7c117bdd11bd74a97303bfdb5b8b1affd963e05bfa1db"
+    },
+    {
+      "path": "Examples/Browser/examples.css",
+      "sha256": "9831896131801a8eb8c9729c791cc59e331aaf49062485441fdd0388cd439557"
+    },
+    {
+      "path": "Examples/Browser/example-ui.js",
+      "sha256": "b509152249245d6ba0ce84f1151079ad2ace5b1d64eb87db8f223fc248546506"
+    },
+    {
+      "path": "Examples/Browser/generate-sample.mjs",
+      "sha256": "1f7758daee8079ecb29683d3bf32808267eb919de7b96223403bd8243100ec6d"
+    },
+    {
+      "path": "Examples/Browser/sample.png",
+      "sha256": "24f929fd166af907b72eed84bf7ef0a4a31b56f59a9d101a3e07a2e4a05e326c"
+    },
+    {
+      "path": "Verification/Browser/Runner/verify-readiness.mjs",
+      "sha256": "bb5fa0181260b41d7137a8f6351b52f872ad2bec350f9b71d9b08adef6e60092"
+    }
+  ],
+  "adaptedFiles": [
+    {
+      "path": "Examples/Browser/demo.js",
+      "beforeSHA256": "d873b59d1c9cf265111524bafe0969868e4c448111d256e47696c81eeb159330",
+      "sha256": "90c4b0d3f4194a8f61f4d818936aa962e7fec9d40d49771c138dfc6cf33edc5b"
+    },
+    {
+      "path": "Examples/Browser/index.html",
+      "beforeSHA256": "6a2c0c9bdabe4187f74e6f7de6479c4045ccf51df09cd1176be343191136d796",
+      "sha256": "b77345e2059719d78098d39cf99017dfbed0cc481dd1b4843cceaa4298ddafbe"
+    },
+    {
+      "path": "Examples/Browser/serve.mjs",
+      "beforeSHA256": "ad0b8e53897db9b15f396d7ae5c46aa03d28b0fb78ae67be81ef9ec83fd61fdf",
+      "sha256": "00ae077004b3d5ef4117b6d39af936273cb56c8bd16608541081551968f13fc9"
+    }
+  ],
+  "unchangedBoundaries": [
+    {
+      "path": "Browser/package.json",
+      "sha256": "a03f30450109b88f1eb0409c7d6ef1550942b05f76f2f2c5b01273d58accf1ce"
+    },
+    {
+      "path": "Browser/NOTICE.md",
+      "sha256": "888b8ae908e637291b2ada878c7bae878c7011c1120d2408860703bee621b17e"
+    },
+    {
+      "path": "Browser/src/index.js",
+      "sha256": "48392a7a345959999da6347754b74c47792c28c533f4b4c518c6498ffe71b468"
+    },
+    {
+      "path": "Browser/src/import.js",
+      "sha256": "0c3417c934a1fc19dbbc0212a007fb718f6f2ab6e57b1387a436d35451c34cc5"
+    },
+    {
+      "path": "Browser/src/import/shared.js",
+      "sha256": "8932c725cf811e92885447dc68f444106e6706184940d43903dcb146dacd43f6"
+    },
+    {
+      "path": "Browser/src/import/math.js",
+      "sha256": "6a420238506302bc75954af3e1a674d9e442b0a884405aafcfa5ada4120a564b"
+    },
+    {
+      "path": "Browser/src/import/png-metadata.js",
+      "sha256": "10365cef94f552589b965296eef06a36703d52316a134ebe462d22b91d8dbfaa"
+    },
+    {
+      "path": "Browser/src/png.js",
+      "sha256": "f8e2d6d316a6a3b56ef0991189aaf65ccebeaefa8766010725c6bc1aac209bf3"
+    },
+    {
+      "path": "Browser/src/png/encode.js",
+      "sha256": "64c550a6d19bd1d337e9c99df5fdc016205430ae30731588b0a06e4cab385147"
+    },
+    {
+      "path": "Browser/src/convenience.js",
+      "sha256": "dd43cb56074d0e79e1320e4a5258f6b3cfd6bb04d27740961a3ea75e082623d8"
+    },
+    {
+      "path": "Browser/src/controller.js",
+      "sha256": "9c45f84b658447fcd2eec49b3981644cdc8d65c3ccf6a22b8a74399aeff8bcb8"
+    },
+    {
+      "path": "Browser/src/component.js",
+      "sha256": "fc2073a950fd9e7891b139c1a63c7987720ef5b1f58a10500064a7b6f02c8f03"
+    },
+    {
+      "path": "Browser/src/component/attributes.js",
+      "sha256": "8eceb223b6f87231fe3be28daeb5889bd1dc27c4e3cc02aaf60d51472926c172"
+    },
+    {
+      "path": "Browser/src/contract.js",
+      "sha256": "87baea6dd22c94abd2f5037cf227a0bfba15cbe976b8b2f9790af45c8b6d942c"
+    },
+    {
+      "path": "Browser/src/renderer.js",
+      "sha256": "f1e03b9a3dfdf5b93c6d449a6121abcd9e6cf10c2bdeeeaac7ef10d1434f158e"
+    },
+    {
+      "path": "Browser/src/internal/colodore-canvas-core.js",
+      "sha256": "7f8332db22007ade43097b25609ca3c03c4ab0d5443e00b665784ab53e40a420"
+    },
+    {
+      "path": "ReferenceFixtures/Colodore/colodore.html",
+      "sha256": "3897d8a1ff1cf86b987f352c4ddd6915f76f9b052432741b0780ee7b961613e3"
+    },
+    {
+      "path": "Examples/Browser/patterns.js",
+      "sha256": "c4c336acf5ccfdc2349a332fbea2631f2e02fd98862f440c9a9e50d8b3606ef7"
+    },
+    {
+      "path": "Verification/BrowserImportParity/Fixtures/v1/input.json",
+      "sha256": "ba6e165797f201e0b9e41288fa075e08db9da5777aef3b3ec894e5767765e8ed"
+    },
+    {
+      "path": "Verification/BrowserImportParity/Fixtures/v1/native-output.json",
+      "sha256": "9d4af0e20e25f7059114a70a50b0bfb888c71a302b217de75640e6e5edc71a77"
+    },
+    {
+      "path": "Verification/BrowserImportParity/Fixtures/v1/manifest.json",
+      "sha256": "7f06f91b8d46d791c3889a51f61d6c7ffcae19838cc71e7bdbccf3a39e0b2399"
+    },
+    {
+      "path": "Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/manifest.json",
+      "sha256": "4f6848149bcd2340140f24356c4deead4ae6ba1655414879efefe2b8fddc0e49"
+    }
+  ],
+  "sample": {
+    "path": "Examples/Browser/sample.png",
+    "sha256": "24f929fd166af907b72eed84bf7ef0a4a31b56f59a9d101a3e07a2e4a05e326c",
+    "width": 320,
+    "height": 200,
+    "origin": "Project-owned Night drive pattern from Examples/Browser/patterns.js; each RGB channel shifted by one and clamped at 255; encoded by public encodeRenderedPNG.",
+    "generator": "Examples/Browser/generate-sample.mjs",
+    "externalArtwork": false,
+    "packageResource": false
+  },
+  "adaptations": [
+    "Expose three independent public-entry pages with UI-only shared helpers; retain all mapping/decoder/render logic in the library.",
+    "Move lab rendering/retained accepted indices/indexed export/disposal to createColodoreDisplay, keeping original-color preview, controls and filenames page-owned.",
+    "Serve subdirectory index pages and the owned PNG sample through the existing loopback server.",
+    "Install actual private npm archive offline and copy only example runtime files; installed-page execution reads no checkout library, app, native or reference files.",
+    "Verify equal import decisions/default pixels, mapping edit/reset/indexed export, single-call calibrated/export pixels, component defaults/phase-file controls and failure preservation."
+  ],
+  "thirdPartyMaterial": "No additional external artwork, framework or original renderer source is incorporated. Existing source terms and golden thresholds remain unchanged."
+}

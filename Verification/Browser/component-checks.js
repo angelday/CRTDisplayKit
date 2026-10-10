@@ -70,6 +70,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     e.alt="";check(e.canvas.getAttribute("aria-hidden")==="true"&&!e.canvas.hasAttribute("aria-label"),"empty alt marks output decorative");
     e.alt="Restored label";
     const nativePNG=await api.preparePNG(bytes("canonical-indexed"));
+    const srcOnly=create({src:"/fixtures/canonical-indexed.png"});await srcOnly.ready;
+    check(equal(srcOnly.settings,api.DEFAULT_SETTINGS)&&srcOnly.output==="presentation-3x"&&srcOnly.mode==="display"&&srcOnly.playing===true,
+      "src-only markup uses all public display defaults");
+    expectFrame(srcOnly,expected(nativePNG.accept()),"src-only markup renders with default parameters");
     const sourceDecodeStart=decodes;e.image=new File([bytes("canonical-indexed")],"c64.png");await e.ready;
     check(decodes===sourceDecodeStart+1,"File source decodes once");
     e.brightness=62;e.output="signal-rgb";e.chipRevision="vicii-first";

@@ -104,3 +104,11 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 The Story 11 runner packs/installs the actual package offline and executes checkout/installed component copies in Chromium/WebKit at both densities. It checks optional/duplicate/conflicting registration and SSR imports, attributes/properties, pre-registration property upgrade, lifecycle events/readiness, exact Canvas/core/convenience pixels, real HTTP/CORS/PNG/mapping failures, source replacement, parameter updates during loading, owned PNG exports, accessibility/style hooks, decoder cleanup, prepared/accepted laced playback, removal/reinsertion, and document/base-URI adoption. It starts local fixture/CORS servers, blocks other page requests, and closes all browsers/servers. report.json records frame hashes and expected browser diagnostics. WebKit's diagnostic for the deliberately denied cross-origin fixture is accepted only for that server/path/message; other page errors fail. Decoder cleanup is checked after abort-finally microtasks settle, without permitting a stale commit. Visible artwork/control usability remains user-owned.
+
+## Final Three-Layer Consumer Readiness
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-readiness.mjs /tmp/c64displaykit-readiness
+```
+
+The final runner checks exact archive/export/license/dependency inventory, installs the real private package offline, copies only example runtime files into that consumer, and serves installed library modules without consulting checkout library/native/reference/test files. Chromium/WebKit at both densities exercise equivalent default and adjusted pixels/import decisions, editable source mapping/reset/indexed PNG, one-call rendered PNG, component defaults/phase-file intent controls, and failed-upload preservation. Packed/checkout hashes must agree. report.json records engine/package/frame observations; no source/historical threshold is widened. The final gate table lives in docs/IMAGE_IMPORT_STORY_12_VERIFICATION.md. Native/manual interaction and public-release permissions remain separate.

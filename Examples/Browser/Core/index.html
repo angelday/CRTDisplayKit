@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later; Copyright (C) 2026 Jozsef Schaffer -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C64DisplayKit · Review the color mapping</title><link rel="stylesheet" href="../examples.css">
+<script type="importmap">{"imports":{"@c64displaykit/canvas":"/Browser/src/index.js","@c64displaykit/canvas/import":"/Browser/src/import.js","@c64displaykit/canvas/png":"/Browser/src/png.js","@c64displaykit/canvas/convenience":"/Browser/src/convenience.js","@c64displaykit/canvas/component":"/Browser/src/component.js"}}</script>
+<script type="module" src="./main.js"></script></head>
+<body><main><nav><a href="../">Display lab</a><a href="../Core/">Mapping review</a><a href="../Convenience/">One call</a><a href="../Component/">Web component</a></nav><h1>Review the color mapping</h1><p>Prepare a PNG, edit its C64 assignments, and accept one result for display and indexed export.</p>
+<p id="status" role="status">Loading the sample...</p><p id="error" role="alert" hidden></p><div class="controls"><label>Open PNG <input id="file" type="file" accept="image/png,.png"></label>
+<button id="reset" type="button">Reset mapping</button><button id="indexed" type="button">Save indexed PNG</button></div>
+<div class="views"><section><h2>Original colors</h2><canvas id="original"></canvas></section><section><h2>Accepted C64 colors</h2><canvas id="canonical"></canvas></section></div>
+<table><thead><tr><th>Source color</th><th>C64 index</th></tr></thead><tbody id="mapping"></tbody></table>
+<h2>Colodore result</h2><div class="surface"><canvas id="rendered"></canvas></div>
+<footer>Project-owned synthetic artwork. Colodore model by <a href="https://www.colodore.com/">Pepto</a>. All image processing stays in your browser.</footer></main></body></html>

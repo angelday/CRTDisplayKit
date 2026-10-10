@@ -22,7 +22,7 @@
     },
     {
       "path": "Verification/Browser/component-checks.js",
-      "sha256": "1d86b249feb421e8b4087bc30d27079a44baf0d04f7a70dbbb355ed8682e476b"
+      "sha256": "20f3423ee2142213b10482a119370d1c9ee0260b6aae6845df89fe77f462f1d5"
     },
     {
       "path": "Verification/Browser/Runner/verify-component.mjs",
@@ -125,5 +125,10 @@
     "Expose owned exports, accessible/status shadow UI, responsive CSS parts/variables/fallback, and pre-registration property upgrades.",
     "Add actual packed/checkout engine/density pixel/lifecycle/transport tests with narrowly identified expected WebKit CORS diagnostics."
   ],
-  "thirdPartyMaterial": "No new or changed third-party source, artwork, framework, renderer terms or numerical thresholds."
+  "thirdPartyMaterial": "No new or changed third-party source, artwork, framework, renderer terms or numerical thresholds.",
+  "srcOnlyFollowUp": {
+    "recordedOn": "2026-10-10",
+    "change": "Add explicit src-only markup coverage and usage clarification; runtime code unchanged.",
+    "gate": "Chromium/WebKit, densities 1/2, checkout/installed package: 99 assertions and 24 exact frames per run."
+  }
 }

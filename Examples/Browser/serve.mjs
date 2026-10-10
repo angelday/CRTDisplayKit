@@ -12,7 +12,7 @@ export function createDemoServer() {
     try {
       let path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
       if (path === "/") { response.writeHead(302, {Location: "/Examples/Browser/"}); response.end(); return; }
-      if (path === "/Examples/Browser/") path += "index.html";
+      if (path.startsWith("/Examples/Browser/") && path.endsWith("/")) path += "index.html";
       if (request.method !== "GET" || path.includes("..") ||
           !(path.startsWith("/Examples/Browser/") || path.startsWith("/Browser/src/"))) {
         response.writeHead(404); response.end("Not found"); return;
@@ -20,7 +20,7 @@ export function createDemoServer() {
       const file = resolve(root, "." + path);
       if (!file.startsWith(root)) throw new Error("invalid example path");
       const bytes = await readFile(file);
-      const type = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}[extname(file)] ?? "application/octet-stream";
+      const type = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png"}[extname(file)] ?? "application/octet-stream";
       response.writeHead(200, {"Content-Type": type, "Cache-Control": "no-store"}); response.end(bytes);
     } catch { response.writeHead(404); response.end("Not found"); }
   });
