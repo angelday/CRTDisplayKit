@@ -40,5 +40,22 @@ enum C64KnownPaletteData {
             C64RGBColor(r: 182, g: 250, b: 250): 3,
             C64RGBColor(r: 106, g: 207, b: 111): 5,
         ]),
+        C64KnownPalette(id: "armalyte", mappings: [
+            C64RGBColor(r: 25, g: 29, b: 25): 0,
+            C64RGBColor(r: 163, g: 167, b: 167): 12,
+            C64RGBColor(r: 239, g: 249, b: 231): 15,
+            C64RGBColor(r: 87, g: 87, b: 83): 11,
+            C64RGBColor(r: 79, g: 68, b: 216): 6,
+            C64RGBColor(r: 127, g: 83, b: 7): 9,
+            C64RGBColor(r: 163, g: 151, b: 255): 14,
+            C64RGBColor(r: 239, g: 131, b: 159): 10,
+            C64RGBColor(r: 182, g: 250, b: 250): 3,
+            C64RGBColor(r: 252, g: 249, b: 252): 1,
+            C64RGBColor(r: 216, g: 156, b: 91): 8,
+            C64RGBColor(r: 251, g: 251, b: 139): 7,
+            C64RGBColor(r: 147, g: 58, b: 76): 2,
+            C64RGBColor(r: 106, g: 207, b: 111): 5,
+            C64RGBColor(r: 183, g: 251, b: 191): 13,
+        ]),
     ]
 }

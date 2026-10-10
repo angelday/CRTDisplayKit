@@ -23,3 +23,28 @@ export function recognizeKnownPalette(colors, available, palettes = KNOWN_PALETT
   const permitted = new Set(available);
   return agreed.every(target => permitted.has(target)) ? agreed : null;
 }
+
+// Associate decoder RGB with an indexed PNG's original RGB declarations using
+// the existing squared-distance 48 bound. Ties and collisions are rejected.
+export function associateDeclaredColors(colors, palette) {
+  const unique = [...new Map(palette.map(color => [colorKey(color), color])).values()];
+  const selected = [], used = new Set();
+  for (const color of colors) {
+    let nearest = null, minimum = Infinity, tied = false;
+    for (const entry of unique) {
+      const distance = (color.r - entry.r) ** 2 + (color.g - entry.g) ** 2 + (color.b - entry.b) ** 2;
+      if (distance < minimum) { nearest = entry; minimum = distance; tied = false; }
+      else if (distance === minimum) tied = true;
+    }
+    if (!nearest || minimum > 48 || tied || used.has(colorKey(nearest))) return null;
+    selected.push(nearest);
+    used.add(colorKey(nearest));
+  }
+  return selected;
+}
+
+export function recognizeDeclaredPalette(colors, metadata) {
+  if (!metadata?.isIndexed || !metadata.palette) return null;
+  const declared = associateDeclaredColors(colors, metadata.palette);
+  return declared ? recognizeKnownPalette(declared, Array.from({length: 16}, (_, i) => i)) : null;
+}

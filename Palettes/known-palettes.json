@@ -258,6 +258,131 @@
           "targetIndex": 5
         }
       ]
+    },
+    {
+      "id": "armalyte",
+      "mappings": [
+        {
+          "sourceColor": {
+            "r": 25,
+            "g": 29,
+            "b": 25
+          },
+          "targetIndex": 0
+        },
+        {
+          "sourceColor": {
+            "r": 163,
+            "g": 167,
+            "b": 167
+          },
+          "targetIndex": 12
+        },
+        {
+          "sourceColor": {
+            "r": 239,
+            "g": 249,
+            "b": 231
+          },
+          "targetIndex": 15
+        },
+        {
+          "sourceColor": {
+            "r": 87,
+            "g": 87,
+            "b": 83
+          },
+          "targetIndex": 11
+        },
+        {
+          "sourceColor": {
+            "r": 79,
+            "g": 68,
+            "b": 216
+          },
+          "targetIndex": 6
+        },
+        {
+          "sourceColor": {
+            "r": 127,
+            "g": 83,
+            "b": 7
+          },
+          "targetIndex": 9
+        },
+        {
+          "sourceColor": {
+            "r": 163,
+            "g": 151,
+            "b": 255
+          },
+          "targetIndex": 14
+        },
+        {
+          "sourceColor": {
+            "r": 239,
+            "g": 131,
+            "b": 159
+          },
+          "targetIndex": 10
+        },
+        {
+          "sourceColor": {
+            "r": 182,
+            "g": 250,
+            "b": 250
+          },
+          "targetIndex": 3
+        },
+        {
+          "sourceColor": {
+            "r": 252,
+            "g": 249,
+            "b": 252
+          },
+          "targetIndex": 1
+        },
+        {
+          "sourceColor": {
+            "r": 216,
+            "g": 156,
+            "b": 91
+          },
+          "targetIndex": 8
+        },
+        {
+          "sourceColor": {
+            "r": 251,
+            "g": 251,
+            "b": 139
+          },
+          "targetIndex": 7
+        },
+        {
+          "sourceColor": {
+            "r": 147,
+            "g": 58,
+            "b": 76
+          },
+          "targetIndex": 2
+        },
+        {
+          "sourceColor": {
+            "r": 106,
+            "g": 207,
+            "b": 111
+          },
+          "targetIndex": 5
+        },
+        {
+          "sourceColor": {
+            "r": 183,
+            "g": 251,
+            "b": 191
+          },
+          "targetIndex": 13
+        }
+      ]
     }
   ]
 }

@@ -151,7 +151,8 @@ public enum C64ImageImportPreparation {
         let isCanonical = ordered.allSatisfy { canonicalLookup[$0] != nil }
         let mappings = isCanonical
             ? ordered.map { C64SourceColorMapping(sourceColor: $0, targetIndex: canonicalLookup[$0]!) }
-            : C64ImageImportAnalyzer.proposedMappings(for: ordered)
+            : (C64KnownPalettes.mappings(for: ordered, metadata: metadata)
+                ?? C64ImageImportAnalyzer.proposedMappings(for: ordered))
         let mask = stride(from: 3, to: image.rgba.count, by: 4).map { image.rgba[$0] == 0 }
         let proposal = C64PaletteMappingProposal(width: image.width, height: image.height, rgba: image.rgba,
             sourceColors: ordered, proposedMappings: mappings, transparentPixelMask: mask)

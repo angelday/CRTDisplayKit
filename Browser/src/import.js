@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Jozsef Schaffer
 // Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
 import {rgbToLab, ciede2000, hungarianAssignment} from "./import/math.js";
-import {recognizeKnownPalette} from "./import/known-palettes.js";
+import {recognizeKnownPalette, recognizeDeclaredPalette} from "./import/known-palettes.js";
 import {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError,
   importValueKinds, colorKey, ownColor, fail, byteArray, validateDimensions, validateLimits, validateMappings} from "./import/shared.js";
 export {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError};
@@ -202,7 +202,12 @@ export function prepareImageImport(input, {metadata = null, diagnosticColorLimit
   if (metadata !== null && !isPNGMetadata(metadata)) fail("preparation", "invalidPNGMetadata");
   const ownedMetadata = metadata;
   const colors = orderSourceColors(scan.colors, ownedMetadata), canonical = colors.every(c => canonicalLookup.has(colorKey(c)));
-  const mappings = canonical ? immutableMappings(colors.map(sourceColor => ({sourceColor, targetIndex: canonicalLookup.get(colorKey(sourceColor))}))) : proposed(colors);
+  const declared = canonical ? null : recognizeDeclaredPalette(colors, ownedMetadata);
+  const mappings = canonical
+    ? immutableMappings(colors.map(sourceColor => ({sourceColor, targetIndex: canonicalLookup.get(colorKey(sourceColor))})))
+    : declared
+      ? immutableMappings(colors.map((sourceColor, i) => ({sourceColor, targetIndex: declared[i]})))
+      : proposed(colors);
   const mask = new Uint8Array(raw.width * raw.height);
   for (let i = 0; i < mask.length; i++) mask[i] = raw.rgba[i * 4 + 3] === 0 ? 1 : 0;
   return new PreparedImageImport({sourceImage, metadata: ownedMetadata, colors, mappings, mask, status: canonical ? "alreadyCanonical" : "needsMapping"});

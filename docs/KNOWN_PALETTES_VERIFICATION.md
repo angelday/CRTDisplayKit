@@ -1,5 +1,7 @@
 # Known Palette Recognition Verification
 
+This is the historical verification of the initial Hawkeye/Iron Lord catalog. The later [Armalyte record](ARMALYTE_PALETTE_VERIFICATION.md) covers the expanded catalog, indexed declaration recognition, and current checks.
+
 October 10, 2026. Status: implementation and automated checks passed. User-owned native/browser visual acceptance remains pending. No application was launched, package published, or Git content staged/committed.
 
 ## Delivered

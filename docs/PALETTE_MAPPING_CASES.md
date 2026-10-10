@@ -1,6 +1,6 @@
 # Palette Mapping Cases
 
-Observed assignments below are the proposals captured before known palette recognition. Current imports use the expected assignments. Expected Hawkeye assignments came from the user's screenshot; the user confirmed Iron Lord title assignments, which also define the castle subset. [Storage and recognition](KNOWN_PALETTES.md) describe the shared catalog.
+Observed assignments below are the proposals captured before each case was registered. Current imports use the expected assignments. Expected Hawkeye and Armalyte assignments came from the user's screenshots; the user confirmed Iron Lord title assignments, which also define the castle subset. [Storage and recognition](KNOWN_PALETTES.md) describe the shared catalog.
 
 ## PM-001: Hawkeye
 
@@ -62,3 +62,25 @@ Observed assignments below are the proposals captured before known palette recog
 | 163, 167, 167 | 15 · light gray | 12 · gray |
 | 251, 251, 139 | 7 · yellow | 7 · yellow |
 | 252, 249, 252 | 1 · white | 1 · white |
+
+## PM-004: Armalyte
+
+[Source PNG](../Tests/C64DisplayKitTests/Resources/PaletteMappings/1804346-armalyte-commodore-64-title.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/armalyte.json)
+
+| Source RGB | Observed mapping | Expected mapping |
+|---|---|---|
+| 25, 29, 25 | 0 · black | 0 · black |
+| 163, 167, 167 | 12 · gray | 12 · gray |
+| 239, 249, 231 | 15 · light gray | 15 · light gray |
+| 87, 87, 83 | 11 · dark gray | 11 · dark gray |
+| 79, 68, 216 | 6 · blue | 6 · blue |
+| 127, 83, 7 | 9 · brown | 9 · brown |
+| 163, 151, 255 | 14 · light blue | 14 · light blue |
+| 239, 131, 159 | 10 · light red | 10 · light red |
+| 182, 250, 250 | 3 · cyan | 3 · cyan |
+| 252, 249, 252 | 1 · white | 1 · white |
+| 216, 156, 91 | 8 · orange | 8 · orange |
+| 251, 251, 139 | 7 · yellow | 7 · yellow |
+| 147, 58, 76 | 2 · red | 2 · red |
+| 106, 207, 111 | 5 · green | 5 · green |
+| 183, 251, 191 | 13 · light green | 13 · light green |

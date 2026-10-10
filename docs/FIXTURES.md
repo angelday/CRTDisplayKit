@@ -30,8 +30,9 @@ The golden captures use explicit settings: brightness 50, contrast 100, saturati
 | 15699738-iron-lord-commodore-64-title-screen.png | Iron Lord title screen, 320x200 | Identification follows the supplied filename; original URL and individual artist were not supplied |
 | 15699768-iron-lord-commodore-64-entering-your-family-castle.png | Iron Lord entering your family castle, 320x200 | Identification follows the supplied filename; original URL and individual artist were not supplied |
 | 16509247-hawkeye-commodore-64-loading-screen.png | Hawkeye loading screen, supplied by the user | Identification follows the supplied filename; artist and license terms were not supplied |
+| 1804346-armalyte-commodore-64-title.png | Armalyte title, 384x282, supplied by the user | Identification follows the supplied filename; artist and license terms were not supplied |
 
-129117.png remains in `Tests/C64DisplayKitTests/Resources/ImportPNGs/`. Both Iron Lord PNGs now share `Tests/C64DisplayKitTests/Resources/PaletteMappings/` with the user-supplied Hawkeye PNG and their observed/expected mapping records. [Known palettes](KNOWN_PALETTES.md) documents the catalog; the palette tests assert confirmed assignments and every accepted pixel for all three images. The original import test also checks 3x output geometry. It does not compare them against Pepto captures. No author/license text chunks were present in these PNGs.
+129117.png remains in `Tests/C64DisplayKitTests/Resources/ImportPNGs/`. Both Iron Lord PNGs now share `Tests/C64DisplayKitTests/Resources/PaletteMappings/` with the user-supplied Hawkeye and Armalyte PNGs and their observed/expected mapping records. [Known palettes](KNOWN_PALETTES.md) documents the catalog; the palette tests assert confirmed assignments and every accepted pixel for all four images. The original import test also checks 3x output geometry. It does not compare them against Pepto captures. No author/license text chunks were present in these PNGs.
 
 ## Permission Record
 

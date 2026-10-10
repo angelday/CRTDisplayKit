@@ -34,6 +34,11 @@ Complete only the authorized story. Each story must leave a buildable, reviewabl
 
 - Browser contract tests run with `node --test Browser/test/*.test.js`; no dependency install is needed. Rendering stories additionally require actual browser Canvas pixel comparisons against the pinned original implementation. Node syntax/data tests or a mocked Canvas do not establish renderer parity. Verification/Browser/serve.mjs serves the original-source comparison page; check its report with Verification/Browser/check-report.mjs. The public API gates run in story3.html, with the same drawing-oriented Canvas allocation applied to the original. The pinned runner in Verification/Browser/Runner executes Chromium/WebKit at both densities; its strict default gate must report/fail out-of-limit historical measurements, and --source-only must stay explicitly labeled. docs/BROWSER_COMPATIBILITY_ACCEPTANCE.md records the user's acceptance of the current four Chromium differences as a known compatibility limitation. Preserve strict results and thresholds; that acceptance does not cover new/larger differences or any source-parity failure. Story 2 diagnostics still run in story2.html. Keep Canvas context allocation and readback histories matched; report original → historical capture discrepancies separately without widening tolerances. Record unavailable browser engines and manual example gates explicitly. The visual example is Examples/Browser; its automated demo/actual packed-consumer check is Verification/Browser/Runner/verify-example.mjs. Manual example usability/export acceptance remains user-owned.
 
+## Known Palette Additions
+
+- Always compare a proposed source RGB → C64 index mapping against the catalog before adding it. Run Scripts/check-known-palette.mjs on the confirmed mapping record; check existing entries, conflicting identities, and full/subset profile coverage.
+- Reuse a covering profile. Add a distinct variant only when it supplies verified mappings that are not already covered together. Regenerate both runtimes and keep the original PNG plus observed/expected assignments in the shared PaletteMappings test resources.
+
 ## Licensing And Provenance
 
 - The user selected `GPL-2.0-or-later` for this repository's own code. New source files should carry that SPDX identifier and the applicable copyright notice.

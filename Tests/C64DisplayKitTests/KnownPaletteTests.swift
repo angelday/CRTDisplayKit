@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Jozsef Schaffer
 
 import Foundation
+import CoreGraphics
+import ImageIO
 import XCTest
 @testable import C64DisplayKit
 
@@ -25,18 +27,44 @@ final class KnownPaletteTests: XCTestCase {
     }
 
     func testRealPNGFixturesUseConfirmedMappingsForEveryPixel() throws {
-        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle"] {
+        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte"] {
             let (record, directory) = try record(name)
             let bytes = try Data(contentsOf: directory.appendingPathComponent(record.source))
             let prepared = try C64ImageImportPreparation.prepare(data: bytes)
             let expected = Dictionary(uniqueKeysWithValues: record.mappings.map { ($0.sourceColor.color, $0.expectedTargetIndex) })
             let actual = Dictionary(uniqueKeysWithValues: prepared.mappingProposal.proposedMappings.map { ($0.sourceColor, $0.targetIndex) })
-            XCTAssertEqual(actual, expected, name)
+            if prepared.pngMetadata?.isIndexed != true {
+                XCTAssertEqual(actual, expected, name)
+            } else {
+                let recognized = try XCTUnwrap(C64KnownPalettes.mappings(for: prepared.sourceColors, metadata: prepared.pngMetadata))
+                XCTAssertEqual(recognized.map(\.targetIndex), prepared.mappingProposal.proposedMappings.map(\.targetIndex))
+            }
             let accepted = try prepared.accept()
             XCTAssertEqual(accepted.sourceImage.rgba, prepared.sourceImage.rgba)
             let rgba = accepted.sourceImage.rgba
-            let expectedPixels = stride(from: 0, to: rgba.count, by: 4).map { offset in
-                expected[C64RGBColor(r: rgba[offset], g: rgba[offset + 1], b: rgba[offset + 2])]!
+            let expectedPixels: [UInt8]
+            if prepared.pngMetadata?.isIndexed == true {
+                // Read original indexed samples directly, without drawing or
+                // using the recognizer's decoder-to-PLTE association.
+                let source = try XCTUnwrap(CGImageSourceCreateWithData(bytes as CFData, nil))
+                let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                XCTAssertEqual(image.colorSpace?.model, .indexed)
+                XCTAssertEqual(image.bitsPerPixel, 8)
+                let table = try XCTUnwrap(image.colorSpace?.colorTable)
+                let data = try XCTUnwrap(image.dataProvider?.data) as Data
+                var pixels: [UInt8] = []
+                for y in 0..<image.height {
+                    for x in 0..<image.width {
+                        let entry = Int(data[y * image.bytesPerRow + x]) * 3
+                        let color = C64RGBColor(r: table[entry], g: table[entry + 1], b: table[entry + 2])
+                        pixels.append(try XCTUnwrap(expected[color], "Missing confirmed source RGB"))
+                    }
+                }
+                expectedPixels = pixels
+            } else {
+                expectedPixels = stride(from: 0, to: rgba.count, by: 4).map { offset in
+                    expected[C64RGBColor(r: rgba[offset], g: rgba[offset + 1], b: rgba[offset + 2])]!
+                }
             }
             XCTAssertEqual(accepted.indexedImage.indices, expectedPixels, name)
             let png = try accepted.indexedPNGData()
@@ -101,4 +129,14 @@ final class KnownPaletteTests: XCTestCase {
         XCTAssertNotEqual(accepted.phaseOnlyMappings[0].targetIndex, 8)
         XCTAssertEqual(Set(accepted.sharedMappings.map(\.targetIndex)).count, accepted.sharedMappings.count)
     }
+
+    func testDeclaredAssociationRejectsTiesCollisionsAndOutOfBoundColors() {
+        let black = C64RGBColor(r: 0, g: 0, b: 0)
+        XCTAssertEqual(C64KnownPalettes.associateDeclaredColors([C64RGBColor(r: 4, g: 4, b: 4)], palette: [black]), [black])
+        XCTAssertNil(C64KnownPalettes.associateDeclaredColors([C64RGBColor(r: 7, g: 0, b: 0)], palette: [black]))
+        XCTAssertNil(C64KnownPalettes.associateDeclaredColors([C64RGBColor(r: 1, g: 0, b: 0)], palette: [black, C64RGBColor(r: 2, g: 0, b: 0)]))
+        XCTAssertNil(C64KnownPalettes.associateDeclaredColors([black, C64RGBColor(r: 1, g: 0, b: 0)], palette: [black]))
+        XCTAssertEqual(C64KnownPalettes.associateDeclaredColors([black], palette: [black, black]), [black])
+    }
+
 }

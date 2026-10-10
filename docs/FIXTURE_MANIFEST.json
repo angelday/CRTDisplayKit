@@ -302,6 +302,18 @@
       "bytes": 14934,
       "width": 320,
       "height": 200
+    },
+    {
+      "sourcePath": "User-supplied 1804346-armalyte-commodore-64-title.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/1804346-armalyte-commodore-64-title.png",
+      "title": "Armalyte title",
+      "role": "palette-mapping-input",
+      "credit": null,
+      "sourceStatus": "Supplied locally by the user; artwork author and license terms not supplied.",
+      "sha256": "7cf1d4d7dab65af4a7a4421e200cddfb8dab0dd5f02302b0d1bdbc45e32bd5ad",
+      "bytes": 7026,
+      "width": 384,
+      "height": 282
     }
   ],
   "creditMetadata": {

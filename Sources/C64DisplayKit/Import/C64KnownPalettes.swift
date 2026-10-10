@@ -23,4 +23,35 @@ enum C64KnownPalettes {
         guard let targets = agreed, targets.allSatisfy(Set(targetIndices).contains) else { return nil }
         return zip(colors, targets).map { C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1) }
     }
+
+    static func associateDeclaredColors(_ colors: [C64RGBColor], palette: [C64RGBColor]) -> [C64RGBColor]? {
+        let unique = Set(palette)
+        var selected: [C64RGBColor] = []
+        var used: Set<C64RGBColor> = []
+        for color in colors {
+            var nearest: C64RGBColor?
+            var minimum = Int.max
+            var tied = false
+            for entry in unique {
+                let dr = Int(color.r) - Int(entry.r), dg = Int(color.g) - Int(entry.g), db = Int(color.b) - Int(entry.b)
+                let distance = dr * dr + dg * dg + db * db
+                if distance < minimum { nearest = entry; minimum = distance; tied = false }
+                else if distance == minimum { tied = true }
+            }
+            guard let entry = nearest, minimum <= 48, !tied, !used.contains(entry) else { return nil }
+            selected.append(entry)
+            used.insert(entry)
+        }
+        return selected
+    }
+
+    // The catalog lookup stays exact against PLTE. Only the association from
+    // decoder RGB uses the established bound; it never changes source pixels.
+    static func mappings(for colors: [C64RGBColor], metadata: C64PNGMetadata?) -> [C64SourceColorMapping]? {
+        guard let metadata, metadata.isIndexed, let palette = metadata.palette,
+              let declared = associateDeclaredColors(colors, palette: palette),
+              let known = mappings(for: declared, targetIndices: Array(UInt8(0)...UInt8(15))) else { return nil }
+        return zip(colors, known).map { C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1.targetIndex) }
+    }
+
 }

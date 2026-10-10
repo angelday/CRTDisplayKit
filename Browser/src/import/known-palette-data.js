@@ -45,4 +45,24 @@ export const KNOWN_PALETTE_DATA = Object.freeze([
       Object.freeze([0x6acf6f, 5]),
     ])
   }),
+  Object.freeze({
+    id: "armalyte",
+    entries: Object.freeze([
+      Object.freeze([0x191d19, 0]),
+      Object.freeze([0xa3a7a7, 12]),
+      Object.freeze([0xeff9e7, 15]),
+      Object.freeze([0x575753, 11]),
+      Object.freeze([0x4f44d8, 6]),
+      Object.freeze([0x7f5307, 9]),
+      Object.freeze([0xa397ff, 14]),
+      Object.freeze([0xef839f, 10]),
+      Object.freeze([0xb6fafa, 3]),
+      Object.freeze([0xfcf9fc, 1]),
+      Object.freeze([0xd89c5b, 8]),
+      Object.freeze([0xfbfb8b, 7]),
+      Object.freeze([0x933a4c, 2]),
+      Object.freeze([0x6acf6f, 5]),
+      Object.freeze([0xb7fbbf, 13]),
+    ])
+  }),
 ]);

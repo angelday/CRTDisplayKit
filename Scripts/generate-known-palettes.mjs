@@ -28,6 +28,16 @@ for (const palette of catalog.palettes) {
     indices.add(targetIndex);
   }
 }
+// Redundant full/subset definitions do not add coverage. Shared entries in
+// distinct verified combinations may share existing entries.
+for (const palette of catalog.palettes) {
+  const redundant = catalog.palettes.find(other => {
+    if (other === palette) return false;
+    const lookup = new Map(other.mappings.map(m => [colorKey(m.sourceColor), m.targetIndex]));
+    return palette.mappings.every(m => lookup.get(colorKey(m.sourceColor)) === m.targetIndex);
+  });
+  assert.ok(!redundant, `${palette.id} is already covered by ${redundant?.id}; reuse the existing profile`);
+}
 const header = "// SPDX-License-Identifier: GPL-2.0-or-later\n// Copyright (C) 2026 Jozsef Schaffer\n// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// Edit the catalog, then regenerate both runtimes.\n\n";
 const js = header + "export const KNOWN_PALETTE_DATA = Object.freeze([\n" + catalog.palettes.map(p =>
   `  Object.freeze({\n    id: "${p.id}",\n    entries: Object.freeze([\n` + p.mappings.map(m =>

@@ -3,10 +3,12 @@
 
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {readFileSync} from "node:fs";
+import {readFileSync, writeFileSync, mkdirSync, copyFileSync, mkdtempSync, rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {spawnSync} from "node:child_process";
-import {proposeMappings, prepareImageImport, prepareRelatedPhases} from "../src/import.js";
-import {recognizeKnownPalette} from "../src/import/known-palettes.js";
+import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetadata} from "../src/import.js";
+import {recognizeKnownPalette, recognizeDeclaredPalette, associateDeclaredColors} from "../src/import/known-palettes.js";
 import {KNOWN_PALETTE_DATA} from "../src/import/known-palette-data.js";
 
 const root = new URL("../../", import.meta.url);
@@ -28,7 +30,7 @@ test("known palettes retain identities for every nonempty subset and reversed or
 });
 
 test("stored full-image expectations are independent of the old observed assignments", () => {
-  for (const name of ["hawkeye", "iron-lord-title", "iron-lord-castle"]) {
+  for (const name of ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte"]) {
     const record = JSON.parse(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + name + ".json", root)));
     assert.deepEqual(proposeMappings(record.mappings.map(row => row.sourceColor)).map(m => m.targetIndex), record.mappings.map(row => row.expectedTargetIndex));
   }
@@ -67,4 +69,53 @@ test("known recognition respects binary masks, reviewed edits, and reserved phas
   assert.deepEqual([...accepted.intent.indexedImage.indices], [8, 8]);
   assert.notEqual(accepted.phaseOnlyMappings[0].targetIndex, 8);
   assert.equal(new Set(accepted.sharedMappings.map(m => m.targetIndex)).size, accepted.sharedMappings.length);
+});
+
+
+test("indexed declaration recognition bounds decoder drift and rejects ambiguity/collisions", () => {
+  const black = color(0), white = color(0xffffff);
+  assert.deepEqual(associateDeclaredColors([{r: 4, g: 4, b: 4}], [black]), [black]);
+  assert.equal(associateDeclaredColors([{r: 7, g: 0, b: 0}], [black]), null);
+  assert.equal(associateDeclaredColors([{r: 1, g: 0, b: 0}], [black, color(0x020000)]), null);
+  assert.equal(associateDeclaredColors([black, {r: 1, g: 0, b: 0}], [black]), null);
+  assert.deepEqual(associateDeclaredColors([black], [black, black]), [black]);
+  assert.equal(recognizeDeclaredPalette([black], {isIndexed: false, palette: [black]}), null);
+  assert.equal(recognizeDeclaredPalette([{r: 1, g: 2, b: 3}], {isIndexed: true, palette: [color(0x010203)]}), null);
+  assert.deepEqual(recognizeDeclaredPalette([{r: 1, g: 1, b: 1}, white], {isIndexed: true, palette: [black, white]}), [0, 1]);
+});
+
+test("indexed preparation reuses exact declared identities without altering decoded pixels", () => {
+  const record = JSON.parse(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/armalyte.json", root)));
+  const png = readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + record.source, root));
+  const metadata = readPNGMetadata(png);
+  const source = record.mappings.map(row => ({r: Math.min(255, row.sourceColor.r + 1), g: Math.min(255, row.sourceColor.g + 1), b: Math.min(255, row.sourceColor.b + 1)}));
+  const rgba = Uint8Array.from(source.flatMap(c => [c.r, c.g, c.b, 255]));
+  const prepared = prepareImageImport({width: source.length, height: 1, rgba}, {metadata});
+  assert.deepEqual([...prepared.accept().indexedImage.indices], record.mappings.map(row => row.expectedTargetIndex));
+  assert.deepEqual(prepared.sourceImage.rgba, rgba);
+  assert.deepEqual(recognizeDeclaredPalette(prepared.sourceColors, metadata), prepared.proposedMappings.map(row => row.targetIndex));
+});
+
+
+test("catalog generation rejects a redundant subset profile", () => {
+  const directory = mkdtempSync(join(tmpdir(), "c64displaykit-palette-duplicate-"));
+  try {
+    mkdirSync(join(directory, "Scripts"));
+    mkdirSync(join(directory, "Palettes"));
+    mkdirSync(join(directory, "Browser/src/import"), {recursive: true});
+    writeFileSync(join(directory, "package.json"), JSON.stringify({private: true, type: "module"}));
+    copyFileSync(new URL("Scripts/generate-known-palettes.mjs", root), join(directory, "Scripts/generate-known-palettes.mjs"));
+    copyFileSync(new URL("Browser/src/import/shared.js", root), join(directory, "Browser/src/import/shared.js"));
+    const catalog = JSON.parse(readFileSync(new URL("Palettes/known-palettes.json", root)));
+    const duplicate = structuredClone(catalog.palettes[0]);
+    duplicate.id = "hawkeye-copy";
+    duplicate.mappings = duplicate.mappings.slice(0, 3);
+    catalog.palettes.push(duplicate);
+    writeFileSync(join(directory, "Palettes/known-palettes.json"), JSON.stringify(catalog));
+    const result = spawnSync(process.execPath, [join(directory, "Scripts/generate-known-palettes.mjs"), "--check"], {encoding: "utf8"});
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /hawkeye-copy is already covered by hawkeye/);
+  } finally {
+    rmSync(directory, {recursive: true, force: true});
+  }
 });
