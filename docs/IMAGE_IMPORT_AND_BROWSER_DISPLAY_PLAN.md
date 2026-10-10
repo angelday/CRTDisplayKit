@@ -1,6 +1,6 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: Stories 1–3 and their automated gates are complete; Stories 4–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–4 and their automated gates are complete; Stories 5–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
@@ -135,6 +135,8 @@ Acceptance:
 - Package tests and independent consumer checks pass; the native app still compiles before integration.
 
 Record: IMAGE_IMPORT_STORY_4_VERIFICATION.md and accepted-result/edit-operation documentation.
+
+Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is the first consumer integration pass.
 
 ### Story 5: Native Consumer Integration
 
@@ -296,6 +298,8 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 Extend the pinned harness with meaningful import/controller/component checks in the owning stories. Node or mock Canvas tests alone do not establish browser rendering. The source-only command explicitly checks original/port parity while retaining historical measurements; it does not mean all historical PNG gates passed. [The existing acceptance](BROWSER_COMPATIBILITY_ACCEPTANCE.md) covers only the recorded Chromium variation, not new/larger differences or source failures.
+
+At each story start, give a concise checkpoint of what is already delivered, what this pass adds, and what remains for native integration/laced/browser work. At handoff, report verified outcomes, pending user runtime checks, and the next story.
 
 Each verification record contains the date/source revision, changed ownership/APIs, exact checks and results, fixture hashes/provenance, remaining manual or engine gates, and a single-line Conventional Commit suggestion based on the full uncommitted diff. Never stage/commit/push/publish without explicit authorization. Do not start a persistent demo server or open a native application without a user request; automated loopback servers close after tests. Keep reference HTML/PNG bytes and notices unchanged.
 

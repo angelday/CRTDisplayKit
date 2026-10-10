@@ -322,7 +322,7 @@ public enum C64ImageImportAnalyzer {
                                indices: indices)
     }
 
-    private static func validatedMappingDictionary(sourceColors: [C64RGBColor],
+    static func validatedMappingDictionary(sourceColors: [C64RGBColor],
                                                    mappings: [C64SourceColorMapping]) throws -> [C64RGBColor: UInt8] {
         let expectedSourceColors = Set(sourceColors)
         var targetIndexBySourceColor = [C64RGBColor: UInt8]()

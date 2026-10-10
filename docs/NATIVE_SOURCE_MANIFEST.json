@@ -45,7 +45,8 @@
       "originalNotices": "No file-level copyright or license notice present.",
       "changes": [
         "Added SPDX and copyright header; no source notices removed.",
-        "Added checked Sendable conformance to immutable RGB colors, source-color mappings, and palette proposals for background import preparation."
+        "Added checked Sendable conformance to immutable RGB colors, source-color mappings, and palette proposals for background import preparation.",
+        "Image import Story 4 makes the existing mapping dictionary validator package-internal for reuse; its body and public matching behavior are unchanged. See IMAGE_IMPORT_MAPPING_SOURCE_MANIFEST.json."
       ]
     },
     {

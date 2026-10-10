@@ -78,6 +78,26 @@ C64NativeImageConversion.decode(_:) preserves the existing NSImage → TIFF → 
 
 [The independent prepared-import probe](Verification/PreparedImportProbe/README.md) consumes the public product using synthetic in-memory input without application resources. The existing CLI and consuming application's routes remain unchanged in this story.
 
+## Mapping Edits And Accepted Outputs
+
+```swift
+let prepared = try C64ImageImportPreparation.prepare(data: imageData)
+var mapping = try prepared.makeMappingState()
+try mapping.assign(prepared.sourceColors[0], to: 6)
+let accepted = try prepared.accept(using: mapping)
+let preview = try accepted.canonicalPreview()
+let png = try accepted.indexedPNGData()
+let display = try renderer.render(accepted.indexedImage, output: .presentation3x)
+```
+
+C64PaletteMappingState keeps stable sourceColors and authoritative source → canonical-index assignments. assign(_:to:) swaps with an occupied target or exchanges with an unused slot; swap(_:with:) exchanges two sources. replaceMappings(_:) validates a full replacement before any change. resetToInitialMappings() restores its initial state. Invalid edits throw C64ImageImportError and leave the state intact. usedTargetIndices is sorted; unusedTargetIndices preserves row order; targetPaletteIndices and targetPalette derive the full sixteen-slot row. Gestures, selection, hover, and animation belong to the consumer.
+
+prepared.accept() uses the existing proposal. accept(using:) or accept(mappings:) applies reviewed explicit assignments, retaining exact source identities; there is no nearest-color/default fallback for missing mappings. An accepted result contains the owned original source, PNG facts, accepted mappings, index plane, and mask. Later edits do not change it. Both the state and accepted value have checked Sendable conformance.
+
+canonicalPreview() generates exact unfiltered canonical RGBA in the native DeviceRGB/premultiplied layout, clearing transparent RGB. indexedPNGData() encodes the same plane and mask with the existing canonical encoder. indexedImage supplies the opaque renderer contract, with masked positions stored as canonical black index 0; reserved transparent index 16 belongs only to the exported PNG. usedCanonicalIndices reports visible used targets and excludes masked black placeholders. The RGB pixel decoder may apply the already documented indexed rounding; emitted PNG sample indices/palette/mask remain exact.
+
+[The independent accepted-import probe](Verification/AcceptedImportProbe/README.md) checks public edits, output/round-trip, CPU display input, atomic errors, reset, and task transfer. Review/loading/export integration in the native app remains the next story.
+
 ## Native PNG Metadata And Source Order
 
 ```swift
