@@ -3,3 +3,4 @@
 
 export * from "./contract.js";
 export {createColodoreRenderer} from "./renderer.js";
+export * from "./import.js";

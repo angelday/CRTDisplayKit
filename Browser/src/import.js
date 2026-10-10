@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Jozsef Schaffer
+// Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
+import {rgbToLab, ciede2000, hungarianAssignment} from "./import/math.js";
+import {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError,
+  colorKey, ownColor, fail, byteArray, validateDimensions, validateLimits, validateMappings} from "./import/shared.js";
+export {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError};
+import {isPNGMetadata} from "./import/png-metadata.js";
+export {readPNGMetadata} from "./import/png-metadata.js";
+
+const decodedStorage = new WeakMap(), preparedStorage = new WeakMap(), acceptedStorage = new WeakMap();
+const mappingStorage = new WeakMap(), relatedStorage = new WeakMap();
+const immutableColors = colors => Object.freeze(colors.map(ownColor));
+const immutableMappings = mappings => Object.freeze(mappings.map(m => Object.freeze({sourceColor: ownColor(m.sourceColor), targetIndex: m.targetIndex})));
+const canonicalLookup = new Map(CANONICAL_PALETTE.map((c, i) => [colorKey(c), i]));
+const canonicalLabs = CANONICAL_PALETTE.map(rgbToLab);
+const targetIndices = Array.from({length: 16}, (_, i) => i);
+
+class DecodedRGBAImage {
+  constructor(values) { decodedStorage.set(this, values); Object.freeze(this); }
+  get width() { return decodedStorage.get(this).width; }
+  get height() { return decodedStorage.get(this).height; }
+  get rowBytes() { return this.width * 4; }
+  get colorSpace() { return decodedStorage.get(this).colorSpace; }
+  get alphaMode() { return decodedStorage.get(this).alphaMode; }
+  get rgba() { return new Uint8Array(decodedStorage.get(this).rgba); }
+}
+export function createDecodedRGBAImage({width, height, rgba, colorSpace = "sRGB", alphaMode = "straight"}) {
+  const count = validateDimensions(width, height), supplied = byteArray(rgba);
+  if (count !== supplied.length) fail("preparation", "invalidRGBACount", {expected: count, actual: supplied.length});
+  const bytes = new Uint8Array(supplied);
+  if (count !== bytes.length) fail("preparation", "invalidRGBACount", {expected: count, actual: bytes.length});
+  if (!["sRGB", "deviceRGB"].includes(colorSpace)) fail("preparation", "invalidColorSpace");
+  if (!["straight", "premultiplied"].includes(alphaMode)) fail("preparation", "invalidAlphaMode");
+  if (alphaMode === "premultiplied") {
+    for (let offset = 0; offset < count; offset += 4) {
+      if ([0, 1, 2].some(c => bytes[offset + c] > bytes[offset + 3])) fail("preparation", "invalidPremultipliedPixel", {offset});
+    }
+  }
+  return new DecodedRGBAImage({width, height, rgba: bytes, colorSpace, alphaMode});
+}
+function decoded(image) { return decodedStorage.has(image) ? image : createDecodedRGBAImage(image); }
+
+export function scanSourceColors(rgba, {stoppingAfter = Number.MAX_SAFE_INTEGER} = {}) {
+  const bytes = byteArray(rgba, "mapping");
+  if (bytes.length % 4) fail("mapping", "invalidRGBACount", {expected: Math.floor(bytes.length / 4) * 4, actual: bytes.length});
+  if (!Number.isSafeInteger(stoppingAfter) || stoppingAfter < 0) fail("mapping", "invalidScanLimit");
+  const seen = new Set(), colors = [];
+  for (let i = 0; i < bytes.length; i += 4) {
+    const alpha = bytes[i + 3];
+    if (alpha === 0) continue;
+    if (alpha !== 255) fail("mapping", "partiallyTransparentPixel", {alpha});
+    const color = {r: bytes[i], g: bytes[i + 1], b: bytes[i + 2]}, key = colorKey(color);
+    if (!seen.has(key)) {
+      seen.add(key); colors.push(ownColor(color));
+      if (colors.length > stoppingAfter) return Object.freeze({colors: Object.freeze(colors), exceededLimit: true});
+    }
+  }
+  if (!colors.length) fail("mapping", "noPixels");
+  return Object.freeze({colors: Object.freeze(colors), exceededLimit: false});
+}
+export function orderSourceColors(colors, metadata = null) {
+  const unplaced = immutableColors(colors).slice(), ordered = [];
+  if (!metadata?.isIndexed || !metadata.palette) return Object.freeze(unplaced);
+  const distance = (a, b) => (a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2;
+  for (const entry of metadata.palette) {
+    let nearest = -1, minimum = Number.MAX_VALUE;
+    for (let i = 0; i < unplaced.length; i++) {
+      const d = distance(unplaced[i], entry);
+      if (d < minimum) { minimum = d; nearest = i; }
+    }
+    if (nearest >= 0 && minimum <= 48) ordered.push(unplaced.splice(nearest, 1)[0]);
+  }
+  return Object.freeze([...ordered, ...unplaced]);
+}
+function proposed(colors, available = targetIndices) {
+  if (!colors.length) return Object.freeze([]);
+  const costs = colors.map(c => { const lab = rgbToLab(c); return available.map(index => ciede2000(lab, canonicalLabs[index])); });
+  const assignment = hungarianAssignment(costs);
+  return immutableMappings(colors.map((sourceColor, i) => ({sourceColor, targetIndex: available[assignment[i]]})));
+}
+export function proposeMappings(sourceColors) {
+  const colors = immutableColors(sourceColors);
+  if (colors.length > 16) fail("mapping", "tooManyColors", {count: colors.length, maximum: 16});
+  return proposed(colors);
+}
+
+class PaletteMappingState {
+  constructor(colors, mappings) {
+    if (!colors.length) fail("mapping", "noPixels");
+    if (colors.length > 16) fail("mapping", "tooManyColors", {count: colors.length, maximum: 16});
+    const seen = new Set();
+    for (const sourceColor of colors) {
+      const key = colorKey(sourceColor);
+      if (seen.has(key)) fail("mapping", "duplicateSourceColor", {sourceColor});
+      seen.add(key);
+    }
+    const byColor = validateMappings(colors, mappings), targets = colors.map(c => byColor.get(colorKey(c)));
+    const unused = targetIndices.filter(i => !targets.includes(i));
+    mappingStorage.set(this, {colors, targets, unused, initialTargets: [...targets], initialUnused: [...unused]});
+    Object.freeze(this);
+  }
+  get sourceColors() { return mappingStorage.get(this).colors; }
+  get mappings() { const s = mappingStorage.get(this); return immutableMappings(s.colors.map((sourceColor, i) => ({sourceColor, targetIndex: s.targets[i]}))); }
+  get usedTargetIndices() { return Uint8Array.from(mappingStorage.get(this).targets).sort(); }
+  get unusedTargetIndices() { return Uint8Array.from(mappingStorage.get(this).unused); }
+  get targetPaletteIndices() { const s = mappingStorage.get(this); return Uint8Array.from([...s.targets, ...s.unused]); }
+  get targetPalette() { return Object.freeze(Array.from(this.targetPaletteIndices, i => CANONICAL_PALETTE[i])); }
+  targetIndexFor(color) { const s = mappingStorage.get(this), i = s.colors.findIndex(c => colorKey(c) === colorKey(ownColor(color))); return i < 0 ? null : s.targets[i]; }
+  sourceColorAssignedTo(target) { const s = mappingStorage.get(this), i = s.targets.indexOf(target); return i < 0 ? null : s.colors[i]; }
+  assign(color, target) {
+    if (!Number.isInteger(target) || target < 0 || target > 15) fail("mapping", "invalidTargetIndex", {targetIndex: target});
+    const s = mappingStorage.get(this), source = ownColor(color), i = s.colors.findIndex(c => colorKey(c) === colorKey(source));
+    if (i < 0) fail("mapping", "missingSourceColor", {sourceColor: source});
+    if (s.targets[i] === target) return;
+    const occupied = s.targets.indexOf(target);
+    if (occupied >= 0) [s.targets[i], s.targets[occupied]] = [s.targets[occupied], s.targets[i]];
+    else { const slot = s.unused.indexOf(target), released = s.targets[i]; s.targets[i] = target; s.unused[slot] = released; }
+  }
+  swap(first, second) {
+    const s = mappingStorage.get(this);
+    const find = color => { const c = ownColor(color), i = s.colors.findIndex(v => colorKey(v) === colorKey(c)); if (i < 0) fail("mapping", "missingSourceColor", {sourceColor: c}); return i; };
+    const a = find(first), b = find(second);
+    [s.targets[a], s.targets[b]] = [s.targets[b], s.targets[a]];
+  }
+  replaceMappings(mappings) {
+    const s = mappingStorage.get(this), byColor = validateMappings(s.colors, mappings);
+    const next = s.colors.map(c => byColor.get(colorKey(c))), used = new Set(next);
+    const unused = [...s.unused.filter(i => !used.has(i)), ...s.targets.filter(i => !used.has(i))];
+    s.targets = next; s.unused = unused;
+  }
+  resetToInitialMappings() { const s = mappingStorage.get(this); s.targets = [...s.initialTargets]; s.unused = [...s.initialUnused]; }
+}
+export function createPaletteMappingState({sourceColors, mappings}) { return new PaletteMappingState(immutableColors(sourceColors), mappings); }
+
+class PreparedImageImport {
+  constructor(values) { preparedStorage.set(this, values); Object.freeze(this); }
+  get sourceImage() { return preparedStorage.get(this).sourceImage; }
+  get pngMetadata() { return preparedStorage.get(this).metadata; }
+  get sourceColors() { return preparedStorage.get(this).colors; }
+  get sourceColorCount() { return this.sourceColors.length; }
+  get status() { return preparedStorage.get(this).status; }
+  get proposedMappings() { return preparedStorage.get(this).mappings; }
+  get transparentPixelMask() { return new Uint8Array(preparedStorage.get(this).mask); }
+  get hasTransparency() { return preparedStorage.get(this).mask.includes(1); }
+  get proposedTargetPalette() { return this.makeMappingState().targetPalette; }
+  get canonicalImage() { return this.status === "alreadyCanonical" ? this.accept().indexedImage : null; }
+  makeMappingState() { return new PaletteMappingState(this.sourceColors, this.proposedMappings); }
+  accept(mapping = this.proposedMappings) {
+    const supplied = mappingStorage.has(mapping) ? mapping.mappings : mapping;
+    const s = preparedStorage.get(this), byColor = validateMappings(s.colors, supplied), raw = decodedStorage.get(s.sourceImage);
+    const indices = new Uint8Array(raw.width * raw.height);
+    for (let i = 0; i < indices.length; i++) {
+      if (s.mask[i]) continue;
+      const offset = i * 4, key = (raw.rgba[offset] << 16) | (raw.rgba[offset + 1] << 8) | raw.rgba[offset + 2];
+      const target = byColor.get(key);
+      if (target === undefined) fail("mapping", "missingSourceColor", {sourceColor: ownColor({r: raw.rgba[offset], g: raw.rgba[offset + 1], b: raw.rgba[offset + 2]})});
+      indices[i] = target;
+    }
+    const mappings = immutableMappings(s.colors.map(sourceColor => ({sourceColor, targetIndex: byColor.get(colorKey(sourceColor))})));
+    return new AcceptedImageImport({...s, mappings, indices});
+  }
+}
+class AcceptedImageImport {
+  constructor(values) { acceptedStorage.set(this, values); Object.freeze(this); }
+  get sourceImage() { return acceptedStorage.get(this).sourceImage; }
+  get pngMetadata() { return acceptedStorage.get(this).metadata; }
+  get sourceColors() { return acceptedStorage.get(this).colors; }
+  get acceptedMappings() { return acceptedStorage.get(this).mappings; }
+  get indexedImage() { const s = acceptedStorage.get(this); return Object.freeze({width: s.sourceImage.width, height: s.sourceImage.height, indices: new Uint8Array(s.indices)}); }
+  get transparentPixelMask() { return new Uint8Array(acceptedStorage.get(this).mask); }
+  get hasTransparency() { return acceptedStorage.get(this).mask.includes(1); }
+  get usedCanonicalIndices() { return Uint8Array.from(this.acceptedMappings.map(m => m.targetIndex)).sort(); }
+  get unusedCanonicalIndices() { const used = new Set(this.usedCanonicalIndices); return Uint8Array.from(targetIndices.filter(i => !used.has(i))); }
+  canonicalPreview() {
+    const s = acceptedStorage.get(this), rgba = new Uint8Array(s.indices.length * 4);
+    for (let i = 0; i < s.indices.length; i++) {
+      if (s.mask[i]) continue;
+      const c = CANONICAL_PALETTE[s.indices[i]], offset = i * 4;
+      rgba[offset] = c.r; rgba[offset + 1] = c.g; rgba[offset + 2] = c.b; rgba[offset + 3] = 255;
+    }
+    return createDecodedRGBAImage({width: s.sourceImage.width, height: s.sourceImage.height, rgba, colorSpace: "deviceRGB", alphaMode: "premultiplied"});
+  }
+}
+export function prepareImageImport(input, {metadata = null, diagnosticColorLimit = 256, limits = DEFAULT_IMPORT_LIMITS} = {}) {
+  validateLimits(input.width, input.height, limits);
+  if (!Number.isSafeInteger(diagnosticColorLimit) || diagnosticColorLimit < 16) fail("preparation", "invalidDiagnosticColorLimit", {limit: diagnosticColorLimit});
+  const sourceImage = decoded(input), raw = decodedStorage.get(sourceImage);
+  let scan;
+  try { scan = scanSourceColors(raw.rgba, {stoppingAfter: diagnosticColorLimit}); }
+  catch (error) {
+    if (error.code === "noPixels") fail("preparation", "noVisiblePixels");
+    if (error.code === "partiallyTransparentPixel") fail("preparation", error.code, error.details);
+    throw error;
+  }
+  if (scan.exceededLimit) fail("preparation", "tooManyColors", {count: Object.freeze({kind: "exceeds", value: diagnosticColorLimit}), maximum: 16});
+  if (scan.colors.length > 16) fail("preparation", "tooManyColors", {count: Object.freeze({kind: "exact", value: scan.colors.length}), maximum: 16});
+  if (metadata !== null && !isPNGMetadata(metadata)) fail("preparation", "invalidPNGMetadata");
+  const ownedMetadata = metadata;
+  const colors = orderSourceColors(scan.colors, ownedMetadata), canonical = colors.every(c => canonicalLookup.has(colorKey(c)));
+  const mappings = canonical ? immutableMappings(colors.map(sourceColor => ({sourceColor, targetIndex: canonicalLookup.get(colorKey(sourceColor))}))) : proposed(colors);
+  const mask = new Uint8Array(raw.width * raw.height);
+  for (let i = 0; i < mask.length; i++) mask[i] = raw.rgba[i * 4 + 3] === 0 ? 1 : 0;
+  return new PreparedImageImport({sourceImage, metadata: ownedMetadata, colors, mappings, mask, status: canonical ? "alreadyCanonical" : "needsMapping"});
+}
+
+export function evenColumnPairingBias(input) {
+  const image = decodedStorage.get(decoded(input));
+  if (image.width < 3) return null;
+  let evenMatches = 0, evenPairs = 0, oddMatches = 0, oddPairs = 0;
+  for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width - 1; x++) {
+    const a = (y * image.width + x) * 4, b = a + 4;
+    const matches = [0, 1, 2, 3].every(c => image.rgba[a + c] === image.rgba[b + c]);
+    if (x % 2 === 0) { evenPairs++; if (matches) evenMatches++; }
+    else { oddPairs++; if (matches) oddMatches++; }
+  }
+  return evenMatches / evenPairs - oddMatches / oddPairs;
+}
+export function evenColumnPhaseIndex(firstInput, secondInput) {
+  const first = decoded(firstInput), second = decoded(secondInput);
+  if (first.width !== second.width || first.height !== second.height || first.colorSpace !== second.colorSpace || first.alphaMode !== second.alphaMode) return null;
+  const a = evenColumnPairingBias(first), b = evenColumnPairingBias(second);
+  if (a === null || b === null || Math.abs(a - b) < 0.02) return null;
+  return a > b ? 0 : 1;
+}
+export function reconstructIntent({evenColumns, oddColumns, limits = DEFAULT_IMPORT_LIMITS}) {
+  const even = decodedStorage.get(decoded(evenColumns)), odd = decodedStorage.get(decoded(oddColumns));
+  if (even.width !== odd.width || even.height !== odd.height) fail("relatedPhase", "mismatchedDimensions");
+  if (even.colorSpace !== odd.colorSpace || even.alphaMode !== odd.alphaMode) fail("relatedPhase", "incompatiblePixelFormat");
+  validateLimits(even.width, even.height, limits);
+  const rgba = new Uint8Array(even.rgba);
+  for (let y = 0; y < even.height; y++) for (let x = 1; x < even.width; x += 2) {
+    const offset = (y * even.width + x) * 4;
+    rgba.set(odd.rgba.subarray(offset, offset + 4), offset);
+  }
+  return createDecodedRGBAImage({width: even.width, height: even.height, rgba, colorSpace: even.colorSpace, alphaMode: even.alphaMode});
+}
+class PreparedRelatedPhases {
+  constructor(values) { relatedStorage.set(this, values); Object.freeze(this); }
+  get phaseA() { return relatedStorage.get(this).phaseA; }
+  get phaseB() { return relatedStorage.get(this).phaseB; }
+  get intent() { return relatedStorage.get(this).intent; }
+  get evenColumnPhase() { return relatedStorage.get(this).evenColumnPhase; }
+  get phaseOnlyColors() { return relatedStorage.get(this).phaseOnlyColors; }
+  accept(state = this.intent.makeMappingState()) {
+    if (!mappingStorage.has(state)) fail("mapping", "invalidMappingState");
+    const intent = this.intent.accept(state), extra = proposed(this.phaseOnlyColors, Array.from(intent.unusedCanonicalIndices));
+    const sharedMappings = immutableMappings([...intent.acceptedMappings, ...extra]);
+    const byColor = new Map(sharedMappings.map(m => [colorKey(m.sourceColor), m.targetIndex]));
+    const accept = phase => phase.accept(phase.sourceColors.map(sourceColor => ({sourceColor, targetIndex: byColor.get(colorKey(sourceColor))})));
+    return Object.freeze({intent, phaseA: accept(this.phaseA), phaseB: accept(this.phaseB),
+      evenColumnPhase: this.evenColumnPhase, sharedMappings, phaseOnlyMappings: extra});
+  }
+}
+export function prepareRelatedPhases({phaseA, phaseB, evenColumnPhase = "phaseB", limits = DEFAULT_IMPORT_LIMITS}) {
+  if (!preparedStorage.has(phaseA) || !preparedStorage.has(phaseB)) fail("relatedPhase", "invalidPreparedImport");
+  if (!["phaseA", "phaseB"].includes(evenColumnPhase)) fail("relatedPhase", "invalidPhaseRole");
+  const even = evenColumnPhase === "phaseA" ? phaseA : phaseB, odd = evenColumnPhase === "phaseA" ? phaseB : phaseA;
+  const raster = reconstructIntent({evenColumns: even.sourceImage, oddColumns: odd.sourceImage, limits});
+  const union = new Map([...phaseA.sourceColors, ...phaseB.sourceColors].map(c => [colorKey(c), c]));
+  if (union.size > 16) fail("relatedPhase", "tooManySourceColors", {count: union.size, maximum: 16});
+  const intent = prepareImageImport(raster, {limits}), used = new Set(intent.sourceColors.map(colorKey));
+  const phaseOnlyColors = immutableColors([...union.values()].filter(c => !used.has(colorKey(c))).sort((a, b) => a.r - b.r || a.g - b.g || a.b - b.b));
+  return new PreparedRelatedPhases({phaseA, phaseB, intent, evenColumnPhase, phaseOnlyColors});
+}

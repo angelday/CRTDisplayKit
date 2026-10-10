@@ -241,7 +241,7 @@
     "files": [
       {
         "path": "Browser/src/index.js",
-        "sha256": "4eed155c298ceb4c942c3a3c62c1e91d2661c9a9f6dc1bb2b55ac04f6277b1fb"
+        "sha256": "2c5c887acd0f4900f2d3f95b1f28cfaa14a85601d97830eb3258c7306ae4ab7f"
       },
       {
         "path": "Browser/src/renderer.js",
@@ -251,7 +251,8 @@
     "sourceTerms": "New project-owned entry/lifecycle/copy wrapper; invokes the separately attributed original-derived internal core.",
     "canvasMode": "Canvas Story 4 corrects allocation to willReadFrequently=false, preserving drawing-oriented interpolation; the previous readback=true choice changed output even in the original renderer.",
     "outputOwnership": "One stable output HTMLCanvasElement per renderer; exact byte copy from the internal stage; disposal leaves output untouched.",
-    "readbackOwnership": "Independent Uint8ClampedArray snapshots of the last generated sRGB RGBA frame; output edits do not modify that frame."
+    "readbackOwnership": "Independent Uint8ClampedArray snapshots of the last generated sRGB RGBA frame; output edits do not modify that frame.",
+    "importExtension": "Image import Story 7 reexports the project-owned DOM-free import/phase core from the existing entry. Renderer wrapper/core bytes are unchanged; see IMAGE_IMPORT_BROWSER_SOURCE_MANIFEST.json."
   },
   "variableGeometry": {
     "input": "Positive integer width/height with width * height canonical indices; no fitting, padding, or cell expansion.",

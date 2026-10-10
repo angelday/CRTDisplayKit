@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "cases": 365,
+  "nativeEngineRevision": "1debd173d506753400497a631caf50500aef6e99",
+  "sourceFixtureExpectedSHA256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
+  "files": [
+    {
+      "path": "input.json",
+      "bytes": 3484079,
+      "sha256": "ba6e165797f201e0b9e41288fa075e08db9da5777aef3b3ec894e5767765e8ed"
+    },
+    {
+      "path": "native-output.json",
+      "bytes": 8733800,
+      "sha256": "9d4af0e20e25f7059114a70a50b0bfb888c71a302b217de75640e6e5edc71a77"
+    }
+  ]
+}

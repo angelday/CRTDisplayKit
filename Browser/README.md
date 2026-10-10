@@ -1,8 +1,8 @@
 # C64DisplayKit Canvas Port
 
-This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer and its indexed-image/settings contract. It has no page-library dependencies and performs no playback or rendering scheduling. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, remaining historical-browser compatibility and example acceptance.
+This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer, its indexed-image/settings contract, and native-compatible import/phase data operations. It has no page-library dependencies and performs no playback or rendering scheduling. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, remaining historical-browser compatibility and example acceptance.
 
-The renderer requires a browser document and HTML Canvas 2D. Importing the package creates no DOM state; Node can use its data contract. Requirements for Node tests: Node.js 22 or later. The Node minimum is a test-tool requirement, not a claim about browser compatibility.
+The renderer requires a browser document and HTML Canvas 2D. Importing the package creates no DOM state; Node can use its data contract and complete decoded-RGBA import/phase core. Requirements for Node tests: Node.js 22 or later. The Node minimum is a test-tool requirement, not a claim about browser compatibility.
 
 ```sh
 cd Browser
@@ -13,7 +13,57 @@ No npm install is needed: there are no dependencies. No package is published and
 
 ## Planned Image And Component APIs
 
-[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Its first four native import stories are complete; the other eight stories and those new browser APIs/exports remain unimplemented. The current public renderer is described below.
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters, image → Canvas convenience, the managed controller/component, and their final examples remain Stories 8–12. The current public renderer is described below.
+
+## Public Import Core
+
+The default entry and @c64displaykit/canvas/import expose data operations without DOM, network, Canvas, registration, or scheduling. PNG decoding and encoded PNG output are not part of this entry yet; readPNGMetadata reads facts only. The existing visual demo still uses its earlier squared-RGB import helper until the adapter migration in Story 8.
+
+```js
+import {createDecodedRGBAImage, prepareImageImport, readPNGMetadata} from "@c64displaykit/canvas/import";
+
+const decoded = createDecodedRGBAImage({width, height, rgba});
+const prepared = prepareImageImport(decoded, {
+  metadata: pngBytes ? readPNGMetadata(pngBytes) : null,
+});
+const mapping = prepared.makeMappingState();
+// Optional edits: mapping.assign(mapping.sourceColors[0], 6);
+const accepted = prepared.accept(mapping);
+const canonicalRGBA = accepted.canonicalPreview().rgba;
+// A browser caller can pass accepted.indexedImage to createColodoreRenderer.
+```
+
+createDecodedRGBAImage({width,height,rgba,colorSpace?,alphaMode?}) owns tightly packed top-row-first RGBA8. Uint8Array, Uint8ClampedArray, and Node Buffer input are accepted. Tags are sRGB/deviceRGB and straight/premultiplied; defaults are sRGB/straight. Premultiplied RGB must not exceed alpha. Geometry uses positive JavaScript safe integers; byte counts must also be safely representable. Valid import limits match native defaults: 16,777,216 pixels and 16,384 per dimension, configurable through limits with positive safe-integer maximumPixelCount/maximumDimension. Sources are not resized. Unsupported JavaScript shapes/tags have additional language-specific errors; native-equivalent cases share domain/code/details.
+
+prepareImageImport accepts a decoded value or the same raw object shape. Options are metadata, diagnosticColorLimit (default 256, at least 16), and limits. Metadata must be an immutable value returned by readPNGMetadata; arbitrary mutable JSON is not treated as verified PNG facts. This preserves declaration ownership and keeps declarations separate from pixel acceptance. Decoded alpha is validated before any matte: fully clear pixels do not count, partial alpha and empty visible palettes fail, and more than sixteen visible colors fails without reduction. Source order follows indexed PLTE association under the native squared-distance limit 48 or encounter order otherwise. The matching proposal uses native sRGB → CIELAB → CIEDE2000/Hungarian math; exact canonical decoded colors retain their indices.
+
+Prepared values expose sourceImage, pngMetadata, sourceColors/sourceColorCount, status (alreadyCanonical/needsMapping), proposedMappings/proposedTargetPalette, canonicalImage when applicable, transparentPixelMask, hasTransparency, makeMappingState(), and accept(). accept() takes the proposal; accept(state) or accept(mappingArray) applies a complete checked source → canonical index assignment. Missing/foreign/duplicate sources, duplicate targets, or targets outside 0...15 fail instead of silently rematching.
+
+createPaletteMappingState({sourceColors,mappings}) also constructs an independent edit model. assign(color,index) swaps occupied assignments or places the released target into the same unused row slot. swap(first,second), replaceMappings(array), and resetToInitialMappings() match native behavior; invalid edits do not partially commit. sourceColors, mappings, usedTargetIndices, unusedTargetIndices, targetPaletteIndices, and targetPalette expose the model; targetIndexFor(color) and sourceColorAssignedTo(index) return a value or null. UI selection, gestures, transitions, and callbacks remain outside it.
+
+Accepted values expose sourceImage/pngMetadata/sourceColors, acceptedMappings, indexedImage, transparentPixelMask/hasTransparency, usedCanonicalIndices/unusedCanonicalIndices, and canonicalPreview(). Mask values are Uint8Array 0/1 (1 means clear). Clear renderer storage uses index 0; preview clears all four channels and preserves transparency. Used-color information excludes masked placeholders. Preview tags are deviceRGB/premultiplied, matching the native unfiltered preview contract. Typed-array getters return independent snapshots; mutating inputs or returned buffers cannot change held prepared/accepted values. RGB/mapping arrays and metadata facts are deeply immutable. Editable model methods mutate only their private state.
+
+CANONICAL_PALETTE and CANONICAL_COLOR_NAMES provide fixed index-order RGB values and lowercase US-spelled names. scanSourceColors(rgba,{stoppingAfter}) and orderSourceColors(colors,metadata) expose bounded encounter scanning and listing order. proposeMappings(colors) exposes the checked perceptual proposal helper. C64ImportError carries domain, code, and details for handling validation failures without parsing display text. PNG metadata errors are in pngMetadata; preparation, mapping, and relatedPhase identify their own stages.
+
+readPNGMetadata(bytes) checks bounded PNG chunks and IHDR/PLTE/tRNS/IEND checksums. It exposes declared dimensions, bitDepth/colorType/interlaceMethod, palette and transparencyBytes, indexed alpha facts, and canonicalPaletteLayout/declaresCanonicalC64Palette. It does not decompress or checksum IDAT, decode pixels, normalize profiles/orientation, or prove a valid image. A canonical declaration can still carry partial alpha and never bypasses preparation validation.
+
+## Related Phase Core
+
+```js
+import {prepareRelatedPhases, evenColumnPhaseIndex} from "@c64displaykit/canvas/import";
+const measured = evenColumnPhaseIndex(phaseA.sourceImage, phaseB.sourceImage);
+const pair = prepareRelatedPhases({phaseA, phaseB, evenColumnPhase: measured === 0 ? "phaseA" : "phaseB"});
+const acceptedPair = pair.accept(pair.intent.makeMappingState());
+// acceptedPair.intent / phaseA / phaseB each supply indexedImage and canonicalPreview().
+```
+
+Phase inputs are prepared values. Explicit roles default to phaseB owning even columns; filename roles and manual overrides remain consumer-owned. evenColumnPairingBias/evenColumnPhaseIndex match the adjacent-RGBA/0.02 native measurement; inconclusive, incompatible, or different-size inputs return null. reconstructIntent({evenColumns,oddColumns,limits?}) copies complete pixels, including an odd-width even-owner tail, with matching geometry/tags required. Low-level copying preserves partial alpha; preparation still rejects it.
+
+The prepared pair owns intent and both inputs, evenColumnPhase, and RGB-sorted phaseOnlyColors. accept(state?) locks the intent choices and jointly maps phase-only colors into ascending unused targets. Both phases share assignments; no independent fallback/collision occurs. More than sixteen combined visible source RGB identities fails. The accepted pair exposes intent/phaseA/phaseB, sharedMappings, phaseOnlyMappings, and evenColumnPhase. [The native phase policy](../docs/RELATED_PHASE_POLICY.md) applies in both languages. No phase loop is started; the future managed controller/component will own browser presentation.
+
+## Import Core Verification
+
+[Story 7](../docs/IMAGE_IMPORT_STORY_7_VERIFICATION.md) records 365 exact Swift/Node/Chromium/WebKit observations, ownership/edit/error tests, and a clean installed-package consumer. The corpus replays actual native-decoded bytes for nine synthetic PNGs; it does not claim browser PNG decoder parity. [The verification tools](../Verification/BrowserImportParity/README.md) regenerate or compare the native public-engine oracle without widening numerical gates.
 
 ## Public Renderer
 

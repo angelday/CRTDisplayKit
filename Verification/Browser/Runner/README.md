@@ -63,3 +63,11 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 Both engines at both densities compare even-width variable rasters against the pinned original with page geometry globals supplied by the adapter; original function bodies remain unchanged. Odd-width, one-column, and one-row inputs are project extensions with explicit geometry/opacity/constant-signal and fresh/reused pixel checks. A rejected oversized output must preserve the previous frame. geometry-verification.json is separate from the original 320x200 API and historical PNG reports. See [the original-size record](../../../docs/ORIGINAL_SIZE_CANVAS_VERIFICATION.md).
+
+## Decoded-RGBA Import Core
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-import-core.mjs /tmp/c64displaykit-browser-import-core
+```
+
+This runs the same native-oracle corpus in Chromium and WebKit and in an independently installed archive importing the actual default/import entries. No mock Canvas substitutes for an engine; core cases allocate no Canvas and do not decode PNG pixels. The ephemeral server/browsers close automatically. Missing engines, mismatches, page errors, or packed-consumer failures fail the report. [The parity tools](../../BrowserImportParity/README.md) pin and compare the actual native engine results. Ordinary renderer historical/source gates remain separate and unchanged.

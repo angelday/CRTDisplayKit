@@ -55,5 +55,5 @@ export async function checkFixtures(root = defaultRoot) {
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const report = await checkFixtures(process.argv[2]);
-  console.log(`Shared import fixture integrity passed: ${report.cases} cases; ${report.files} pinned files. Browser mapping parity is a later story.`);
+  console.log(`Shared import fixture integrity passed: ${report.cases} cases; ${report.files} pinned files. This is an integrity check; BrowserImportParity verifies the current browser/native behavior.`);
 }

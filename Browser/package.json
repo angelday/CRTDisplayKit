@@ -7,7 +7,8 @@
   "license": "SEE LICENSE IN NOTICE.md",
   "exports": {
     ".": "./src/index.js",
-    "./contract": "./src/contract.js"
+    "./contract": "./src/contract.js",
+    "./import": "./src/import.js"
   },
   "files": [
     "src",

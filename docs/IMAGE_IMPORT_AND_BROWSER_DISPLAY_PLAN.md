@@ -1,6 +1,6 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: Stories 1–6 and their automated gates are complete; Stories 7–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–7 and their automated gates are complete; Stories 8–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
@@ -136,7 +136,7 @@ Acceptance:
 
 Record: IMAGE_IMPORT_STORY_4_VERIFICATION.md and accepted-result/edit-operation documentation.
 
-Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is complete; [its verification record](IMAGE_IMPORT_STORY_6_VERIFICATION.md) covers direct reconstruction parity and the explicit collision-free phase-only policy. Story 7 is next.
+Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is complete; [its verification record](IMAGE_IMPORT_STORY_6_VERIFICATION.md) covers direct reconstruction parity and the explicit collision-free phase-only policy. Story 7 is complete; [its verification record](IMAGE_IMPORT_STORY_7_VERIFICATION.md) covers the browser core and 365 exact cross-runtime observations. Story 8 is next.
 
 ### Story 5: Native Consumer Integration
 
@@ -178,7 +178,7 @@ Acceptance:
 - Raw data imports work in Node with no document, network, Canvas allocation, or custom-element registration. No runtime dependencies are introduced merely for matching.
 - Preserve existing low-level indexed rendering/default settings/output geometry and original-source parity. Use appropriate native/browser checks for changed shared behavior.
 
-Record: IMAGE_IMPORT_STORY_7_VERIFICATION.md, shared fixture results, and browser source provenance. Phase-data parity can use the same fixture format without giving the simple display API playback behavior.
+Record: [IMAGE_IMPORT_STORY_7_VERIFICATION.md](IMAGE_IMPORT_STORY_7_VERIFICATION.md), versioned browser/native parity fixtures, and [browser source provenance](IMAGE_IMPORT_BROWSER_SOURCE_MANIFEST.json). Phase-data parity can use the same fixture format without giving the simple display API playback behavior.
 
 ### Story 8: Browser PNG Preparation And Export
 

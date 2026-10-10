@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later; Copyright (C) 2026 Jozsef Schaffer -->
+<meta charset="utf-8">
+<title>C64DisplayKit core import parity</title>
+<pre id="report">Running import data checks...</pre>
+<script type="module">
+import * as api from "/Browser/src/index.js";
+import {runCases,compareReports} from "/Verification/BrowserImportParity/protocol.js";
+try {
+  const input=await (await fetch("/Verification/BrowserImportParity/Fixtures/v1/input.json")).json();
+  const expected=await (await fetch("/Verification/BrowserImportParity/Fixtures/v1/native-output.json")).json();
+  const actual=runCases(api,input), differences=compareReports(actual,expected);
+  window.importReport={status:differences.length?"failed":"passed",cases:input.cases.length,differences};
+} catch(error) { window.importReport={status:"failed",error:String(error.stack??error)}; }
+document.getElementById("report").textContent=JSON.stringify(window.importReport,null,2);
+</script>
