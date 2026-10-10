@@ -1,5 +1,7 @@
 # Original-Size Canvas And PNG Verification
 
+This is a historical checkpoint. [Image import Story 8](IMAGE_IMPORT_STORY_8_VERIFICATION.md) supersedes demo-owned PNG processing and alpha/matching policy with the public library adapters; original measurements below remain unchanged.
+
 The later [strict PNG palette change](STRICT_PNG_PALETTE_VERIFICATION.md) supersedes unrestricted nearest-color conversion described in this historical record. The current demo rejects more than sixteen decoded colors and maps accepted colors one-to-one.
 
 Date: October 9, 2026. Status: implementation and automated browser checks passed. Manual inspection of the user's artwork and opening exported files remain user-owned.

@@ -1,5 +1,7 @@
 # Strict PNG Palette Verification
 
+This is a historical checkpoint. [Image import Story 8](IMAGE_IMPORT_STORY_8_VERIFICATION.md) supersedes demo-owned PNG processing and alpha/matching policy with the public library adapters; original measurements below remain unchanged.
+
 Date: October 9, 2026. Status: implementation and automated Node/Chromium/WebKit checks passed. User-selected artwork and export inspection remain user-owned.
 
 ## Changes

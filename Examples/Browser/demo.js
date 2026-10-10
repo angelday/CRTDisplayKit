@@ -2,21 +2,33 @@
 // Copyright (C) 2026 Jozsef Schaffer
 
 import {createColodoreRenderer, normalizeSettings, DEFAULT_SETTINGS,
-  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration, outputDimensions} from "@c64displaykit/canvas";
+  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration, outputDimensions, prepareImageImport} from "@c64displaykit/canvas";
 import {SAMPLES, createSample, sourceRGBA} from "./patterns.js";
-import {decodePNGFile, pngDimensions} from "./png-import.js";
+import {readPNGSource,preparePNG,encodeIndexedPNG,encodeRenderedPNG} from "@c64displaykit/canvas/png";
 
 const byId = (id) => document.getElementById(id);
 const canvas = byId("rendered"), source = byId("source");
 const renderer = createColodoreRenderer({canvas});
 let sampleId = SAMPLES[0].id, sampleName = SAMPLES[0].name, image = createSample(sampleId);
-let importRevision = 0;
+let importRevision = 0, importController = null, acceptedImport = null;
 let settings = normalizeSettings(), view = "colodore", pending = false;
 const numbers = ["saturation", "contrast", "brightness"];
 const switches = ["scanLines", "hanoverBars", "chromaSubsampling", "delayLine"];
 const error = byId("error");
 
-function showError(problem) { error.textContent = problem.message ?? String(problem); error.hidden = false; }
+function showError(problem) {
+  const messages = {
+    partiallyTransparentPixel: "This PNG uses partial transparency. Use fully opaque or fully transparent pixels.",
+    noVisiblePixels: "This PNG has no visible colors to display.",
+    unreadableImage: "The PNG could not be decoded. Try a different file.",
+    imageTooLarge: "The image exceeds the supported dimensions or pixel count.",
+  };
+  if (problem.code === "aborted") return;
+  error.textContent = problem.code === "tooManyColors"
+    ? "This PNG has more than 16 visible colors. Choose an image with at most 16 colors."
+    : messages[problem.code] ?? (problem.domain === "pngMetadata" ? "Choose a valid PNG image." : problem.message ?? String(problem));
+  error.hidden = false;
+}
 function drawSource(target, input) {
   target.width = input.width; target.height = input.height;
   target.getContext("2d").putImageData(new ImageData(sourceRGBA(input), input.width, input.height), 0, 0);
@@ -61,8 +73,9 @@ function scheduleRender() {
   requestAnimationFrame(() => { pending = false; render(); });
 }
 function chooseSample(id) {
-  importRevision++; setLoading(false);
+  importController?.abort(); importController = null; importRevision++; setLoading(false);
   sampleId = id; image = createSample(id); drawSource(source, image);
+  acceptedImport = prepareImageImport({width:image.width,height:image.height,rgba:sourceRGBA(image)}).accept();
   const sample = SAMPLES.find((sample) => sample.id === id); sampleName = sample.name;
   byId("sample-name").title = sample.name;
   byId("source-dimensions").textContent = "320 × 200 source";
@@ -78,33 +91,35 @@ function setLoading(loading, name = "") {
   byId("upload-note").textContent = loading ? `Opening ${name}...` : "Open or drop a PNG with up to 16 colors. It keeps its original dimensions and is processed entirely in your browser.";
 }
 async function openPNG(file) {
+  importController?.abort();
+  const controller = new AbortController(); importController = controller;
   const revision = ++importRevision;
   setLoading(true, file.name); error.hidden = true;
   try {
-    const dimensions = pngDimensions(new Uint8Array(await file.slice(0, 33).arrayBuffer()));
+    const png = await readPNGSource(file, {signal:controller.signal});
     if (revision !== importRevision) return;
-    // Check the selected output before allocating full-size decoded pixels.
-    outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, dimensions);
-    const imported = await decodePNGFile(file);
+    outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, png.metadata);
+    const prepared = await preparePNG(png, {signal:controller.signal});
+    const accepted = prepared.accept();
     if (revision !== importRevision) return;
-    // Commit only a fully decoded/mapped input. Failed or superseded uploads
-    // leave the current artwork, settings, and renderer output intact.
-    outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, imported.image);
-    image = imported.image; sampleName = file.name;
+    const importedImage = accepted.indexedImage;
+    outputDimensions(byId("output").value === "signal-rgb" ? "presentation-3x" : byId("output").value, importedImage);
+    // Only a complete accepted input commits. Validation failures preserve the previous display.
+    image = importedImage; acceptedImport = accepted; sampleName = file.name;
     sampleId = "upload-" + (file.name.replace(/\.png$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "image");
     source.width = image.width; source.height = image.height;
-    source.getContext("2d").putImageData(new ImageData(imported.rgba, image.width, image.height), 0, 0);
+    source.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(prepared.sourceImage.rgba), image.width, image.height), 0, 0);
     source.setAttribute("aria-label", file.name + ", original PNG colors");
     byId("sample-name").textContent = file.name; byId("sample-name").title = file.name;
-    byId("sample-description").textContent = imported.changedPixels
+    byId("sample-description").textContent = prepared.status !== "alreadyCanonical"
       ? "Each source color is mapped to a distinct C64 color. Source keeps the original colors."
       : "Canonical C64 colors preserved. Compare the source with the CRT-rendered display.";
-    byId("source-dimensions").textContent = `${imported.sourceWidth} × ${imported.sourceHeight} PNG`;
-    byId("source-note").textContent = "Source shows your PNG at its original dimensions on black. CRT output maps source colors to distinct C64 colors.";
+    byId("source-dimensions").textContent = `${image.width} × ${image.height} PNG`;
+    byId("source-note").textContent = "Source keeps original colors and transparency. CRT output uses the accepted C64 mapping; clear pixels render on black.";
     for (const button of document.querySelectorAll("[data-sample]")) button.setAttribute("aria-pressed", "false");
     view = "colodore"; render();
   } catch (problem) { if (revision === importRevision) showError(problem); }
-  finally { if (revision === importRevision) setLoading(false); }
+  finally { if (revision === importRevision) { importController = null; setLoading(false); } }
 }
 byId("open-png").addEventListener("click", () => byId("png-file").click());
 byId("png-file").addEventListener("change", async () => {
@@ -154,17 +169,19 @@ byId("preset").addEventListener("change", () => {
 });
 byId("reset").addEventListener("click", () => { settings = normalizeSettings(); syncControls(); scheduleRender(); });
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => { view = button.dataset.view; updateView(); });
-byId("export").addEventListener("click", () => {
-  render();
-  const frame = renderer.readback();
-  const exportCanvas = document.createElement("canvas");
-  exportCanvas.width = frame.width; exportCanvas.height = frame.height;
-  exportCanvas.getContext("2d").putImageData(new ImageData(frame.rgba, frame.width, frame.height), 0, 0);
-  const filename = `c64displaykit-${sampleId}-${byId("output").value}.png`;
-  exportCanvas.toBlob((blob) => {
-    if (!blob) { showError(new Error("The rendered PNG could not be created.")); return; }
-    download(blob, filename);
-  }, "image/png");
+byId("export").addEventListener("click", async () => {
+  try {
+    render();
+    const frame = renderer.readback();
+    const filename = `c64displaykit-${sampleId}-${byId("output").value}.png`;
+    download(await encodeRenderedPNG(frame), filename);
+  } catch (problem) { showError(problem); }
+});
+byId("export-indexed").addEventListener("click", async () => {
+  try {
+    const accepted = acceptedImport, filename = `c64displaykit-${sampleId}-indexed.png`;
+    download(await encodeIndexedPNG(accepted), filename);
+  } catch (problem) { showError(problem); }
 });
 byId("save-settings").addEventListener("click", () => download(new Blob([JSON.stringify(configurationFromSettings(settings), null, 2) + "\n"], {type: "application/json"}), "c64displaykit-settings.json"));
 byId("load-settings").addEventListener("click", () => byId("settings-file").click());
@@ -174,5 +191,5 @@ byId("settings-file").addEventListener("change", async () => {
   catch (problem) { showError(problem); }
   finally { byId("settings-file").value = ""; }
 });
-window.addEventListener("pagehide", (event) => { if (!event.persisted) renderer.dispose(); });
+window.addEventListener("pagehide", (event) => { if (!event.persisted) { importController?.abort(); renderer.dispose(); } });
 syncControls(); chooseSample(sampleId);

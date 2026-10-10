@@ -13,11 +13,11 @@ No npm install is needed: there are no dependencies. No package is published and
 
 ## Planned Image And Component APIs
 
-[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters, image → Canvas convenience, the managed controller/component, and their final examples remain Stories 8–12. The current public renderer is described below.
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience, the managed controller/component, and their final examples remain Stories 9–12. The current public renderer is described below.
 
 ## Public Import Core
 
-The default entry and @c64displaykit/canvas/import expose data operations without DOM, network, Canvas, registration, or scheduling. PNG decoding and encoded PNG output are not part of this entry yet; readPNGMetadata reads facts only. The existing visual demo still uses its earlier squared-RGB import helper until the adapter migration in Story 8.
+The default entry and @c64displaykit/canvas/import expose data operations without DOM, network, Canvas, registration, or scheduling. The separate @c64displaykit/canvas/png entry provides decoding and PNG encoding; readPNGMetadata itself reads facts only. The visual demo now consumes those public adapters instead of its earlier squared-RGB helper.
 
 ```js
 import {createDecodedRGBAImage, prepareImageImport, readPNGMetadata} from "@c64displaykit/canvas/import";
@@ -64,6 +64,34 @@ The prepared pair owns intent and both inputs, evenColumnPhase, and RGB-sorted p
 ## Import Core Verification
 
 [Story 7](../docs/IMAGE_IMPORT_STORY_7_VERIFICATION.md) records 365 exact Swift/Node/Chromium/WebKit observations, ownership/edit/error tests, and a clean installed-package consumer. The corpus replays actual native-decoded bytes for nine synthetic PNGs; it does not claim browser PNG decoder parity. [The verification tools](../Verification/BrowserImportParity/README.md) regenerate or compare the native public-engine oracle without widening numerical gates.
+
+## Public PNG Adapters
+
+The default entry and @c64displaykit/canvas/png export readPNGSource, decodePNG, preparePNG, encodeIndexedPNG/encodeIndexedPNGBytes, and encodeRenderedPNG. Importing either entry allocates no DOM state. Reading PNG facts and encoding work in Node with Blob support; actual decoding needs a browser document and Image/Canvas.
+
+```js
+import {preparePNG, encodeIndexedPNG, encodeRenderedPNG} from "@c64displaykit/canvas/png";
+import {createColodoreRenderer} from "@c64displaykit/canvas";
+
+const prepared = await preparePNG(file, {signal: abortController.signal});
+const accepted = prepared.accept();
+const indexedBlob = await encodeIndexedPNG(accepted);
+const renderer = createColodoreRenderer();
+const canvas = renderer.render(accepted.indexedImage);
+const renderedBlob = await encodeRenderedPNG(renderer.readback());
+// Place canvas and download blobs in your application's own UI.
+renderer.dispose();
+```
+
+readPNGSource accepts File/Blob, Uint8Array (including Node Buffer), ArrayBuffer, or a previously read source. It returns an immutable owned source with metadata and snapshot bytes. File/Blob IHDR signature/checksum/dimensions/limits are inspected from the first 33 bytes before reading the full file. Full metadata is then checked once; passing that source to preparePNG reuses the owned bytes/facts. No URL fetching occurs. Options are signal and limits, with the core's default bounds.
+
+decodePNG returns {image,metadata}. It uses a decoder-owned local blob URL and an unscaled sRGB Canvas readback, preserving straight decoded RGBA/alpha without a black matte. Declared and decoded dimensions are bounded separately, allowing decoder orientation to swap dimensions. It revokes URLs and releases scratch canvas/image state on success, failure, or cancellation. Signal cancellation rejects with C64ImportError pngAdapter/aborted and prevents a late result; underlying file reads may finish after the caller stops waiting. PNG checksum/metadata failures keep the pngMetadata domain; image decode/conversion failures use pngAdapter. A browser decoder that produces an empty raster from corrupt image data is rejected by the core's noVisiblePixels rule.
+
+preparePNG adds the core preparation policy and diagnosticColorLimit option (default 256, at least 16). It returns the same prepared value as prepareImageImport, with actual decoded source order/metadata/mask and a perceptual proposal. Browser decoding is not forced to reproduce native decoder color management. In the pinned engine checks, two indexed fixtures differ from native by one RGB level; dimensions/alpha agree, and equivalent raw bytes still match exactly through the core. [Story 8](../docs/IMAGE_IMPORT_STORY_8_VERIFICATION.md) records those distinct gates.
+
+encodeIndexedPNG accepts an accepted import or {width,height,indices}, with an optional transparentPixels override. It returns an image/png Blob; encodeIndexedPNGBytes returns Uint8Array. Opaque output uses canonical sixteen-entry PLTE, four-bit row packing, and zero odd-tail padding. Binary transparency uses eight-bit indexed samples, canonical entries 0...15 plus transparent entry 16, and tRNS marking only that reserved entry clear. Renderer indices never contain 16. Dimensions, index count/range, and mask shape/0-or-1 values are validated; inputs are snapshotted before asynchronous compression. No palette is inferred during export.
+
+encodeRenderedPNG accepts an owned opaque sRGB RGBA8 frame such as renderer.readback() and returns a truecolor RGB PNG Blob with an sRGB tag. It rejects nonopaque pixels instead of silently compositing them. Both encoders accept signal/limits, need no Canvas, and use built-in deflate when available and smaller, with valid stored-zlib blocks as fallback. Compression bytes can differ from native; decoded palette samples/pixels/alpha must agree. They create no object URLs, place no DOM nodes, and trigger no downloads. Pages own download URLs, filenames, and controls. No runtime codec dependency is added.
 
 ## Public Renderer
 

@@ -19,8 +19,8 @@ function command(cmd, args, cwd) {
   return result.stdout;
 }
 const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "Browser")))[0];
-assert.deepEqual(archive.files.map((file) => file.path).sort(), ["LICENSE", "NOTICE.md", "README.md", "package.json", "src/contract.js", "src/index.js", "src/import.js", "src/import/math.js", "src/import/shared.js", "src/import/png-metadata.js", "src/internal/colodore-canvas-core.js", "src/renderer.js"].sort());
-const consumerRoot = resolve(output, "consumer");
+assert.deepEqual(archive.files.map((file) => file.path).sort(), ["LICENSE", "NOTICE.md", "README.md", "package.json", "src/contract.js", "src/index.js", "src/import.js", "src/import/math.js", "src/import/shared.js", "src/import/png-metadata.js", "src/png.js", "src/png/encode.js", "src/internal/colodore-canvas-core.js", "src/renderer.js"].sort());
+const consumerRoot = resolve(output, "consumer-" + archive.shasum.slice(0,12));
 await mkdir(consumerRoot, {recursive: true});
 await writeFile(resolve(consumerRoot, "package.json"), JSON.stringify({name: "independent-canvas-consumer", private: true, type: "module",
   dependencies: {"@c64displaykit/canvas": "file:" + resolve(output, archive.filename)}}, null, 2));
@@ -141,7 +141,7 @@ try {
         const canonical = document.createElement("canvas"); canonical.width = 320; canonical.height = 200;
         canonical.getContext("2d").putImageData(new ImageData(sourceRGBA(createSample("spectrum")), 320, 200), 0, 0);
         const square = document.createElement("canvas"); square.width = 100; square.height = 100;
-        const ctx = square.getContext("2d"); ctx.fillStyle = "rgba(231,99,17,0.5)"; ctx.fillRect(10, 20, 80, 60);
+        const ctx = square.getContext("2d"); ctx.fillStyle = "#e76311"; ctx.fillRect(10, 20, 80, 60);
         ctx.fillStyle = "#e76311"; ctx.fillRect(20, 35, 60, 30);
         const excess = document.createElement("canvas"); excess.width = 17; excess.height = 1;
         const pixels = new Uint8ClampedArray(17 * 4);
@@ -165,8 +165,8 @@ try {
         const ctx = document.getElementById("source").getContext("2d");
         return {bar: [...ctx.getImageData(0, 0, 1, 1).data], center: [...ctx.getImageData(50, 50, 1, 1).data], semi: [...ctx.getImageData(15, 25, 1, 1).data]};
       });
-      assert.deepEqual(originalPixels.bar, [0, 0, 0, 255]); assert.deepEqual(originalPixels.center, [231, 99, 17, 255]);
-      assert.equal(originalPixels.semi[3], 255); assert.ok(originalPixels.semi[0] > 110 && originalPixels.semi[0] < 120);
+      assert.deepEqual(originalPixels.bar, [0, 0, 0, 0]); assert.deepEqual(originalPixels.center, [231, 99, 17, 255]);
+      assert.equal(originalPixels.semi[3], 255); assert.equal(originalPixels.semi[0], 231);
       assert.deepEqual(await page.evaluate(() => {
         const source = document.getElementById("source"), rendered = document.getElementById("rendered");
         return {source: [source.width, source.height], rendered: [rendered.width, rendered.height]};
@@ -210,7 +210,7 @@ try {
           document.getElementById("png-drop").dispatchEvent(new DragEvent("drop", {bubbles: true, dataTransfer: transfer}));
         }, fixtureBytes.excess);
         await page.waitForFunction(() => !document.getElementById("error").hidden &&
-          document.getElementById("error").textContent.includes("more than 16 colors") &&
+          document.getElementById("error").textContent.includes("more than 16 visible colors") &&
           document.getElementById("png-drop").getAttribute("aria-busy") === "false");
         assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), calibratedBeforeRejection);
         assert.deepEqual(await page.evaluate(() => ({
@@ -228,16 +228,38 @@ try {
       assert.ok((await page.locator("#sample-name").textContent()).endsWith("-transparent-square.png"));
       const corruptPNG = resolve(output, name + "-truncated.png"); await writeFile(corruptPNG, Buffer.from(fixtureBytes.canonical, "base64").subarray(0, 33));
       await page.locator("#png-file").setInputFiles(corruptPNG);
-      await page.waitForFunction(() => document.getElementById("error").textContent.includes("decoded"));
+      await page.waitForFunction(() => document.getElementById("error").textContent.includes("valid PNG"));
       assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), squareHash);
       const oversizedPNG = resolve(output, name + "-oversized-output.png");
-      const oversizedHeader = Buffer.from(fixtureBytes.canonical, "base64").subarray(0, 33);
-      oversizedHeader.writeUInt32BE(4096, 16); oversizedHeader.writeUInt32BE(4096, 20); await writeFile(oversizedPNG, oversizedHeader);
+      const oversizedHeader = Buffer.from(fixtureBytes.canonical, "base64");
+      oversizedHeader.writeUInt32BE(4096, 16); oversizedHeader.writeUInt32BE(4096, 20);
+      let headerCRC = 0xffffffff; for (const byte of oversizedHeader.subarray(12,29)) { headerCRC ^= byte; for (let n=0;n<8;n++) headerCRC = headerCRC&1 ? 0xedb88320^(headerCRC>>>1) : headerCRC>>>1; }
+      oversizedHeader.writeUInt32BE((headerCRC^0xffffffff)>>>0,29); await writeFile(oversizedPNG, oversizedHeader);
       await page.locator("#png-file").setInputFiles(oversizedPNG);
       await page.waitForFunction(() => document.getElementById("error").textContent.includes("Canvas dimensions"));
       assert.equal(await page.evaluate(() => document.getElementById("rendered").toDataURL()), squareHash);
       assert.ok((await page.locator("#sample-name").textContent()).endsWith("-transparent-square.png"));
       run.checks.push("invalid-or-oversized-png-preserves-previous-preview");
+      const partialPath=resolve(output,name+"-partial.png");
+      const partialEncoded=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=2;c.height=1;c.getContext("2d").putImageData(new ImageData(Uint8ClampedArray.of(129,51,56,255,23,22,78,128),2,1),0,0);return c.toDataURL().split(",")[1];});
+      await writeFile(partialPath,Buffer.from(partialEncoded,"base64"));
+      await page.locator("#png-file").setInputFiles(partialPath);
+      await page.waitForFunction(()=>document.getElementById("error").textContent.includes("partial transparency")&&document.getElementById("png-drop").getAttribute("aria-busy")==="false");
+      assert.equal(await page.evaluate(()=>document.getElementById("rendered").toDataURL()),squareHash);
+      run.checks.push("partial-alpha-rejection-preserves-previous-display");
+      const indexedEvent=page.waitForEvent("download");await page.locator("#export-indexed").click();const indexedDownload=await indexedEvent;
+      const indexedPath=resolve(output,name+"-indexed-export.png");await indexedDownload.saveAs(indexedPath);
+      const indexedBytes=[...await readFile(indexedPath)];
+      await page.evaluate(async ({indexedBytes,sourceBytes})=>{const api=await import("/Browser/src/index.js");const blob=new Blob([Uint8Array.from(indexedBytes)],{type:"image/png"});const metadata=api.readPNGMetadata(Uint8Array.from(indexedBytes));if(metadata.paletteEntryCount!==17)throw Error("Indexed export lost reserved transparency");const expected=(await api.preparePNG(Uint8Array.from(sourceBytes))).accept().canonicalPreview().rgba;const decoded=(await api.decodePNG(blob)).image.rgba;if(expected.length!==decoded.length||expected.some((v,i)=>v!==decoded[i]))throw Error("Indexed export differs from accepted pixels");},{indexedBytes,sourceBytes:[...Buffer.from(fixtureBytes.square,"base64")]});
+      run.checks.push("indexed-save-exact-canonical-pixels-and-alpha");
+      await page.evaluate(()=>{window.nativeDecode=Image.prototype.decode;window.pendingDecodes=0;Image.prototype.decode=function(){window.pendingDecodes++;const image=this;return new Promise((resolve,reject)=>setTimeout(()=>window.nativeDecode.call(image).then(resolve,reject),120));};});
+      await page.locator("#png-file").setInputFiles(canonicalPath);await page.waitForFunction(()=>window.pendingDecodes>0);
+      await page.locator('[data-sample="edges"]').click();const latestHash=await page.evaluate(()=>document.getElementById("rendered").toDataURL());
+      await page.waitForTimeout(200);assert.equal(await page.locator("#sample-name").textContent(),"Edges");
+      assert.equal(await page.evaluate(()=>document.getElementById("rendered").toDataURL()),latestHash);
+      await page.evaluate(()=>{Image.prototype.decode=window.nativeDecode;delete window.nativeDecode;delete window.pendingDecodes;});
+      run.checks.push("replacement-during-decode-keeps-latest-source");
+
       await page.evaluate(async (encoded) => {
         const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
         const transfer = new DataTransfer(); transfer.items.add(new File([bytes], "dropped-canonical.png", {type: "image/png"}));
@@ -282,8 +304,8 @@ try {
       }
       assert.deepEqual(reports[0].frames, reports[1].frames);
       run.consumerFrames = reports[0].frames; run.checks.push("isolated-packed-consumer-pixel-parity");
-      assert.deepEqual(run.errors, []); assert.equal(run.checks.length, 16); run.status = "passed";
-      await context.close(); console.log(`${name}: 16 example/package checks passed; 5 packed-consumer frames match checkout output.`);
+      assert.deepEqual(run.errors, []); assert.equal(run.checks.length, 19); run.status = "passed";
+      await context.close(); console.log(`${name}: ${run.checks.length} example/package checks passed; 5 packed-consumer frames match checkout output.`);
     } catch (error) { failed = true; run.status = "failed"; run.error = String(error.stack ?? error); console.log(`${name}: failed; ${error.message}`); }
     finally { await browser?.close(); }
   }

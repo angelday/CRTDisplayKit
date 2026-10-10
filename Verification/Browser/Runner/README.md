@@ -71,3 +71,12 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 This runs the same native-oracle corpus in Chromium and WebKit and in an independently installed archive importing the actual default/import entries. No mock Canvas substitutes for an engine; core cases allocate no Canvas and do not decode PNG pixels. The ephemeral server/browsers close automatically. Missing engines, mismatches, page errors, or packed-consumer failures fail the report. [The parity tools](../../BrowserImportParity/README.md) pin and compare the actual native engine results. Ordinary renderer historical/source gates remain separate and unchanged.
+
+## PNG Adapters And Migrated Demo
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-png.mjs /tmp/c64displaykit-png-adapters
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-example.mjs /tmp/c64displaykit-browser-example-check
+```
+
+The PNG suite reads real synthetic PNG fixtures, checks canonical/noncanonical/binary-alpha imports and failures, records native decoder differences separately, decodes indexed/rendered exports, and checks abort/failure/preflight URL cleanup. The demo suite additionally checks indexed Save, partial-alpha failure preservation, and latest-source behavior during decoding. Both use actual Chromium/WebKit, allow decoder-owned blob URLs while blocking external requests, and close temporary servers. Personal UI usability/export-file acceptance remains user-owned.

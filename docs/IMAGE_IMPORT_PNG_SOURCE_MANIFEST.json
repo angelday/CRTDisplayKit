@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-10-10",
+  "startingRevision": "e4ab22a6b89b7db7fb25ba75af420a138da1e343",
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "nativeEncoderOrigin": {
+    "path": "Sources/C64DisplayKit/C64IndexedPNGEncoder.swift",
+    "sha256": "b339cb126bccb90bbc5c7e2e64117eb48d6a06846e99404421ca37b4384536f9",
+    "roles": [
+      "canonical PLTE and four-bit opaque scanlines",
+      "reserved PNG index 16 and binary tRNS",
+      "stored zlib fallback, Adler32 and PNG chunk framing"
+    ]
+  },
+  "derivedFiles": [
+    {
+      "path": "Browser/src/png.js",
+      "sha256": "f8e2d6d316a6a3b56ef0991189aaf65ccebeaefa8766010725c6bc1aac209bf3"
+    },
+    {
+      "path": "Browser/src/png/encode.js",
+      "sha256": "64c550a6d19bd1d337e9c99df5fdc016205430ae30731588b0a06e4cab385147"
+    },
+    {
+      "path": "Browser/src/import/png-metadata.js",
+      "sha256": "10365cef94f552589b965296eef06a36703d52316a134ebe462d22b91d8dbfaa"
+    },
+    {
+      "path": "Browser/test/png-adapters.test.js",
+      "sha256": "9ee8131270d5b1f99fa841350487c7ff2b4df9a5c1982c58ce008aeaf9fb2b21"
+    },
+    {
+      "path": "Verification/Browser/Runner/verify-png.mjs",
+      "sha256": "d696293c6d5c30120f62da6e9c63c255c2ff658925ebe02c4341133beca314a3"
+    },
+    {
+      "path": "Verification/Browser/png-adapters.html",
+      "sha256": "2cac0be61bcfe18b42d8bdeb90328ef220847221c4d60c30726f2c28fb5e2dc4"
+    },
+    {
+      "path": "Verification/Browser/Runner/verify-example.mjs",
+      "sha256": "12a39ee244f943c2836d636a1880e4cae5a642bcd7b92a6e2db9f7370a9b01ce"
+    },
+    {
+      "path": "Verification/Browser/Runner/verify-import-core.mjs",
+      "sha256": "6c0199f49d5a885f659fc9a6a0d0ccd03b0dba4fdc898de745d0bef79a071a4d"
+    },
+    {
+      "path": "Examples/Browser/demo.js",
+      "sha256": "d873b59d1c9cf265111524bafe0969868e4c448111d256e47696c81eeb159330"
+    },
+    {
+      "path": "Examples/Browser/index.html",
+      "sha256": "6a2c0c9bdabe4187f74e6f7de6479c4045ccf51df09cd1176be343191136d796"
+    },
+    {
+      "path": "Examples/Browser/patterns.js",
+      "sha256": "c4c336acf5ccfdc2349a332fbea2631f2e02fd98862f440c9a9e50d8b3606ef7"
+    },
+    {
+      "path": "Examples/Browser/style.css",
+      "sha256": "760c5c196f504b67eb565b1029a477b0a0d54b600a537fd8d9c19e7cd5340716"
+    }
+  ],
+  "metadataAdaptation": {
+    "path": "Browser/src/import/png-metadata.js",
+    "beforeSHA256": "3720b9dbc25388fd4ec843560d408ce5c07a5696919c550c7061b53a3f50e268",
+    "afterSHA256": "10365cef94f552589b965296eef06a36703d52316a134ebe462d22b91d8dbfaa",
+    "change": "Extract shared IHDR field validation and add metadata-only prefix checksum/limit preflight for Blob input. The full reader still matches all 365 core observations."
+  },
+  "entryAdaptation": {
+    "path": "Browser/src/index.js",
+    "beforeSHA256": "2c5c887acd0f4900f2d3f95b1f28cfaa14a85601d97830eb3258c7306ae4ab7f",
+    "afterSHA256": "d2713ac2a9540dc01641263bdfaa4f39ffc086913638bf9ec160c66fda6535a8",
+    "change": "Add lazy PNG adapter/encoder function exports; imports still allocate no DOM state."
+  },
+  "retiredExampleHelper": {
+    "path": "Examples/Browser/png-import.js",
+    "beforeSHA256": "6723fcce3a663e9c6972b6a8adb2ef6e766033267fe19b01cf13521413ebef89",
+    "change": "Remove after public adapter migration; no private header/decoder/matcher remains in the example."
+  },
+  "transformations": [
+    "Own source bytes/metadata; validate declared and decoded geometry independently.",
+    "Preserve decoded straight sRGB alpha before the existing core policy, with URL/scratch cleanup.",
+    "Write canonical indexed samples/masks and opaque sRGB RGB PNG; built-in CompressionStream with stored fallback, no runtime dependencies.",
+    "Compression stream bytes can differ from native; compare decoded indices/colors/alpha instead of compressed-byte identity.",
+    "Example retains input controls/download URLs/names/supersession; library supplies preparation and encoding."
+  ],
+  "baselineExpectedSHA256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
+  "coreExpectedSHA256": "9d4af0e20e25f7059114a70a50b0bfb888c71a302b217de75640e6e5edc71a77",
+  "rendererSHA256": "f1e03b9a3dfdf5b93c6d449a6121abcd9e6cf10c2bdeeeaac7ef10d1434f158e",
+  "derivedOriginalRendererSHA256": "7f8332db22007ade43097b25609ca3c03c4ab0d5443e00b665784ab53e40a420"
+}

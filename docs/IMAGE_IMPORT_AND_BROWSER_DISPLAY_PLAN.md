@@ -1,6 +1,6 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: Stories 1–7 and their automated gates are complete; Stories 8–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–8 and their automated gates are complete; Stories 9–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
@@ -136,7 +136,7 @@ Acceptance:
 
 Record: IMAGE_IMPORT_STORY_4_VERIFICATION.md and accepted-result/edit-operation documentation.
 
-Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is complete; [its verification record](IMAGE_IMPORT_STORY_6_VERIFICATION.md) covers direct reconstruction parity and the explicit collision-free phase-only policy. Story 7 is complete; [its verification record](IMAGE_IMPORT_STORY_7_VERIFICATION.md) covers the browser core and 365 exact cross-runtime observations. Story 8 is next.
+Story 4 is complete; [its verification record](IMAGE_IMPORT_STORY_4_VERIFICATION.md) documents source-to-index editing, preserved full-row swaps, accepted preview/export/display data, exact frozen-case parity, and independent consumption. Story 5 is complete; [its verification record](IMAGE_IMPORT_STORY_5_VERIFICATION.md) covers accepted-result routing, migrated duplicate retirement, native build/tests, and the remaining document helpers. Story 6 is complete; [its verification record](IMAGE_IMPORT_STORY_6_VERIFICATION.md) covers direct reconstruction parity and the explicit collision-free phase-only policy. Story 7 is complete; [its verification record](IMAGE_IMPORT_STORY_7_VERIFICATION.md) covers the browser core and 365 exact cross-runtime observations. Story 8 is complete; [its verification record](IMAGE_IMPORT_STORY_8_VERIFICATION.md) covers public PNG adapters, decoder evidence, and demo migration. Story 9 is next.
 
 ### Story 5: Native Consumer Integration
 

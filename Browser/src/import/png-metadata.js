@@ -6,6 +6,27 @@ import {byteArray, CANONICAL_PALETTE, colorKey, fail} from "./shared.js";
 const metadataBrands = new WeakSet();
 export function isPNGMetadata(value) { return metadataBrands.has(value); }
 
+export function inspectPNGHeader(input) {
+  const b = byteArray(input, "pngMetadata"), signature = [137,80,78,71,13,10,26,10];
+  if (b.length < 8 || !signature.every((v,i)=>b[i]===v)) fail("pngMetadata", "invalidSignature");
+  if (b.length < 33) fail("pngMetadata", "truncatedChunk");
+  const integer=i=>b[i]*0x1000000+(b[i+1]<<16)+(b[i+2]<<8)+b[i+3];
+  if (String.fromCharCode(...b.subarray(12,16)) !== "IHDR") fail("pngMetadata", "invalidChunkOrder", {chunk:String.fromCharCode(...b.subarray(12,16))});
+  if (integer(8)!==13) fail("pngMetadata", "invalidHeader");
+  let crc=0xffffffff;
+  for(let i=12;i<29;i++){crc^=b[i];for(let n=0;n<8;n++)crc=crc&1?0xedb88320^(crc>>>1):crc>>>1;}
+  if(((crc^0xffffffff)>>>0)!==integer(29))fail("pngMetadata","invalidChunkChecksum",{chunk:"IHDR"});
+  return headerFields(b,16);
+}
+function headerFields(bytes,start) {
+  const integer=i=>bytes[i]*0x1000000+(bytes[i+1]<<16)+(bytes[i+2]<<8)+bytes[i+3];
+  const width=integer(start),height=integer(start+4),bitDepth=bytes[start+8],colorType=bytes[start+9];
+  const depths={0:[1,2,4,8,16],2:[8,16],3:[1,2,4,8],4:[8,16],6:[8,16]};
+  if(!width||!height||width>0x7fffffff||height>0x7fffffff||!depths[colorType]?.includes(bitDepth)
+    ||bytes[start+10]!==0||bytes[start+11]!==0||bytes[start+12]>1)fail("pngMetadata","invalidHeader");
+  return {width,height,bitDepth,colorType,interlaceMethod:bytes[start+12]};
+}
+
 export function readPNGMetadata(input) {
   const bytes = byteArray(input, "pngMetadata"), signature = [137, 80, 78, 71, 13, 10, 26, 10];
   const error = (code, chunk) => fail("pngMetadata", code, chunk === undefined ? {} : {chunk});
@@ -35,11 +56,7 @@ export function readPNGMetadata(input) {
     if (["IHDR", "PLTE", "tRNS", "IEND"].includes(type) && crc32(offset + 4, end) !== uint32(end)) error("invalidChunkChecksum", type);
     if (type === "IHDR") {
       if (header || offset !== 8) error("invalidChunkOrder", type);
-      const width = uint32(start), height = uint32(start + 4), bitDepth = bytes[start + 8], colorType = bytes[start + 9];
-      const depths = {0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16]};
-      if (!width || !height || width > 0x7fffffff || height > 0x7fffffff || !depths[colorType]?.includes(bitDepth)
-          || bytes[start + 10] !== 0 || bytes[start + 11] !== 0 || bytes[start + 12] > 1) error("invalidHeader");
-      header = {width, height, bitDepth, colorType, interlaceMethod: bytes[start + 12]};
+      header = headerFields(bytes,start);
     } else if (type === "PLTE") {
       if (sawImageData || palette || transparency) error("invalidChunkOrder", type);
       if ([0, 4].includes(header.colorType) || (header.colorType === 3 && length / 3 > 2 ** header.bitDepth)) error("invalidPalette");

@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>C64DisplayKit · Colodore</title>
   <link rel="stylesheet" href="./style.css">
-  <script type="importmap">{"imports":{"@c64displaykit/canvas":"/Browser/src/index.js"}}</script>
+  <script type="importmap">{"imports":{"@c64displaykit/canvas":"/Browser/src/index.js","@c64displaykit/canvas/png":"/Browser/src/png.js"}}</script>
   <script type="module" src="./demo.js"></script>
 </head>
 <body>
@@ -45,7 +45,7 @@
           <label><input id="delayLine" type="checkbox" checked><span>Delay line</span></label>
         </fieldset>
         <label class="field" id="delay-field">Delay mode<select id="delay"><option value="full-chroma">Full chroma</option><option value="u-only-1084">U only · 1084</option></select></label>
-        <div class="export-actions"><button type="button" id="export" class="primary-button">Save rendered PNG <span aria-hidden="true">↗</span></button><div class="settings-actions"><button type="button" id="save-settings">Save settings</button><button type="button" id="load-settings">Load settings</button></div><input type="file" id="settings-file" accept=".json,application/json" hidden></div>
+        <div class="export-actions"><button type="button" id="export" class="primary-button">Save rendered PNG <span aria-hidden="true">↗</span></button><button type="button" id="export-indexed">Save indexed PNG</button><div class="settings-actions"><button type="button" id="save-settings">Save settings</button><button type="button" id="load-settings">Load settings</button></div><input type="file" id="settings-file" accept=".json,application/json" hidden></div>
       </aside>
     </div>
     <p id="error" class="error" role="alert" hidden></p>

@@ -49,7 +49,7 @@
     },
     {
       "path": "Browser/src/import/png-metadata.js",
-      "sha256": "3720b9dbc25388fd4ec843560d408ce5c07a5696919c550c7061b53a3f50e268"
+      "sha256": "10365cef94f552589b965296eef06a36703d52316a134ebe462d22b91d8dbfaa"
     },
     {
       "path": "Browser/test/native-import-core.test.js",
@@ -95,5 +95,6 @@
   "fixtureManifest": "../Verification/BrowserImportParity/Fixtures/v1/manifest.json",
   "frozenBaselineExpectedSHA256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
   "rendererSHA256": "f1e03b9a3dfdf5b93c6d449a6121abcd9e6cf10c2bdeeeaac7ef10d1434f158e",
-  "originalDerivedCoreSHA256": "7f8332db22007ade43097b25609ca3c03c4ab0d5443e00b665784ab53e40a420"
+  "originalDerivedCoreSHA256": "7f8332db22007ade43097b25609ca3c03c4ab0d5443e00b665784ab53e40a420",
+  "laterAdaptation": "Story 8 extracts shared IHDR preflight from the existing metadata reader; core behavior remains verified against the unchanged 365-case oracle."
 }

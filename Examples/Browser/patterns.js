@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Jozsef Schaffer
 
-export const CANONICAL_PALETTE = [
-  [0, 0, 0], [255, 255, 255], [129, 51, 56], [117, 206, 200],
-  [142, 60, 151], [86, 172, 77], [46, 44, 155], [237, 241, 113],
-  [142, 80, 41], [85, 56, 0], [196, 108, 113], [74, 74, 74],
-  [123, 123, 123], [169, 255, 159], [112, 109, 235], [178, 178, 178],
-];
+import {CANONICAL_PALETTE as canonicalPalette} from "../../Browser/src/import.js";
+export const CANONICAL_PALETTE = canonicalPalette.map(({r,g,b}) => [r,g,b]);
 export const SAMPLES = Object.freeze([
   {id: "night-drive", name: "Night drive", description: "A sunset skyline and neon road, drawn with C64 color indices."},
   {id: "spectrum", name: "Spectrum", description: "All sixteen colors, gray steps, and ordered color transitions."},

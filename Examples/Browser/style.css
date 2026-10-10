@@ -72,3 +72,5 @@ input[type=checkbox] { margin:0; width:14px; height:14px; accent-color:var(--acc
 #sample-name { max-width:450px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:900px) { .intro-actions { flex-direction:column; align-items:flex-end; gap:10px; } #sample-name { max-width:220px; } }
 @media(max-width:680px) { .intro { flex-wrap:wrap; gap:15px; }.intro-actions { align-items:start; }.upload-note { margin-top:-10px; font-size:11px; } #sample-name { max-width:180px; } }
+
+#source { background-color:#252a30; background-image:linear-gradient(45deg,#353b43 25%,transparent 25%),linear-gradient(-45deg,#353b43 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#353b43 75%),linear-gradient(-45deg,transparent 75%,#353b43 75%); background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0; }
