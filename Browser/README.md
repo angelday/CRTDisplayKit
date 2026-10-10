@@ -1,6 +1,6 @@
 # C64DisplayKit Canvas Port
 
-This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer, its indexed-image/settings contract, and native-compatible import/phase data operations. It has no page-library dependencies and performs no playback or rendering scheduling. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, remaining historical-browser compatibility and example acceptance.
+This private ES-module package is the browser portion of C64DisplayKit. The package exports a reusable Colodore VIC-II Canvas renderer, its indexed-image/settings contract, and native-compatible import/phase data operations. It has no page-library dependencies. The import core, indexed renderer, and one-shot API perform no scheduling; the optional managed controller owns laced presentation. [The five-story plan](../docs/CANVAS_PORT_PLAN.md) records its original-source comparisons, remaining historical-browser compatibility and example acceptance.
 
 The renderer requires a browser document and HTML Canvas 2D. Importing the package creates no DOM state; Node can use its data contract and complete decoded-RGBA import/phase core. Requirements for Node tests: Node.js 22 or later. The Node minimum is a test-tool requirement, not a claim about browser compatibility.
 
@@ -13,7 +13,7 @@ No npm install is needed: there are no dependencies. No package is published and
 
 ## Planned Image And Component APIs
 
-[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience is complete in Story 9. The managed controller/component and their final examples remain Stories 10–12. The current public renderer is described below.
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience is complete in Story 9. The managed controller is complete in Story 10. The component and final examples remain Stories 11–12. The current public renderer is described below.
 
 ## Public Import Core
 
@@ -59,7 +59,7 @@ const acceptedPair = pair.accept(pair.intent.makeMappingState());
 
 Phase inputs are prepared values. Explicit roles default to phaseB owning even columns; filename roles and manual overrides remain consumer-owned. evenColumnPairingBias/evenColumnPhaseIndex match the adjacent-RGBA/0.02 native measurement; inconclusive, incompatible, or different-size inputs return null. reconstructIntent({evenColumns,oddColumns,limits?}) copies complete pixels, including an odd-width even-owner tail, with matching geometry/tags required. Low-level copying preserves partial alpha; preparation still rejects it.
 
-The prepared pair owns intent and both inputs, evenColumnPhase, and RGB-sorted phaseOnlyColors. accept(state?) locks the intent choices and jointly maps phase-only colors into ascending unused targets. Both phases share assignments; no independent fallback/collision occurs. More than sixteen combined visible source RGB identities fails. The accepted pair exposes intent/phaseA/phaseB, sharedMappings, phaseOnlyMappings, and evenColumnPhase. [The native phase policy](../docs/RELATED_PHASE_POLICY.md) applies in both languages. No phase loop is started; the future managed controller/component will own browser presentation.
+The prepared pair owns intent and both inputs, evenColumnPhase, and RGB-sorted phaseOnlyColors. accept(state?) locks the intent choices and jointly maps phase-only colors into ascending unused targets. Both phases share assignments; no independent fallback/collision occurs. More than sixteen combined visible source RGB identities fails. The accepted pair exposes intent/phaseA/phaseB, sharedMappings, phaseOnlyMappings, and evenColumnPhase. [The native phase policy](../docs/RELATED_PHASE_POLICY.md) applies in both languages. No phase loop is started; the managed controller now owns browser presentation, with the component planned as its declarative wrapper.
 
 ## Import Core Verification
 
@@ -123,9 +123,70 @@ Options are canvas, settings, output, mapping, signal, limits, and diagnosticCol
 
 Omitting canvas returns a new detached HTMLCanvasElement with its final rendered pixels. Supplying a real HTMLCanvasElement, including an iframe-owned canvas, returns that same element; it needs an available 2D context. Rendering finishes on a temporary surface before committing output. Preparation, validation, decoder/render failures, or observed cancellation preserve a supplied canvas's dimensions/pixels/drawing state. Successful rendering resets dimensions and drawing state for an exact pixel copy, retaining its ID, CSS, attributes, and DOM placement. Internal renderer/decoder/scratch resources and decode URLs are released after completion; the returned canvas remains owned by the caller and needs no renderer disposal. Returned canvases from independent calls do not share output state.
 
-Failures reject with C64ImportError carrying domain, code, and details. Existing preparation/mapping/pngMetadata/pngAdapter errors retain their stage identity. The render domain covers invalidOptions, invalidSignal, invalidSettings, invalidOutput, invalidCanvas, contextUnavailable, invalidMapping, invalidInput, browserUnavailable, aborted, and renderFailed; unexpected exceptions retain cause. signal accepts AbortSignal and is checked before preparation and immediately before final output. Decoded/reviewed requests yield once before rendering so immediate cancellation also prevents a commit. PNG cancellation retains pngAdapter/aborted; cancellation at convenience boundaries uses render/aborted. Underlying file reads may complete after rejection, and synchronous Canvas math is not interrupted mid-operation. Callers own request ordering for concurrent calls to the same canvas; automatic replacement and playback arrive with the managed controller.
+Failures reject with C64ImportError carrying domain, code, and details. Existing preparation/mapping/pngMetadata/pngAdapter errors retain their stage identity. The render domain covers invalidOptions, invalidSignal, invalidSettings, invalidOutput, invalidCanvas, contextUnavailable, invalidMapping, invalidInput, browserUnavailable, aborted, and renderFailed; unexpected exceptions retain cause. signal accepts AbortSignal and is checked before preparation and immediately before final output. Decoded/reviewed requests yield once before rendering so immediate cancellation also prevents a commit. PNG cancellation retains pngAdapter/aborted; cancellation at convenience boundaries uses render/aborted. Underlying file reads may complete after rejection, and synchronous Canvas math is not interrupted mid-operation. Callers own request ordering for concurrent calls to the same canvas; the managed controller below owns automatic replacement and playback.
 
 The output is the complete opaque rendered image surface. It replaces or accompanies the source image rather than providing a transparent CSS overlay; binary-transparent source pixels retain the existing renderer's canonical index-0 storage behavior. DOM placement, sizing, controls, downloads, and review UI remain page-owned. Importing either entry creates no DOM state; calling the function requires a browser document and Canvas. No URL fetch, component registration, animation loop, runtime dependency, or low-level renderer change is introduced. [Story 9 verification](../docs/IMAGE_IMPORT_STORY_9_VERIFICATION.md) records actual per-engine/packed pixel comparisons, failure preservation, cancellation, and cleanup.
+
+## Managed Colodore Display
+
+The default entry and @c64displaykit/canvas/controller export createColodoreDisplay(options?). It creates a controller with one stable canvas. Factory options are canvas, settings, output, mode, playing, and phaseDurationMilliseconds. Missing settings/output use existing public defaults and presentation-3x; mode defaults to display, playing to true, and phase duration to 20 ms. Invalid options fail before rendering. Importing the entry creates no DOM or playback; construction requires a browser document, real HTMLCanvasElement/2D context, and its owning window's requestAnimationFrame.
+
+```js
+import {createColodoreDisplay} from "@c64displaykit/canvas";
+
+const display = createColodoreDisplay({output: "presentation-3x"});
+container.replaceChildren(display.canvas);
+await display.setImage(file);
+display.updateSettings({brightness: 55});
+display.updateSettings({scanLines: false}); // Brightness stays 55.
+display.setOutput("presentation-2x");
+const frame = display.readback();
+const renderedPNG = await display.exportRenderedPNG();
+// On teardown: stop work, release data/scratch, and retain canvas pixels/DOM.
+display.dispose();
+```
+
+| Method/property | Contract |
+|---|---|
+| canvas | Stable caller-owned output element, also readable after disposal. Omit factory canvas to create a detached output. |
+| state | Frozen snapshot: hasImage, sourceKind (still/related/null), frozen settings, output, mode, playing, phase (phaseA/phaseB/null), phaseDurationMilliseconds, loading, animating, disposed. |
+| setImage(input, options?) | Promise resolving to canvas after success. Same PNG/raw/owned/prepared/accepted still inputs as renderColodore, plus prepared/accepted related-phase pairs from the same package instance. Source options are mapping, signal, limits, diagnosticColorLimit. |
+| updateSettings(patch) | Synchronous partial update of current settings. Validate the full merged settings and render before publishing them. Empty/unchanged patches do not render. |
+| resetSettings() | Restore public setting defaults; retain output/mode/source/playback choices. |
+| setOutput(output) | Synchronous validated signal/2x/3x display geometry change; retain settings. |
+| setMode(pixels or display) | Synchronous mode change. Pixels is canonical intent RGBA at original raster dimensions; Display is Colodore output using current settings/output. |
+| play() / pause() | Change the playback preference. Pause holds the current phase; play resumes it after a fresh full interval. Only related input in Display mode schedules a loop. |
+| setPhaseDuration(milliseconds) | Set a finite value of at least 1 ms and start a fresh interval. Default is 20 ms. |
+| readback() | Owned width/height/Uint8ClampedArray RGBA snapshot of the last generated frame, independent of canvas edits or later updates. |
+| exportIndexedPNG(options?) | Promise of indexed PNG Blob for currently visible accepted phase in Display, or intent for Pixels/still input. Preserves the accepted mask. |
+| exportRenderedPNG(options?) | Promise of RGB PNG Blob from owned current readback; uses the existing opaque-only encoder policy. |
+| addEventListener / removeEventListener | Listen for render, statechange, or asynchronous playback error. Event detail contains a frozen state snapshot. |
+| dispose() | Idempotently abort pending preparation, cancel the loop, release retained image/frame/scratch state, and leave output pixels/dimensions/CSS/DOM intact. |
+
+The controller owns accepted indices and reuses them for controls; settings/output updates do not decode or rematch. Prepared still imports accept explicit mapping state/arrays. Prepared related pairs use shared acceptance; an explicit mapping state/array reviews the reconstructed intent while preserving phase-only matching policy. Accepted values already carry their mapping and reject an additional mapping option. Raw bytes/settings/review choices are owned snapshots. Image replacement retains current settings, output, mode, timing, and playing preference, starting a new related source at phase A.
+
+After source options validate, a new setImage call aborts/supersedes the previous pending source request. Superseded requests reject controller/superseded; canceled current requests reject controller/aborted; disposed requests reject controller/disposed. Failed source validation, PNG preparation, render geometry, cancellation, or stale completion cannot overwrite the old accepted output. Old laced playback continues while a replacement prepares and after replacement failure. Valid setting/output/mode changes during loading update the current image and apply to the eventual latest source. Invalid settings/source options leave valid parameters/output intact; invalid source options do not replace an already pending request. Source/render work finishes offscreen before committing canvas pixels. Calling setters after disposal fails; state/canvas and listener removal remain available.
+
+Pixels mode shows the accepted canonical intent, including binary transparency, at its natural width/height. Display mode shows the existing opaque CRT surface and follows output geometry. Settings/output remain stored in Pixels mode for a return to Display. readback before the first source fails with controller/noImage. Indexed/rendered export snapshots remain independent during playback/replacement/disposal. Rendered export retains pngExport/nonOpaqueRenderedPixel for transparent Pixels frames; use indexed export to preserve their mask. Export options/errors remain those of the public PNG encoders; no download UI or URL is created.
+
+```js
+import {preparePNG, prepareRelatedPhases} from "@c64displaykit/canvas";
+
+const phaseA = await preparePNG(fileA);
+const phaseB = await preparePNG(fileB);
+const pair = prepareRelatedPhases({phaseA, phaseB, evenColumnPhase: "phaseB"});
+await display.setImage(pair); // Shared proposal acceptance; phase A shown first.
+display.pause();
+display.setMode("pixels"); // Reconstructed intent, with no loop.
+display.setMode("display");
+display.play(); // Controller owns phase A/B presentation.
+```
+
+The loop uses the canvas's owning window and requestAnimationFrame timestamps. It starts with phase A, advances at elapsed phase-duration boundaries, and skips missed slots by parity rather than replaying a burst. The browser can pause callbacks while hidden, and its refresh rate limits visible phase changes; this is presentation timing, not a promise of physical PAL refresh. Pixels mode cancels scheduling while retaining the play preference. Return to Display resumes the held phase with a fresh interval if playing. Pause/replacement/disposal leave at most one scheduled callback per active controller. Still images have no loop. A synchronous phase-render failure pauses playback, keeps the last frame, and emits error; play can resume after the condition is corrected.
+
+render events occur after successful source/settings/output/mode/phase draws, with detail.reason identifying the trigger. statechange covers loading, parameter, play/pause, timing, and disposal changes. Method failures throw/reject structured C64ImportError; core/PNG stage errors keep their domain, and controller validation/lifecycle failures use controller with code/details and optional cause. Asynchronous loop failures arrive through error with detail.error. Pages/components own labels, controls, DOM attachment/removal, and event forwarding. Removing a canvas alone does not dispose its controller; the upcoming component will handle connection/disconnection cleanup.
+
+For exact equivalence to the one-shot path, each newly generated Display frame uses a fresh renderer core and releases its scratch surfaces immediately, while retaining accepted input indices and one stable output element. The controller caches at most one still frame or two related phase frames for the current settings/output. Stable laced playback copies cached frames; source or parameter changes regenerate them without decoding/rematching. A retained Chromium core produced a one-level difference after a long calibration/output/revision sequence; the isolated diagnostic reproduces that with the unchanged low-level renderer. No renderer math, allocation hints, historical threshold, or source reference is changed. This initial managed implementation allocates Canvas scratch when generating a new parameter result; stable playback reuses its two cached phase outputs. Later scratch-reuse optimization needs the same pixel/lifecycle gates. [Story 10 verification](../docs/IMAGE_IMPORT_STORY_10_VERIFICATION.md) records the diagnostic and both deterministic/real-clock tests.
 
 ## Public Renderer
 

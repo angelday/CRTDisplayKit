@@ -27,3 +27,4 @@
 - Added DOM-free browser import/mapping and related-phase APIs for decoded RGBA, with native-compatible proposals, edits, accepted previews/indices/masks, structured errors, and PNG metadata facts. PNG decoding/export and the higher-level display APIs remain planned.
 - Render a local PNG or decoded RGBA image with one call to renderColodore and receive a Canvas with the Colodore result. Reviewed mappings and caller-owned canvases are supported, with cancellation and preserved output on failure.
 - Added public browser PNG preparation and indexed/rendered export adapters. The demo now uses native-compatible perceptual mapping, preserves binary transparency, rejects partial alpha, and offers Save indexed PNG alongside rendered export.
+- Added createColodoreDisplay for live image and calibration updates on one canvas, with PNG exports, cancellation, and source replacement. Related C64 phases now have controller-managed intent/display modes and pause/resume playback.

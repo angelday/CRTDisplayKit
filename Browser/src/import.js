@@ -237,7 +237,7 @@ export function reconstructIntent({evenColumns, oddColumns, limits = DEFAULT_IMP
   return createDecodedRGBAImage({width: even.width, height: even.height, rgba, colorSpace: even.colorSpace, alphaMode: even.alphaMode});
 }
 class PreparedRelatedPhases {
-  constructor(values) { relatedStorage.set(this, values); Object.freeze(this); }
+  constructor(values) { relatedStorage.set(this, values); importValueKinds.set(this, "relatedPrepared"); Object.freeze(this); }
   get phaseA() { return relatedStorage.get(this).phaseA; }
   get phaseB() { return relatedStorage.get(this).phaseB; }
   get intent() { return relatedStorage.get(this).intent; }
@@ -249,8 +249,10 @@ class PreparedRelatedPhases {
     const sharedMappings = immutableMappings([...intent.acceptedMappings, ...extra]);
     const byColor = new Map(sharedMappings.map(m => [colorKey(m.sourceColor), m.targetIndex]));
     const accept = phase => phase.accept(phase.sourceColors.map(sourceColor => ({sourceColor, targetIndex: byColor.get(colorKey(sourceColor))})));
-    return Object.freeze({intent, phaseA: accept(this.phaseA), phaseB: accept(this.phaseB),
+    const accepted = Object.freeze({intent, phaseA: accept(this.phaseA), phaseB: accept(this.phaseB),
       evenColumnPhase: this.evenColumnPhase, sharedMappings, phaseOnlyMappings: extra});
+    importValueKinds.set(accepted, "relatedAccepted");
+    return accepted;
   }
 }
 export function prepareRelatedPhases({phaseA, phaseB, evenColumnPhase = "phaseB", limits = DEFAULT_IMPORT_LIMITS}) {

@@ -10,7 +10,8 @@
     "./contract": "./src/contract.js",
     "./import": "./src/import.js",
     "./png": "./src/png.js",
-    "./convenience": "./src/convenience.js"
+    "./convenience": "./src/convenience.js",
+    "./controller": "./src/controller.js"
   },
   "files": [
     "src",

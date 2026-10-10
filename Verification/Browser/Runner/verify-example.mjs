@@ -19,7 +19,7 @@ function command(cmd, args, cwd) {
   return result.stdout;
 }
 const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "Browser")))[0];
-assert.deepEqual(archive.files.map((file) => file.path).sort(), ["LICENSE", "NOTICE.md", "README.md", "package.json", "src/contract.js", "src/convenience.js", "src/index.js", "src/import.js", "src/import/math.js", "src/import/shared.js", "src/import/png-metadata.js", "src/png.js", "src/png/encode.js", "src/internal/colodore-canvas-core.js", "src/renderer.js"].sort());
+assert.deepEqual(archive.files.map((file) => file.path).sort(), ["LICENSE", "NOTICE.md", "README.md", "package.json", "src/contract.js", "src/controller.js", "src/convenience.js", "src/index.js", "src/import.js", "src/import/math.js", "src/import/shared.js", "src/import/png-metadata.js", "src/png.js", "src/png/encode.js", "src/internal/colodore-canvas-core.js", "src/renderer.js"].sort());
 const consumerRoot = resolve(output, "consumer-" + archive.shasum.slice(0,12));
 await mkdir(consumerRoot, {recursive: true});
 await writeFile(resolve(consumerRoot, "package.json"), JSON.stringify({name: "independent-canvas-consumer", private: true, type: "module",
