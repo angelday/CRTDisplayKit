@@ -13,7 +13,7 @@ No npm install is needed: there are no dependencies. No package is published and
 
 ## Planned Image And Component APIs
 
-[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Its native baseline and PNG metadata/order stories are complete; the other ten stories and those new browser APIs/exports remain unimplemented. The current public renderer is described below.
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Its first three native import stories are complete; the other nine stories and those new browser APIs/exports remain unimplemented. The current public renderer is described below.
 
 ## Public Renderer
 

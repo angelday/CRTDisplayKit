@@ -55,6 +55,29 @@ case .needsMapping(let proposal):
 
 The caller may use `proposal.indexedImage(applying:)` for a revised explicit mapping. Mapping review UI and image file decoding belong to the consumer. The analyzer accepts at most 16 visible colors and does not silently quantize photographs. Partially transparent pixels are rejected. Fully transparent pixels are outside the canonical index plane; keep their binary mask when exporting with `C64IndexedPNGEncoder.encode(_:transparentPixels:)`. The PNG-only transparency entry is index 16, which never enters the renderer.
 
+## Native Prepared Import And Image Adapters
+
+```swift
+let prepared = try C64ImageImportPreparation.prepare(data: imageData)
+let source = prepared.sourceImage
+let metadata = prepared.pngMetadata
+let proposedImage = try prepared.mappingProposal.acceptedImage()
+let png = try C64IndexedPNGEncoder.encode(proposedImage,
+                                        transparentPixels: prepared.transparentPixelMask)
+```
+
+Preparation does not accept a proposal on the reader's behalf. A consumer may show review, accept the existing proposal, or call proposal.indexedImage(applying:) with revised assignments. prepared.status describes exact decoded canonical colors versus needsMapping; metadata declarations remain separate. Both statuses retain their source, proposal, and binary mask. canonicalImage provides the index plane for exact canonical input; complete accepted-result/edit-state helpers follow in a later story.
+
+For decoded input, construct C64DecodedRGBAImage(width:height:rgba:colorSpace:alphaMode:) and call prepare(_:metadata:diagnosticColorLimit:limits:). Bytes are tightly packed RGBA8, top-row-first, with explicit sRGB/DeviceRGB and straight/premultiplied interpretation. The value checks dimensions, overflow, byte count, and premultiplied validity. The matcher keeps its existing sRGB-based interpretation of supplied bytes, including the compatibility DeviceRGB path; preparation performs no additional color conversion or source resampling.
+
+Visible input is limited to sixteen colors. Transparent pixels are excluded from counting and retained in the mask; partial alpha fails. Fully transparent input fails with C64ImagePreparationError.noVisiblePixels, following the existing analyzer rather than the legacy empty-review shortcut. The default diagnostic budget is 256 (minimum sixteen): tooManyColors carries exact(count) or exceeds(budget). This never quantizes input to make it fit.
+
+C64ImagePreparationLimits defaults to 16,777,216 pixels and 16,384 per dimension; callers can choose positive alternative limits. Invalid limits, byte counts, overflow, oversized images, unreadable data, malformed PNG facts, partial alpha, and empty input have structured errors. A factory returns a complete result or throws. PNG header facts never bypass decoded validation, and oriented source dimensions may differ from declared metadata dimensions.
+
+C64NativeImageConversion.decode(_:) preserves the existing NSImage → TIFF → Core Image → DeviceRGB pipeline once per preparation, including its observed rounding/profile/orientation behavior. The TIFF codec step remains intentional; this is not a new decoder. rgba(from:) accepts CGImage/CIImage; cgImage(from:) and ciImage(from:) construct unscaled native previews, premultiplying straight alpha without modifying source bytes. Finite integral CI extents and valid premultiplied data are required. These native objects stay local; checked Sendable decoded/prepared values can return from Task.detached.
+
+[The independent prepared-import probe](Verification/PreparedImportProbe/README.md) consumes the public product using synthetic in-memory input without application resources. The existing CLI and consuming application's routes remain unchanged in this story.
+
 ## Native PNG Metadata And Source Order
 
 ```swift

@@ -1,6 +1,6 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: Stories 1–2 and their automated gates are complete; Stories 3–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–3 and their automated gates are complete; Stories 4–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
@@ -54,7 +54,7 @@ The native analyzer's alpha rules are the import model: fully transparent pixels
 
 Preserve the supplied source-order behavior: used indexed-PNG colors follow declared palette order, with unmatched decoded colors retained; truecolor colors retain pixel encounter order. Existing palette-entry association tolerates small decoder drift using a squared-distance threshold of 48. This is a compatibility association rule, not a quantizer. Characterize it before extraction and do not broaden it to fit tests.
 
-Record fully transparent input, canonical fast-path alpha validation, equal-cost assignment ties, decoder profile/orientation behavior, and phase-only colors in Story 1. Where entry points disagree today, report the discrepancy and settle the intended behavior before routing consumers through a common API. Do not silently choose a new policy while calling the work extraction.
+Record fully transparent input, canonical fast-path alpha validation, equal-cost assignment ties, decoder profile/orientation behavior, and phase-only colors in Story 1. Story 3 follows the existing analyzer by rejecting a prepared raster with no visible pixels; its new APIs do not reproduce the empty legacy shortcut. Where entry points disagree today, report the discrepancy and settle the intended behavior before routing consumers through a common API. Do not silently choose a new policy while calling the work extraction.
 
 ## Sequence
 
@@ -118,6 +118,8 @@ Acceptance:
 - Independent package consumers exercise preparation without an app bundle or sibling runtime resources. Native regression tests and the consumer build pass.
 
 Record: IMAGE_IMPORT_STORY_3_VERIFICATION.md, API ownership/error documentation, and adapter provenance.
+
+Story 3 is complete; [its verification record](IMAGE_IMPORT_STORY_3_VERIFICATION.md) documents prepared values, native compatibility conversion, exact frozen-raster/proposal parity, input/error policy, task transfer, and an independent public consumer. Fully transparent prepared input is explicitly rejected under the existing analyzer rule; existing consumer entry points remain unchanged until integration.
 
 ### Story 4: Mapping Edits And Accepted Outputs
 

@@ -20,3 +20,4 @@
 - Browser rendering now accepts variable-sized indexed rasters, including artwork with borders. Output dimensions follow the input for signal RGB and 2x/3x presentation.
 - Added shared synthetic import fixtures covering palette mapping, transparency, PNG metadata, and native decoder behavior for future Swift/browser compatibility checks.
 - Inspect native PNG dimensions, format, palette order, and transparency declarations through the public metadata API. Source-color ordering preserves indexed palette order while retaining encounter order for truecolor images.
+- Prepare native image bytes or decoded RGBA into reusable import results with source metadata, proposed C64 mapping, and preserved transparency. Added native CGImage/CIImage conversion adapters and structured input errors.

@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-10-10",
+  "nativePackageStartingRevision": "baafd4f7c9609b02273a0a1159bfab5e8898f2aa",
+  "suppliedSourceRevision": "32a8f1050920b4f3be29fbc08536dfe5c57c20ad",
+  "baselineSourceManifest": {
+    "path": "docs/IMAGE_IMPORT_BASELINE_SOURCE_MANIFEST.json",
+    "sha256": "7b0c84feedccad2c4c808181e87190e10a4030582f437e1ab86f67d1d33474fd"
+  },
+  "origins": [
+    {
+      "sourceFile": "ContentView.swift",
+      "sourceSHA256": "f11fcc044ac5455de54593b9333ccef712310082941567305d0b927da4b0ac73",
+      "roles": [
+        "PendingImageImport.init native decode path",
+        "renderedRGBA",
+        "displayKitImportMapping validation/order orchestration"
+      ]
+    },
+    {
+      "sourceFile": "ImageProcessing.swift",
+      "sourceSHA256": "588632b6086d08f1df83b8d45fa730ea5370bb00cbd0bf237c11681840d2a0ba",
+      "roles": [
+        "premultipliedRGBAImage native preview construction"
+      ]
+    }
+  ],
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "noticeTreatment": "Project-owned additive wrappers/adapters preserve supplied native behavior and authorship. Original notices/spans remain recorded in the baseline capture. No third-party code/artwork is added.",
+  "transformations": [
+    "Preserved NSImage -> TIFF -> CIImage -> DeviceRGB RGBA conversion, with header/representation/extent allocation checks.",
+    "Reused the existing source scanner, order association, canonical palette, and perceptual matcher. No source pixel normalization before matching.",
+    "Added owned checked-Sendable results for both canonical and needs-mapping input; proposals and masks are retained in both.",
+    "Classified exact decoded canonical values separately from canonical metadata declarations.",
+    "Resolved no-visible-pixels policy by rejecting the prepared input, following the existing analyzer; consumer empty shortcuts are not modified.",
+    "Added explicit row/color/alpha interpretation, overflow/size/budget/error handling, and native CG/CI conversion.",
+    "Left mapping-edit/accepted-output orchestration and app integration for subsequent stories."
+  ],
+  "derivedFiles": [
+    {
+      "path": "Sources/C64DisplayKit/Import/C64PreparedImageImport.swift",
+      "sha256": "5f1b788b62bd8bd798a6027e49414dacf69b3e2cbf30662c0f26e486b81463d3",
+      "role": "Project-owned pure decoded/prepared values, validation, and analyzer/ordering orchestration"
+    },
+    {
+      "path": "Sources/C64DisplayKit/Import/C64NativeImageConversion.swift",
+      "sha256": "b4eca3add117dd5201cc4b7734dbdc4f3a13042083cc129b41136a5cac42d969",
+      "role": "Native conversion pipeline adapted from supplied data/CI helpers; image input preparation overload"
+    }
+  ],
+  "verificationSources": [
+    {
+      "path": "Tests/C64DisplayKitTests/PreparedImageImportTests.swift",
+      "sha256": "8fc669c286167788e3db3d0276c28923f84adff9b79526b9ab16f9a5b362dca8"
+    },
+    {
+      "path": "Verification/PreparedImportProbe/Package.swift",
+      "sha256": "50f9af2ae66b1116292163c9e1b123fe4ea18df6348d053194fdee23dc12d228"
+    },
+    {
+      "path": "Verification/PreparedImportProbe/Sources/PreparedImportProbe/Probe.swift",
+      "sha256": "f5ff30af1e35cc0a07e6c4b70a0540e647bb6fe59bc18d184d2471259880f167"
+    }
+  ],
+  "baselineExpectedSHA256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
+  "consumerMigration": "Not switched in this story."
+}
