@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-10-09",
+  "author": "Jozsef Schaffer",
+  "license": "GPL-2.0-or-later",
+  "role": "Project-owned synthetic behavioral fixtures; test resources only, shared across native/browser work.",
+  "expectedOrigin": "Captured once from the pinned current native analyzer and supplied verification-only native helpers; reviewed before freezing. Tests never regenerate expected data.",
+  "nativeHost": {
+    "macOS": "27.0",
+    "architecture": "arm64",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"
+  },
+  "counts": {
+    "rawCases": 19,
+    "pngCases": 17,
+    "sourceOrderCases": 5,
+    "assignmentTieCases": 2,
+    "editCases": 6,
+    "phaseCases": 5,
+    "phaseMappingCases": 2
+  },
+  "files": [
+    {
+      "path": "cases.json",
+      "sha256": "2ec149d6737d6bd29a285aa587d7db5606924a0426cca527c38cf7c4dec089e1",
+      "bytes": 66228
+    },
+    {
+      "path": "expected.json",
+      "sha256": "0f6c02c425c8071d25f215e02fd43cfe8532b25ed59f92fd5b3b9207fe0cc309",
+      "bytes": 155684
+    },
+    {
+      "path": "png/binary-truecolor.png",
+      "sha256": "dcd840377c2700cdcd31a3f232ce4413686ab9df87561ffe766b6a96fb9c8940",
+      "bytes": 80,
+      "declaredWidth": 4,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/canonical-binary.png",
+      "sha256": "e781c00d0b52fc961cf6d3ba5a62ae8aeaec0159cfcb8fa86333d827603371c3",
+      "bytes": 161,
+      "declaredWidth": 3,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/canonical-indexed.png",
+      "sha256": "992952c7def870b730e10e193adfa4a2c9f6e19bcd56458c4753bba6ae7e8c8c",
+      "bytes": 130,
+      "declaredWidth": 4,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/canonical-partial-trns.png",
+      "sha256": "0d084740faf221e23833d04d53d8035e55247c1392d9f02d81b095e04ae97e71",
+      "bytes": 156,
+      "declaredWidth": 2,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/canonical-truecolor.png",
+      "sha256": "6f79e13cc8ae5eb6c49f7aaa9512744931681d1ba0fa76504fa833366b1717e3",
+      "bytes": 84,
+      "declaredWidth": 2,
+      "declaredHeight": 2
+    },
+    {
+      "path": "png/diagnostic-budget-exceeded.png",
+      "sha256": "c29a3f32d3fe87c027615766c965a7856493c75374faf6c87654290d9398cfd5",
+      "bytes": 794,
+      "declaredWidth": 257,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/fully-transparent.png",
+      "sha256": "add1fee0a1837c987ed58493780993c413d4e07ca98f35918a3d67092d035fd0",
+      "bytes": 160,
+      "declaredWidth": 2,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/gamma-tagged.png",
+      "sha256": "8fc478660d8860780973a10b01116dd2ee9a53034a852aeb022378d6adfcc006",
+      "bytes": 99,
+      "declaredWidth": 4,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/nineteen-colors.png",
+      "sha256": "e124db65380647d16ca14ab742fca1566a64f290d594a82dc7eb714fa8900a3a",
+      "bytes": 145,
+      "declaredWidth": 19,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/not-a-png.png",
+      "sha256": "dd778cdc97afb06eab2a37a8b6b66ce8dbf21a4155d4f99cd5dea827a7de81ac",
+      "bytes": 10
+    },
+    {
+      "path": "png/ordered-indexed-drift.png",
+      "sha256": "44b395e357d00bd421d9b0f5184575b6a942b633c4f59629f563a9ebfcf9043c",
+      "bytes": 106,
+      "declaredWidth": 7,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/orientation-tagged.png",
+      "sha256": "d4392d934038770cb781c2ecf1ec0a4fd732c3d7d11e61b0130ae7909e95d055",
+      "bytes": 125,
+      "declaredWidth": 2,
+      "declaredHeight": 3
+    },
+    {
+      "path": "png/partial-truecolor.png",
+      "sha256": "8ca80818341d152be68dde6e86167dc68a959effeaeb07b5fb9fd73e71522e4b",
+      "bytes": 74,
+      "declaredWidth": 2,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/profile-srgb.png",
+      "sha256": "34ba0b63592d31e4f1aa8f168311be6aaa0a01a074be52a8661c980655fb8712",
+      "bytes": 112,
+      "declaredWidth": 4,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/seventeen-colors.png",
+      "sha256": "ace3b2cbc6d0d20d5c4c80f3dd3e5a3d6a627dbc9e61c28114d9a2f2537fbd4e",
+      "bytes": 137,
+      "declaredWidth": 17,
+      "declaredHeight": 1
+    },
+    {
+      "path": "png/truncated-header.png",
+      "sha256": "0dbdace4751a2a459c8c355cab93b259b24d3e22db4a7215810e0999e19bcd5b",
+      "bytes": 20
+    },
+    {
+      "path": "png/unused-palette-slots.png",
+      "sha256": "8bfac5583d7a2aa79a06a5b3384b32fc4d544451250a96f04d9d2f32ec7e6eda",
+      "bytes": 132,
+      "declaredWidth": 3,
+      "declaredHeight": 1
+    },
+    {
+      "path": "schema.json",
+      "sha256": "621278c0e381fe5f576b560b6b3a8dd3d5431c729f449ee8bdaabd2c5506bd4c",
+      "bytes": 6459
+    }
+  ]
+}

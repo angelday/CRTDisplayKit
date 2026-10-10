@@ -1,10 +1,10 @@
 # Image Import And Browser Display Plan
 
-Agreed October 9, 2026. Status: planned; none of the twelve implementation stories below has started. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
+Agreed October 9, 2026. Status: Stories 1–2 and their automated gates are complete; Stories 3–12 remain planned and unstarted. Execute one authorized story at a time, record its verification, and leave both the package and native consumer buildable. The user owns commits and manual native testing. This plan extends the existing [native extraction](EXTRACTION_PLAN.md) and [Canvas port](CANVAS_PORT_PLAN.md); it does not restart their completed work.
 
 ## Outcome
 
-A consumer can supply a C64 PNG and display parameters and receive a rendered Canvas without assembling decoding, palette mapping, and renderer lifecycle itself. Advanced consumers can inspect and revise mappings before rendering. The native import engine is extracted and verified first; the browser implementation then follows its data contract and behavior.
+A consumer can supply a C64 PNG and display parameters and receive a rendered Canvas without assembling decoding, palette mapping, and renderer lifecycle itself. Advanced consumers can inspect and revise mappings before rendering. The native import engine is extracted and verified first; the browser implementation then follows its data contract and behavior. Laced preparation remains in the early native sequence before browser convenience/component work; layered composition/document extraction is deferred.
 
 The browser library provides three layers backed by the same import and Colodore engines:
 
@@ -87,6 +87,8 @@ Acceptance:
 
 Record: IMAGE_IMPORT_STORY_1_VERIFICATION.md, baseline source inventory, and shared fixture manifest with dimensions/hashes/provenance. The independently owned package records supplied materials without naming particular consuming applications.
 
+Story 1 is complete for baseline/automated acceptance; [its verification record](IMAGE_IMPORT_STORY_1_VERIFICATION.md) documents the 56 cases, native/browser-data checks, unchanged consumer build, and policy differences to resolve in later stories. Story 1 did not change production import behavior.
+
 ### Story 2: PNG Facts And Source Ordering
 
 Move bounded PNG metadata parsing, indexed-palette recognition, and source-palette ordering into native package utilities. Expose facts rather than UI strings. Reuse one metadata parser for canonical-palette facts and PLTE ordering; it is not a new PNG pixel decoder.
@@ -100,6 +102,8 @@ Acceptance:
 - Package tests/build pass independently. The native consumer still builds; its processing is not switched yet.
 
 Record: IMAGE_IMPORT_STORY_2_VERIFICATION.md and updated source provenance.
+
+Story 2 is complete; [its verification record](IMAGE_IMPORT_STORY_2_VERIFICATION.md) documents public native metadata/order APIs, exact frozen-case parity, structural parser checks, and the unchanged consumer build. Consumer import routing is not switched yet.
 
 ### Story 3: Native Prepared Import
 
@@ -297,4 +301,4 @@ Each verification record contains the date/source revision, changed ownership/AP
 
 A reusable native SwiftUI palette panel can follow as an optional product after its model is extracted. It can preserve animated swatches, click/drag assignment, and accessibility while accepting the library mapping model; the application still owns its review sheet, file workflow, and document actions. This is not a prerequisite for the twelve stories or the three browser layers.
 
-WebGPU, WebGL, VICE, other chips, general photo quantization, partial-alpha rendering, arbitrary format support beyond the established native decoder and browser PNG scope, animation playback, gallery/network scraping, publication, and a broad editor extraction are outside these stories. Resolve original Colodore source redistribution terms before any public release, as already recorded in [provenance](PROVENANCE.md); this plan authorizes no author contact or publication.
+WebGPU, WebGL, VICE, other chips, general photo quantization, partial-alpha rendering, arbitrary format support beyond the established native decoder and browser PNG scope, animation playback, layered composition/document extraction, gallery/network scraping, publication, and a broad editor extraction are outside these stories. Resolve original Colodore source redistribution terms before any public release, as already recorded in [provenance](PROVENANCE.md); this plan authorizes no author contact or publication.

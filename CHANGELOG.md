@@ -18,3 +18,5 @@
 - Added the browser display lab with synthetic artwork, source/rendered comparison, live calibration and effect controls, 2x/3x/signal output, PNG export, and version-1 settings save/load. Run it locally with node Examples/Browser/serve.mjs.
 - Open or drop a local PNG in the browser display lab to see a CRT-rendered result. The demo accepts up to sixteen colors, keeps its original dimensions, maps each source color to a distinct C64 color, and lets you compare the original colors or save the rendered PNG.
 - Browser rendering now accepts variable-sized indexed rasters, including artwork with borders. Output dimensions follow the input for signal RGB and 2x/3x presentation.
+- Added shared synthetic import fixtures covering palette mapping, transparency, PNG metadata, and native decoder behavior for future Swift/browser compatibility checks.
+- Inspect native PNG dimensions, format, palette order, and transparency declarations through the public metadata API. Source-color ordering preserves indexed palette order while retaining encounter order for truecolor images.

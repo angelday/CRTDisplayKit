@@ -55,6 +55,23 @@ case .needsMapping(let proposal):
 
 The caller may use `proposal.indexedImage(applying:)` for a revised explicit mapping. Mapping review UI and image file decoding belong to the consumer. The analyzer accepts at most 16 visible colors and does not silently quantize photographs. Partially transparent pixels are rejected. Fully transparent pixels are outside the canonical index plane; keep their binary mask when exporting with `C64IndexedPNGEncoder.encode(_:transparentPixels:)`. The PNG-only transparency entry is index 16, which never enters the renderer.
 
+## Native PNG Metadata And Source Order
+
+```swift
+let metadata = try C64PNGMetadata.read(from: pngData)
+let encounteredColors = try C64ImageImportAnalyzer.sourceColors(in: rgba)
+let orderedColors = C64SourcePaletteOrdering.orderedColors(encounteredColors, metadata: metadata)
+let mappings = C64ImageImportAnalyzer.proposedMappings(for: orderedColors)
+```
+
+This reads facts and proposes a mapping; callers still decode pixels, enforce the sixteen-color limit, validate alpha, and accept or revise the proposal. C64PNGColorType describes grayscale, RGB, indexed, grayscale+alpha, or RGBA without UI labels. Metadata width/height are IHDR declarations, which may differ from an oriented decoded raster. PNG interlaceMethod is unrelated to alternating C64 phases.
+
+palette contains every PLTE entry, including unused entries. transparencyBytes preserves raw tRNS; indexedPaletteAlpha fills omitted indexed entries with 255 and is nil for non-indexed formats. canonicalPaletteLayout is sixteenColors or sixteenColorsAndTransparency when the corresponding canonical declaration is present. declaresCanonicalC64Palette is not a decoded-image validation result; hasPartialPaletteTransparency reports partial declared entries, which may be unused. Pixel analysis remains authoritative for visible colors and alpha.
+
+The reader bounds chunk/header/palette/transparency access and validates metadata CRC/order/shape. It throws C64PNGMetadataError for malformed input. It does not decompress or validate IDAT, validate ignored ancillary contents, or inspect bytes after IEND; successful metadata is not proof of a decodable PNG. Non-PNG input can omit these facts by using try? before calling the native decoder.
+
+Ordering follows indexed PLTE entries using the established squared RGB association limit of 48, retaining encounter-order ties and appending unmatched colors. Truecolor input, including a suggested PLTE, and missing metadata retain encounter order. Ordering never changes RGB values or reduces color count. The extracted utility is native-only at this stage; browser parity is planned separately.
+
 ## Shared JSON Configuration
 
 `C64DisplayConfiguration` is the public version-1 configuration type. The CLI and library share its schema and validation:
