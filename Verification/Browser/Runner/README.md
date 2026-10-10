@@ -80,3 +80,11 @@ PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verificatio
 ```
 
 The PNG suite reads real synthetic PNG fixtures, checks canonical/noncanonical/binary-alpha imports and failures, records native decoder differences separately, decodes indexed/rendered exports, and checks abort/failure/preflight URL cleanup. The demo suite additionally checks indexed Save, partial-alpha failure preservation, and latest-source behavior during decoding. Both use actual Chromium/WebKit, allow decoder-owned blob URLs while blocking external requests, and close temporary servers. Personal UI usability/export-file acceptance remains user-owned.
+
+## One-Shot Convenience Verification
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-convenience.mjs /tmp/c64displaykit-convenience
+```
+
+The Story 9 runner packs and installs the actual package offline, checks DOM-free default/convenience entries in Node, and runs the same one-shot suite in checkout and installed copies in Chromium/WebKit at device pixel ratios 1 and 2. It compares exact pixels against prepare → accept → render for PNG/raw/reviewed inputs, revisions/effects/output modes, and variable dimensions; packed/checkout frame SHA-256 values must match. It checks cancellation before/during preparation and before output commit, supplied-canvas preservation on errors, mapping/source/settings/option snapshots, iframe output, and scratch/URL cleanup. All ephemeral servers and browsers close after completion; report.json records engine versions, cases, and frame hashes. No thresholds, source fixtures, decoder policy, or existing renderer behavior change. Manual embedding and artwork acceptance remain user-owned.

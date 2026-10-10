@@ -25,4 +25,5 @@
 - Canonical C64 color names are now available alongside the RGB palette in index order, so native consumers can use the same names and values for their own labels.
 - Prepare related C64 phases, reconstruct their artistic intent without an intermediate PNG, and accept one shared mapping for intent and both phases. Intent edits remain fixed, while phase-only colors use distinct remaining C64 slots.
 - Added DOM-free browser import/mapping and related-phase APIs for decoded RGBA, with native-compatible proposals, edits, accepted previews/indices/masks, structured errors, and PNG metadata facts. PNG decoding/export and the higher-level display APIs remain planned.
+- Render a local PNG or decoded RGBA image with one call to renderColodore and receive a Canvas with the Colodore result. Reviewed mappings and caller-owned canvases are supported, with cancellation and preserved output on failure.
 - Added public browser PNG preparation and indexed/rendered export adapters. The demo now uses native-compatible perceptual mapping, preserves binary transparency, rejects partial alpha, and offers Save indexed PNG alongside rendered export.

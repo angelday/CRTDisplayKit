@@ -13,7 +13,7 @@ No npm install is needed: there are no dependencies. No package is published and
 
 ## Planned Image And Component APIs
 
-[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience, the managed controller/component, and their final examples remain Stories 9–12. The current public renderer is described below.
+[The image import and browser display plan](../docs/IMAGE_IMPORT_AND_BROWSER_DISPLAY_PLAN.md) extends the verified native model into three browser layers: core import/mapping/rendering, image → Canvas convenience APIs, and c64-display with managed lifecycle. Stories 1–7 are complete, including the DOM-free browser import/phase core. PNG decoding/export adapters and the example migration are complete in Story 8; image → Canvas convenience is complete in Story 9. The managed controller/component and their final examples remain Stories 10–12. The current public renderer is described below.
 
 ## Public Import Core
 
@@ -92,6 +92,40 @@ preparePNG adds the core preparation policy and diagnosticColorLimit option (def
 encodeIndexedPNG accepts an accepted import or {width,height,indices}, with an optional transparentPixels override. It returns an image/png Blob; encodeIndexedPNGBytes returns Uint8Array. Opaque output uses canonical sixteen-entry PLTE, four-bit row packing, and zero odd-tail padding. Binary transparency uses eight-bit indexed samples, canonical entries 0...15 plus transparent entry 16, and tRNS marking only that reserved entry clear. Renderer indices never contain 16. Dimensions, index count/range, and mask shape/0-or-1 values are validated; inputs are snapshotted before asynchronous compression. No palette is inferred during export.
 
 encodeRenderedPNG accepts an owned opaque sRGB RGBA8 frame such as renderer.readback() and returns a truecolor RGB PNG Blob with an sRGB tag. It rejects nonopaque pixels instead of silently compositing them. Both encoders accept signal/limits, need no Canvas, and use built-in deflate when available and smaller, with valid stored-zlib blocks as fallback. Compression bytes can differ from native; decoded palette samples/pixels/alpha must agree. They create no object URLs, place no DOM nodes, and trigger no downloads. Pages own download URLs, filenames, and controls. No runtime codec dependency is added.
+
+## One-Shot Image → Canvas
+
+The default entry and @c64displaykit/canvas/convenience export renderColodore(input, options?). It returns a `Promise<HTMLCanvasElement>`. Supply a local PNG File/Blob, Uint8Array/ArrayBuffer containing PNG bytes, an owned decoded image, or {width,height,rgba,colorSpace?,alphaMode?} using the import core's decoded-RGBA contract. Prepared and accepted import values from the same package instance are also accepted. URL strings and related-phase pairs are not one-shot inputs; choose an accepted intent/phase explicitly when rendering a still frame.
+
+```js
+import {renderColodore} from "@c64displaykit/canvas";
+
+const canvas = await renderColodore(file, {
+  settings: {brightness: 55, scanLines: true},
+  output: "presentation-3x",
+});
+document.querySelector("#artwork").replaceChildren(canvas);
+```
+
+PNG input follows preparePNG; decoded RGBA follows prepareImageImport. Both automatically accept the valid proposed mapping, including the existing CIEDE2000 policy for noncanonical colors. More than sixteen visible colors, partial alpha, and fully clear images still fail; no color reduction or source fitting is added. A prepared value can be supplied with mapping as its edited PaletteMappingState or complete mapping array. An accepted value renders its accepted indices directly, without decoding/preparing/rematching; supplying mapping alongside it fails. Callers wanting review should use preparePNG/prepareImageImport → makeMappingState/edit → accept → renderColodore rather than autoaccept.
+
+```js
+import {preparePNG, renderColodore} from "@c64displaykit/canvas";
+
+const prepared = await preparePNG(file);
+const mapping = prepared.makeMappingState();
+// Review/edit mapping through your own UI, then choose either form:
+const canvas = await renderColodore(prepared, {mapping});
+const reviewedCanvas = await renderColodore(prepared.accept(mapping));
+```
+
+Options are canvas, settings, output, mapping, signal, limits, and diagnosticColorLimit. Unknown keys fail. settings and output use the unchanged public defaults/contracts: each call starts from defaults, output defaults to presentation-3x, and original raster dimensions determine output geometry. limits and diagnosticColorLimit use the preparation policy; limits also validate reviewed input dimensions. Output/scratch geometry retains the renderer's fixed Canvas bounds. Raw pixels, PNG bytes, settings, limits, and mapping choices are snapshotted before asynchronous work can observe caller mutations. Prepared/accepted values already own their source data.
+
+Omitting canvas returns a new detached HTMLCanvasElement with its final rendered pixels. Supplying a real HTMLCanvasElement, including an iframe-owned canvas, returns that same element; it needs an available 2D context. Rendering finishes on a temporary surface before committing output. Preparation, validation, decoder/render failures, or observed cancellation preserve a supplied canvas's dimensions/pixels/drawing state. Successful rendering resets dimensions and drawing state for an exact pixel copy, retaining its ID, CSS, attributes, and DOM placement. Internal renderer/decoder/scratch resources and decode URLs are released after completion; the returned canvas remains owned by the caller and needs no renderer disposal. Returned canvases from independent calls do not share output state.
+
+Failures reject with C64ImportError carrying domain, code, and details. Existing preparation/mapping/pngMetadata/pngAdapter errors retain their stage identity. The render domain covers invalidOptions, invalidSignal, invalidSettings, invalidOutput, invalidCanvas, contextUnavailable, invalidMapping, invalidInput, browserUnavailable, aborted, and renderFailed; unexpected exceptions retain cause. signal accepts AbortSignal and is checked before preparation and immediately before final output. Decoded/reviewed requests yield once before rendering so immediate cancellation also prevents a commit. PNG cancellation retains pngAdapter/aborted; cancellation at convenience boundaries uses render/aborted. Underlying file reads may complete after rejection, and synchronous Canvas math is not interrupted mid-operation. Callers own request ordering for concurrent calls to the same canvas; automatic replacement and playback arrive with the managed controller.
+
+The output is the complete opaque rendered image surface. It replaces or accompanies the source image rather than providing a transparent CSS overlay; binary-transparent source pixels retain the existing renderer's canonical index-0 storage behavior. DOM placement, sizing, controls, downloads, and review UI remain page-owned. Importing either entry creates no DOM state; calling the function requires a browser document and Canvas. No URL fetch, component registration, animation loop, runtime dependency, or low-level renderer change is introduced. [Story 9 verification](../docs/IMAGE_IMPORT_STORY_9_VERIFICATION.md) records actual per-engine/packed pixel comparisons, failure preservation, cancellation, and cleanup.
 
 ## Public Renderer
 
@@ -205,7 +239,7 @@ Run `node Examples/Browser/serve.mjs` from the repository root and open http://1
 
 The pinned test-only runner's verify-example.mjs creates an actual renderer npm archive, installs it offline in an independent temporary consumer, and compares browser output with checkout output. The archive keeps only intentional source and license/notice files. The example, test/source reference assets, and verification tools are not runtime package resources. [Story 5 verification](../docs/CANVAS_STORY_5_VERIFICATION.md) records the automated checks. User experience remains pending; Story 4's measured variation has separate explicit acceptance.
 
-The visual consumer also accepts local PNGs through demo-owned RGB conversion. That helper preserves the PNG raster dimensions, composites alpha onto black, rejects more than sixteen decoded colors, and maps valid palettes one-to-one to distinct C64 indices. It stays outside the renderer package; the renderer accepts variable-sized canonical indexed rasters. [Strict PNG palette verification](../docs/STRICT_PNG_PALETTE_VERIFICATION.md) records the color boundary, distinct assignments, and file-selection/drop error preservation; the initial [PNG demo record](../docs/PNG_DEMO_VERIFICATION.md) remains historical evidence.
+The visual consumer accepts local PNGs through the public preparation/export adapters. It preserves original dimensions and binary transparency, rejects partial alpha and more than sixteen visible colors, and uses the shared perceptual proposal. [Story 8 verification](../docs/IMAGE_IMPORT_STORY_8_VERIFICATION.md) records that policy; the earlier [strict palette](../docs/STRICT_PNG_PALETTE_VERIFICATION.md) and [PNG demo](../docs/PNG_DEMO_VERIFICATION.md) records remain historical evidence.
 
 ## Original-Size Geometry Verification
 

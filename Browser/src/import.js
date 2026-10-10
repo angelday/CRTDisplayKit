@@ -3,7 +3,7 @@
 // Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
 import {rgbToLab, ciede2000, hungarianAssignment} from "./import/math.js";
 import {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError,
-  colorKey, ownColor, fail, byteArray, validateDimensions, validateLimits, validateMappings} from "./import/shared.js";
+  importValueKinds, colorKey, ownColor, fail, byteArray, validateDimensions, validateLimits, validateMappings} from "./import/shared.js";
 export {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError};
 import {isPNGMetadata} from "./import/png-metadata.js";
 export {readPNGMetadata} from "./import/png-metadata.js";
@@ -17,7 +17,7 @@ const canonicalLabs = CANONICAL_PALETTE.map(rgbToLab);
 const targetIndices = Array.from({length: 16}, (_, i) => i);
 
 class DecodedRGBAImage {
-  constructor(values) { decodedStorage.set(this, values); Object.freeze(this); }
+  constructor(values) { decodedStorage.set(this, values); importValueKinds.set(this, "decoded"); Object.freeze(this); }
   get width() { return decodedStorage.get(this).width; }
   get height() { return decodedStorage.get(this).height; }
   get rowBytes() { return this.width * 4; }
@@ -98,6 +98,7 @@ class PaletteMappingState {
     const byColor = validateMappings(colors, mappings), targets = colors.map(c => byColor.get(colorKey(c)));
     const unused = targetIndices.filter(i => !targets.includes(i));
     mappingStorage.set(this, {colors, targets, unused, initialTargets: [...targets], initialUnused: [...unused]});
+    importValueKinds.set(this, "mapping");
     Object.freeze(this);
   }
   get sourceColors() { return mappingStorage.get(this).colors; }
@@ -134,7 +135,7 @@ class PaletteMappingState {
 export function createPaletteMappingState({sourceColors, mappings}) { return new PaletteMappingState(immutableColors(sourceColors), mappings); }
 
 class PreparedImageImport {
-  constructor(values) { preparedStorage.set(this, values); Object.freeze(this); }
+  constructor(values) { preparedStorage.set(this, values); importValueKinds.set(this, "prepared"); Object.freeze(this); }
   get sourceImage() { return preparedStorage.get(this).sourceImage; }
   get pngMetadata() { return preparedStorage.get(this).metadata; }
   get sourceColors() { return preparedStorage.get(this).colors; }
@@ -162,7 +163,7 @@ class PreparedImageImport {
   }
 }
 class AcceptedImageImport {
-  constructor(values) { acceptedStorage.set(this, values); Object.freeze(this); }
+  constructor(values) { acceptedStorage.set(this, values); importValueKinds.set(this, "accepted"); Object.freeze(this); }
   get sourceImage() { return acceptedStorage.get(this).sourceImage; }
   get pngMetadata() { return acceptedStorage.get(this).metadata; }
   get sourceColors() { return acceptedStorage.get(this).colors; }

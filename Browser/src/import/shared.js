@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Jozsef Schaffer
 
+// Internal identities let browser adapters reuse reviewed values without duck typing.
+export const importValueKinds = new WeakMap();
+
 export class C64ImportError extends Error {
   constructor(domain, code, details = {}) {
     super(`${domain}: ${code}`);

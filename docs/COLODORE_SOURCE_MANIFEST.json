@@ -241,7 +241,7 @@
     "files": [
       {
         "path": "Browser/src/index.js",
-        "sha256": "d2713ac2a9540dc01641263bdfaa4f39ffc086913638bf9ec160c66fda6535a8"
+        "sha256": "d6fca063f7207bc039a4540e629901a8dda0fe7870dbe5ad9522d338e568af13"
       },
       {
         "path": "Browser/src/renderer.js",
