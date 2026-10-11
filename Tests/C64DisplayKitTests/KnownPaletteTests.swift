@@ -27,7 +27,7 @@ final class KnownPaletteTests: XCTestCase {
     }
 
     func testRealPNGFixturesUseConfirmedMappingsForEveryPixel() throws {
-        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte"] {
+        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012"] {
             let (record, directory) = try record(name)
             let bytes = try Data(contentsOf: directory.appendingPathComponent(record.source))
             let prepared = try C64ImageImportPreparation.prepare(data: bytes)

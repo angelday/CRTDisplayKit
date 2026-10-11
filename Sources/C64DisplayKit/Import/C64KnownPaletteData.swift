@@ -57,5 +57,23 @@ enum C64KnownPaletteData {
             C64RGBColor(r: 106, g: 207, b: 111): 5,
             C64RGBColor(r: 183, g: 251, b: 191): 13,
         ]),
+        C64KnownPalette(id: "c64gfx", mappings: [
+            C64RGBColor(r: 0, g: 0, b: 0): 0,
+            C64RGBColor(r: 52, g: 51, b: 131): 6,
+            C64RGBColor(r: 78, g: 78, b: 78): 11,
+            C64RGBColor(r: 82, g: 62, b: 0): 9,
+            C64RGBColor(r: 92, g: 152, b: 92): 5,
+            C64RGBColor(r: 109, g: 108, b: 188): 14,
+            C64RGBColor(r: 117, g: 61, b: 61): 2,
+            C64RGBColor(r: 118, g: 118, b: 118): 12,
+            C64RGBColor(r: 123, g: 180, b: 180): 3,
+            C64RGBColor(r: 124, g: 85, b: 47): 8,
+            C64RGBColor(r: 125, g: 68, b: 136): 4,
+            C64RGBColor(r: 159, g: 219, b: 159): 13,
+            C64RGBColor(r: 163, g: 163, b: 163): 15,
+            C64RGBColor(r: 167, g: 111, b: 111): 10,
+            C64RGBColor(r: 203, g: 204, b: 124): 7,
+            C64RGBColor(r: 255, g: 255, b: 255): 1,
+        ]),
     ]
 }

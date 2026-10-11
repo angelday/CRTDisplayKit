@@ -24,7 +24,7 @@ await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true
 command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", resolve(output, archive.filename)], consumer);
 const packed = resolve(consumer, "node_modules/@c64displaykit/canvas");
 const fixtureRoot = resolve(root, "Tests/C64DisplayKitTests/Resources/PaletteMappings");
-const fixtures = await Promise.all(["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte"].map(async name => {
+const fixtures = await Promise.all(["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012"].map(async name => {
   const record = JSON.parse(await readFile(resolve(fixtureRoot, name + ".json"), "utf8"));
   return {name, record, bytes: Array.from(await readFile(resolve(fixtureRoot, record.source)))};
 }));

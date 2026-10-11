@@ -65,4 +65,25 @@ export const KNOWN_PALETTE_DATA = Object.freeze([
       Object.freeze([0xb7fbbf, 13]),
     ])
   }),
+  Object.freeze({
+    id: "c64gfx",
+    entries: Object.freeze([
+      Object.freeze([0x000000, 0]),
+      Object.freeze([0x343383, 6]),
+      Object.freeze([0x4e4e4e, 11]),
+      Object.freeze([0x523e00, 9]),
+      Object.freeze([0x5c985c, 5]),
+      Object.freeze([0x6d6cbc, 14]),
+      Object.freeze([0x753d3d, 2]),
+      Object.freeze([0x767676, 12]),
+      Object.freeze([0x7bb4b4, 3]),
+      Object.freeze([0x7c552f, 8]),
+      Object.freeze([0x7d4488, 4]),
+      Object.freeze([0x9fdb9f, 13]),
+      Object.freeze([0xa3a3a3, 15]),
+      Object.freeze([0xa76f6f, 10]),
+      Object.freeze([0xcbcc7c, 7]),
+      Object.freeze([0xffffff, 1]),
+    ])
+  }),
 ]);

@@ -84,3 +84,30 @@ Observed assignments below are the proposals captured before each case was regis
 | 147, 58, 76 | 2 · red | 2 · red |
 | 106, 207, 111 | 5 · green | 5 · green |
 | 183, 251, 191 | 13 · light green | 13 · light green |
+
+## PM-005: Shared Captures
+
+The user approved the existing matcher assignments for the shared palette. All three images use the same sixteen source RGB values and PNG palette order; one catalog profile covers them.
+
+- [54307.png](../Tests/C64DisplayKitTests/Resources/PaletteMappings/54307.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/54307.json)
+- [9995178.png](../Tests/C64DisplayKitTests/Resources/PaletteMappings/9995178.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/9995178.json)
+- [233012.png](../Tests/C64DisplayKitTests/Resources/PaletteMappings/233012.png) · [Mapping data](../Tests/C64DisplayKitTests/Resources/PaletteMappings/233012.json)
+
+| Source RGB | Observed mapping | Expected mapping |
+|---|---|---|
+| 0, 0, 0 | 0 · black | 0 · black |
+| 52, 51, 131 | 6 · blue | 6 · blue |
+| 78, 78, 78 | 11 · dark gray | 11 · dark gray |
+| 82, 62, 0 | 9 · brown | 9 · brown |
+| 92, 152, 92 | 5 · green | 5 · green |
+| 109, 108, 188 | 14 · light blue | 14 · light blue |
+| 117, 61, 61 | 2 · red | 2 · red |
+| 118, 118, 118 | 12 · gray | 12 · gray |
+| 123, 180, 180 | 3 · cyan | 3 · cyan |
+| 124, 85, 47 | 8 · orange | 8 · orange |
+| 125, 68, 136 | 4 · purple | 4 · purple |
+| 159, 219, 159 | 13 · light green | 13 · light green |
+| 163, 163, 163 | 15 · light gray | 15 · light gray |
+| 167, 111, 111 | 10 · light red | 10 · light red |
+| 203, 204, 124 | 7 · yellow | 7 · yellow |
+| 255, 255, 255 | 1 · white | 1 · white |

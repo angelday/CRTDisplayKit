@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added the shared source palette from 54307.png, 9995178.png, and 233012.png. These images and their color subsets now reuse the confirmed assignments.
+
 - Imports now recognize verified Hawkeye, Iron Lord, and Armalyte source palettes in Swift and the browser. Images using only part of a recognized palette retain the same C64 color assignments.
 
 - Established the C64DisplayKit Swift package under GPL-2.0-or-later.

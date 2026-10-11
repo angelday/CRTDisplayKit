@@ -314,6 +314,42 @@
       "bytes": 7026,
       "width": 384,
       "height": 282
+    },
+    {
+      "sourcePath": "User-supplied 54307.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/54307.png",
+      "title": null,
+      "role": "palette-mapping-input",
+      "credit": null,
+      "sourceStatus": "Supplied locally by the user; image title, artist, original URL, and license terms not supplied.",
+      "sha256": "70e04b97d9eec2d42423033d8e4f66f26c24395be33862e22f8374f5115a4907",
+      "bytes": 8736,
+      "width": 384,
+      "height": 272
+    },
+    {
+      "sourcePath": "User-supplied 9995178.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/9995178.png",
+      "title": null,
+      "role": "palette-mapping-input",
+      "credit": null,
+      "sourceStatus": "Supplied locally by the user; image title, artist, original URL, and license terms not supplied.",
+      "sha256": "f3faffb6d7438d1891b3d266ee1813801f13a89490de574bc5b624092d5ef2ba",
+      "bytes": 11807,
+      "width": 384,
+      "height": 272
+    },
+    {
+      "sourcePath": "User-supplied 233012.png",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/233012.png",
+      "title": null,
+      "role": "palette-mapping-input",
+      "credit": null,
+      "sourceStatus": "Supplied locally by the user; image title, artist, original URL, and license terms not supplied.",
+      "sha256": "94ef0baa2fd813728c6528c156406d55ad8cfa17744d46397428e2f018b1833d",
+      "bytes": 13344,
+      "width": 384,
+      "height": 272
     }
   ],
   "creditMetadata": {

@@ -30,7 +30,7 @@ test("known palettes retain identities for every nonempty subset and reversed or
 });
 
 test("stored full-image expectations are independent of the old observed assignments", () => {
-  for (const name of ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte"]) {
+  for (const name of ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012"]) {
     const record = JSON.parse(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + name + ".json", root)));
     assert.deepEqual(proposeMappings(record.mappings.map(row => row.sourceColor)).map(m => m.targetIndex), record.mappings.map(row => row.expectedTargetIndex));
   }
