@@ -12,12 +12,21 @@ Open http://127.0.0.1:8765/Examples/Browser/. An optional numeric argument selec
 
 | Page | Purpose | Source |
 |---|---|---|
+| /Examples/Browser/Drop/ | Drop one PNG or two matching phases; automatic presentation | [index.html](Drop/index.html), [main.js](Drop/main.js) |
 | /Examples/Browser/ | Display lab: generated/local PNG input, calibration, original/CRT comparison, exports | [demo.js](demo.js) |
 | /Examples/Browser/Core/ | Explicit preparation, editable mapping, accepted preview/indexed export | [index.html](Core/index.html), [main.js](Core/main.js) |
 | /Examples/Browser/Convenience/ | PNG → canvas in one call, parameter application, rendered export | [index.html](Convenience/index.html), [main.js](Convenience/main.js) |
 | /Examples/Browser/Component/ | src-only c64-display, local file/phase input, live parameters/playback | [index.html](Component/index.html), [main.js](Component/main.js) |
 
 All pages use public package entries. Import maps resolve them to checkout modules for development; an installed package or bundler can resolve the same names. Image processing stays in the library; controls, labels, source comparisons, status, filenames, and downloads stay in the pages.
+
+## Drop Zone
+
+Open http://127.0.0.1:8765/Examples/Browser/Drop/. Drop one PNG, or exactly two phase PNGs together; clicking the drop zone also opens a multiple-file chooser. Supported files are prepared, automatically accepted, and displayed without a review sheet. No layered folders or other image formats are supported.
+
+Pairs use prepareMatchingRelatedPhases and require the same dimensions and exactly the same visible source RGB values. Missing colors, different subsets, and one-level changes fail; clear pixels do not count. The library infers one mapping from the full common palette. The page sorts names for a stable fallback order and uses evenColumnPhaseIndex to detect alignment. Swap phase order changes the reconstruction explicitly.
+
+Pixels shows accepted canonical artwork/intent; Display renders the still or alternates the accepted phases through createColodoreDisplay. Brightness, 2x/3x output, pause/play, and indexed/rendered PNG downloads use public controller methods. Failed or superseded input preserves the previous artwork and settings. Try an image and Try a laced pair generate project-owned patterns locally without fetching artwork. Controls/file ordering/status are page-owned; parsing/matching/rendering/playback stay in the library.
 
 ## PNG Input And Exports
 

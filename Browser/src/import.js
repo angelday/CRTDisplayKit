@@ -259,7 +259,13 @@ class PreparedRelatedPhases {
   get phaseOnlyColors() { return relatedStorage.get(this).phaseOnlyColors; }
   accept(state = this.intent.makeMappingState()) {
     if (!mappingStorage.has(state)) fail("mapping", "invalidMappingState");
-    const intent = this.intent.accept(state), extra = proposed(this.phaseOnlyColors, Array.from(intent.unusedCanonicalIndices));
+    const intent = this.intent.accept(state);
+    const available = Array.from(intent.unusedCanonicalIndices);
+    const phaseOnlyKeys = new Set(this.phaseOnlyColors.map(colorKey));
+    const preferred = relatedStorage.get(this).matchingPaletteMappings?.filter(mapping => phaseOnlyKeys.has(colorKey(mapping.sourceColor)));
+    const extra = preferred?.every(mapping => available.includes(mapping.targetIndex))
+      ? preferred
+      : proposed(this.phaseOnlyColors, available);
     const sharedMappings = immutableMappings([...intent.acceptedMappings, ...extra]);
     const byColor = new Map(sharedMappings.map(m => [colorKey(m.sourceColor), m.targetIndex]));
     const accept = phase => phase.accept(phase.sourceColors.map(sourceColor => ({sourceColor, targetIndex: byColor.get(colorKey(sourceColor))})));
@@ -279,4 +285,38 @@ export function prepareRelatedPhases({phaseA, phaseB, evenColumnPhase = "phaseB"
   const intent = prepareImageImport(raster, {limits}), used = new Set(intent.sourceColors.map(colorKey));
   const phaseOnlyColors = immutableColors([...union.values()].filter(c => !used.has(colorKey(c))).sort((a, b) => a.r - b.r || a.g - b.g || a.b - b.b));
   return new PreparedRelatedPhases({phaseA, phaseB, intent, evenColumnPhase, phaseOnlyColors});
+}
+
+
+// Strict native-compatible phase policy. The general union API remains unchanged.
+export function prepareMatchingRelatedPhases({phaseA, phaseB, evenColumnPhase = "phaseB", limits = DEFAULT_IMPORT_LIMITS}) {
+  if (!preparedStorage.has(phaseA) || !preparedStorage.has(phaseB)) {
+    fail("relatedPhase", "invalidPreparedImport");
+  }
+  const a = phaseA.sourceImage;
+  const b = phaseB.sourceImage;
+  if (a.width !== b.width || a.height !== b.height) fail("relatedPhase", "mismatchedDimensions");
+  if (a.colorSpace !== b.colorSpace || a.alphaMode !== b.alphaMode) fail("relatedPhase", "incompatiblePixelFormat");
+  const colorsA = new Set(phaseA.sourceColors.map(colorKey));
+  const colorsB = new Set(phaseB.sourceColors.map(colorKey));
+  if (colorsA.size !== colorsB.size || [...colorsA].some(key => !colorsB.has(key))) {
+    fail("relatedPhase", "mismatchedPalettes");
+  }
+
+  const pair = prepareRelatedPhases({phaseA, phaseB, evenColumnPhase, limits});
+  const colors = [...phaseA.sourceColors].sort((a, b) => a.r - b.r || a.g - b.g || a.b - b.b);
+  const rgba = Uint8Array.from(colors.flatMap(color => [color.r, color.g, color.b, 255]));
+  const metadata = phaseA.sourcePaletteRecognition.kind === "known" ? phaseA.pngMetadata
+    : phaseB.sourcePaletteRecognition.kind === "known" ? phaseB.pngMetadata : null;
+  const shared = prepareImageImport({width: colors.length, height: 1, rgba,
+    colorSpace: a.colorSpace, alphaMode: a.alphaMode}, {metadata});
+  const targets = new Map(shared.proposedMappings.map(mapping => [colorKey(mapping.sourceColor), mapping.targetIndex]));
+  const mappings = immutableMappings(pair.intent.sourceColors.map(sourceColor => ({
+    sourceColor, targetIndex: targets.get(colorKey(sourceColor))
+  })));
+  validateMappings(pair.intent.sourceColors, mappings);
+  const intent = new PreparedImageImport({...preparedStorage.get(pair.intent), mappings,
+    recognition: shared.sourcePaletteRecognition});
+  return new PreparedRelatedPhases({...relatedStorage.get(pair), intent,
+    matchingPaletteMappings: shared.proposedMappings});
 }

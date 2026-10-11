@@ -89,6 +89,7 @@ Use PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verific
 
 | Runner | Use when changing |
 |---|---|
+| verify-drop.mjs | Single/pair drops, strict palette equality, alignment/order, failure preservation, live controls, PNG downloads, responsive layout |
 | verify-geometry.mjs | Variable/odd/degenerate geometry, oversized-output preservation; even-width source comparison |
 | verify-import-core.mjs | Current native/browser data parity, ownership, mappings, errors |
 | verify-png.mjs | Actual PNG preflight/decoding, decoder differences, alpha, indexed/rendered exports, abort cleanup |

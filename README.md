@@ -50,7 +50,7 @@ Serve modules and images over HTTP. For the included examples:
 node Examples/Browser/serve.mjs
 ```
 
-Open http://127.0.0.1:8765/Examples/Browser/Component/. Installed-package imports use @c64displaykit/canvas/component. The npm package currently remains private for local development; it is not published to a registry.
+Open http://127.0.0.1:8765/Examples/Browser/Drop/ for immediate single/laced PNG presentation, or /Examples/Browser/Component/ for the declarative component. Installed-package imports use @c64displaykit/canvas/component. The npm package currently remains private for local development; it is not published to a registry.
 
 The browser controller/component owns source replacement, settings updates, cleanup, and optional laced playback. Pages own controls, review UI, and downloads. [The browser guide](Browser/README.md) documents all API layers.
 

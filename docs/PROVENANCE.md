@@ -31,7 +31,7 @@ Artwork copyrights, captured output, and source-code licensing are separate. Red
 | 54307.png / 9995178.png / 233012.png | User-supplied captures; titles, artists, URLs, terms not supplied | Shared c64gfx profile; label does not prove original generator |
 | pepto-default.png | Public indexed encoder; synthetic 16x1 swatch | Project-owned generated data using the canonical RGB contract |
 | ImageImportBaseline/v1 and BrowserImportParity/Fixtures/v1 | Project-generated synthetic data and recorded native decoding | Frozen schema/inputs/observations and hashes; no external artwork |
-| Browser patterns and sample.png | Project-owned deterministic patterns; sample shifts each RGB channel by one | Generated examples, not gallery artwork |
+| Browser patterns and sample.png | Project-owned deterministic patterns; sample shifts each RGB channel by one; the drop-zone pair shifts an existing Chroma pattern horizontally | Generated examples, not gallery artwork |
 
 Goldens are test-target resources under Tests/C64DisplayKitTests/Resources/Goldens; optional native-lab copies retain matching hashes and credits. 129117.png is under ImportPNGs; original palette PNGs/JSON records are under PaletteMappings. The CLI/native library require no bundled artwork. Original Strikeforce site input is 160 pixels wide; the tests use expanded 320-pixel display input. Captures use Hanover bars on and U-only 1084 delay, unlike public defaults. [Testing](TESTING.md) records numerical gates without duplicating each fixture's authoritative manifest data.
 

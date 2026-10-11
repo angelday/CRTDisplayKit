@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later; Copyright (C) 2026 Jozsef Schaffer -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>C64DisplayKit · Drop an image</title>
+    <link rel="stylesheet" href="../examples.css">
+    <link rel="stylesheet" href="./style.css">
+    <script type="importmap">
+      {"imports": {"@c64displaykit/canvas": "/Browser/src/index.js"}}
+    </script>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <main>
+      <nav><a href="../">Display lab</a><a href="../Core/">Mapping review</a><a href="../Component/">Web component</a></nav>
+      <h1>Drop C64 artwork</h1>
+      <p class="intro">One PNG, or two matching phases of a laced image. Colors are matched automatically.</p>
+      <input id="files" type="file" accept="image/png,.png" multiple hidden>
+      <button id="drop-zone" type="button">
+        <span class="drop-icon" aria-hidden="true">↓</span>
+        <strong>Drop PNG files here</strong>
+        <span>or click to choose</span>
+      </button>
+      <div class="samples">
+        <span>Nothing handy?</span>
+        <button id="sample" type="button">Try an image</button>
+        <button id="sample-pair" type="button">Try a laced pair</button>
+      </div>
+      <p id="status" role="status">Ready for an image.</p>
+      <p id="error" role="alert" hidden></p>
+      <section id="viewer" hidden aria-label="Artwork viewer">
+        <div class="controls">
+          <label>View <select id="mode"><option value="display">Display</option><option value="pixels">Pixels</option></select></label>
+          <label>Scale <select id="output"><option value="presentation-2x">2×</option><option value="presentation-3x" selected>3×</option></select></label>
+          <label>Brightness <input id="brightness" type="range" min="0" max="100" value="50"></label>
+          <button id="pause" type="button" hidden>Pause</button>
+          <button id="swap" type="button" hidden>Swap phase order</button>
+        </div>
+        <div id="surface" class="surface"></div>
+        <div class="controls downloads">
+          <button id="save-rendered" type="button">Save rendered PNG</button>
+          <button id="save-indexed" type="button">Save indexed PNG</button>
+        </div>
+      </section>
+      <footer>Files stay in the browser. PNG images only; layered folders are not supported.</footer>
+    </main>
+  </body>
+</html>

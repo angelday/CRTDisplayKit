@@ -340,6 +340,26 @@ Input and output canvases are bounded by MAX_CANVAS_DIMENSION (16,384 per side) 
 ## Source Recognition And Retained Review
 
 Prepared and accepted values expose sourcePaletteRecognition as a frozen {kind, paletteIDs, isRecognized} object. kind is canonical, known, or inferred, based on the actual validated matching path. paletteIDs is a frozen sorted array of agreeing profiles for known matches, or empty otherwise. Accepted values additionally expose preparedImport and usesProposedMapping, preserving original source data and distinguishing edited targets from the initial proposal. The default import APIs, controller, and component still accept/render the same indices; page-owned review can use the retained preparation and current acceptedMappings.
+## Strict Matching Phase Palettes
+
+prepareMatchingRelatedPhases({phaseA, phaseB, evenColumnPhase?, limits?}) is the browser equivalent of Swift prepareMatchingPalettes. It requires exactly equal sets of visible decoded RGB values, with matching dimensions/tags. Color order, occurrence counts, and fully transparent pixels are ignored; a missing color or one-level RGB change fails with relatedPhase/mismatchedPalettes, including different subsets of a known palette.
+
+One proposal from the complete shared source palette supplies intent and phase-only targets, retaining indexed decoder recognition. Intent edits stay fixed; a phase-only target occupied by an edit is jointly reassigned to remaining slots. The original prepareRelatedPhases union policy remains available and unchanged. Both helpers return prepared pairs accepted by the controller/component.
+
+```js
+const phaseA = await preparePNG(fileA);
+const phaseB = await preparePNG(fileB);
+const measured = evenColumnPhaseIndex(phaseA.sourceImage, phaseB.sourceImage);
+const pair = prepareMatchingRelatedPhases({
+  phaseA,
+  phaseB,
+  evenColumnPhase: measured === 0 ? "phaseA" : "phaseB",
+});
+await display.setImage(pair.accept());
+```
+
+[The drop-zone example](../Examples/Browser/README.md#drop-zone) uses this strict policy and automatic acceptance without a review dialog.
+
 ## Known Source Palettes
 
 Canonical decoded RGB retains its direct indexing fast path. The same sixteen public canonical values are also registered as pepto-default. Noncanonical proposals first check exact subsets of the verified source RGB → C64 index catalog. Hawkeye uses its fifteen user-confirmed assignments; Iron Lord uses the complete title palette, so the castle scene inherits the same nine identities. Armalyte adds a verified fifteen-color variant with a different light gray RGB value. The shared c64gfx profile recognizes 54307.png, 9995178.png, and 233012.png using their user-approved existing assignments. Every visible color must match, and all covering profiles must agree. Indexed preparation can recognize the exact declared PLTE colors through a unique decoder association under the existing squared-distance 48 bound; ties, collisions, and out-of-bound colors retain the fallback. Unknown colors, conflicting identities, or caller-reserved phase targets retain the existing perceptual fallback. Manual mapping edits and accepted inputs remain authoritative. [The catalog guide](../docs/KNOWN_PALETTES.md) describes storage, generated Swift/browser tables, and adding cases. Recognition is synchronous and requires no network fetch or runtime JSON import.
