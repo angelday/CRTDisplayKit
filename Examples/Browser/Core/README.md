@@ -1,7 +1,0 @@
-# Mapping Review Example
-
-Open /Examples/Browser/Core/ through the shared example server. The page imports only the public import, PNG, and renderer APIs. Its small source is [main.js](main.js): preparePNG → makeMappingState → assign/reset → accept → indexed render/export. Changing a dropdown uses the library's occupied-target swap, updates all affected rows, and keeps a distinct index for every source color. Original decoded colors and accepted canonical preview are shown separately.
-
-The bundled sample is the project-owned Night drive pattern with each RGB channel shifted by one level (clamped at 255), so the example exposes a noncanonical proposal without adding colors or quantization. Open a chosen PNG to review its actual palette. More than sixteen visible colors, partial alpha, empty input, invalid PNG, and oversized output preserve the prior view. Save indexed PNG exports the accepted canonical indices/mask at original dimensions. DOM controls/source labels and download URLs stay page-owned; matching/validation/encoding stay in C64DisplayKit.
-
-To reuse this example, copy index.html/main.js plus ../examples.css, ../example-ui.js, and ../sample.png, or replace the sample URL with your own asset. Resolve the import map to the installed package's public entries (or let a bundler handle bare imports). No native checkout, source oracle, test fixtures, or private mapper is needed. The shared server/other pages are convenience for this repository rather than runtime package dependencies.

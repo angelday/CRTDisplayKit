@@ -1,77 +1,50 @@
-# Colodore Browser Display Lab
+# Browser Examples
 
-A local visual consumer of C64DisplayKit's public browser API. It includes four project-owned synthetic indexed images and accepts a local PNG through Open PNG or drag/drop, with no page libraries, external fonts, or network services. The renderer remains JavaScript/Canvas 2D, with Canvas acceleration controlled by the browser. The example owns UI control coalescing, file interaction, source preview, and filenames; the managed controller owns accepted indices, display updates, snapshots/export, and disposal. PNG preparation/mapping/encoding and rendering stay in the library.
-
-## Run Locally
-
-From the repository root:
+Run from the repository root:
 
 ```sh
 node Examples/Browser/serve.mjs
 ```
 
-Open http://127.0.0.1:8765/Examples/Browser/. The header links to the independent [mapping review](Core/README.md), [one-call Canvas](Convenience/README.md), and [web component](Component/README.md) examples at Core/, Convenience/, and Component/. No dependency install or build is needed for the demo. An optional numeric argument selects a different port. The server binds to loopback and serves only example/library files. Stop it with Ctrl+C when finished. ES modules require an HTTP server; opening index.html directly from the filesystem is not the supported launch path.
+Open http://127.0.0.1:8765/Examples/Browser/. An optional numeric argument selects another port. The loopback server serves local example/library files; stop it with Ctrl+C. ES modules require HTTP rather than opening index.html through file://. No dependency install or build is needed.
 
-## Open A PNG
+## Choose An Example
 
-Choose Open PNG or drop one PNG onto the page. The file is decoded and processed entirely in the browser; it is never uploaded to the local server or a remote service. The decoder caps source input at 16,777,216 pixels; the selected rendered output must also fit the Canvas limits documented in [the browser contract](../../Browser/README.md). The PNG signature/header is checked before decoding; corrupt, unsupported, or oversized files show an error and preserve the current preview/settings.
+| Page | Purpose | Source |
+|---|---|---|
+| /Examples/Browser/ | Display lab: generated/local PNG input, calibration, original/CRT comparison, exports | [demo.js](demo.js) |
+| /Examples/Browser/Core/ | Explicit preparation, editable mapping, accepted preview/indexed export | [index.html](Core/index.html), [main.js](Core/main.js) |
+| /Examples/Browser/Convenience/ | PNG → canvas in one call, parameter application, rendered export | [index.html](Convenience/index.html), [main.js](Convenience/main.js) |
+| /Examples/Browser/Component/ | src-only c64-display, local file/phase input, live parameters/playback | [index.html](Component/index.html), [main.js](Component/main.js) |
 
-The demo keeps the decoded PNG at its original dimensions without resampling, fitting, or margins. Fully transparent pixels stay clear and do not count as colors; Source shows them over a checkerboard. Partial alpha, an empty visible palette, or more than sixteen visible colors is rejected. Canonical colors retain their indices; noncanonical colors use the library's native-compatible CIEDE2000/Hungarian one-to-one proposal. No color reduction or dithering is performed.
+All pages use public package entries. Import maps resolve them to checkout modules for development; an installed package or bundler can resolve the same names. Image processing stays in the library; controls, labels, source comparisons, status, filenames, and downloads stay in the pages.
 
-PNG processing now comes from the public @c64displaykit/canvas/png entry. The demo owns file selection/drop, controls, filenames, downloads, and supersession. The copied header parser, decoder, black-matte conversion, and squared-RGB matcher are removed. Source displays original decoded colors/alpha, while Colodore renders the accepted canonical indices and treats clear locations as black. Indexed exports preserve the accepted transparency mask; rendered exports are opaque display pixels. Header facts/limits are checked before decoding, and decoded geometry is checked again after any decoder orientation handling.
+## PNG Input And Exports
 
-Selecting a built-in sample or a newer upload cancels any older pending import. A successfully loaded PNG switches the preview to Colodore. Save rendered PNG snapshots the current rendered frame/filename before encoding. Returning to a synthetic sample restores its canonical Source view.
+Files are processed locally in the browser, without uploading. Images keep their original dimensions. At most sixteen visible colors and binary transparency are supported; partial alpha and an empty visible image fail. Source shows original decoded RGB/alpha; CRT display is opaque and uses canonical index 0 for clear pixels. There is no fitting, quantization, dithering, or margin padding.
 
-## Visual Checks
+Preparation checks PNG header facts/limits before decoding and decoded geometry afterward. Invalid/newer/superseded requests cannot replace the prior valid result. Indexed PNG preserves accepted indices and the binary mask; rendered PNG saves the current opaque output. Settings exports use the shared version-1 schema. Pages create/revoke their own download URLs.
 
-Choose Night drive, Spectrum, Chroma, or Edges. All inputs are opaque 320x200 canonical indices; the artwork and previews are generated by patterns.js rather than copied from an artwork gallery.
+## Display Lab
 
-Source shows canonical unfiltered colors at the current display geometry. Colodore shows the live rendered output. Changing Color/Contrast/Brightness or display effects updates the rendered view; the source view remains canonical. Output chooses 2x, 3x, or signal RGB; menu dimensions follow the active image. For a 100x100 PNG, signal RGB is 100x100, 2x is 188x199, and 3x is 281x298. Presentation applies the established C64 pixel aspect correction and scanline geometry. Signal RGB is before presentation/scanlines, so its scanline control is disabled. Delay mode is disabled while Delay line is off.
+Night drive, Spectrum, Chroma, and Edges are project-owned generated 320x200 indexed patterns. Source comparison shows canonical unfiltered colors at the selected display geometry. Colodore shows calibrated output. Output choices are signal RGB, 2x, and 3x; dimensions follow the input. Signal disables scanline controls, and delay mode is disabled when delay is off.
 
-DisplayKit defaults and Pepto reference are explicit profiles. Changing a setting displays Custom. Reset settings restores library defaults, including normal revision, Hanover bars off, and full-chroma delay; it keeps the selected image and output mode.
+DisplayKit defaults and the Pepto reference profile are explicit choices. Reset restores public settings while retaining image/output. Save rendered PNG always snapshots rendered output, even while Source is visible. Settings/source failures preserve the previous view. The managed controller owns accepted indices and live updates; file selection, original Source view, coalesced controls, and filenames are example UI.
 
-Save indexed PNG writes the accepted canonical image, with sixteen palette entries for opaque input or the reserved transparent entry 16 when needed. Save rendered PNG always exports the rendered output, including while comparing Source. It captures an owned frame before asynchronous PNG encoding, so later changes cannot replace the requested pixels/filename. Save settings exports the shared complete version-1 JSON schema. Load settings validates that schema before applying it; invalid files show an error and preserve the previous settings/output.
+## Mapping, Convenience, And Component Pages
 
-The user should check a chosen PNG through Open PNG and drop, its original-size source/CRT comparison and export, slider feel, source/rendered comparison, 2x/3x and signal selection, normal/early revision, scanline/Hanover/chroma/delay settings, Reset, and opening the saved PNG and settings file. Automated checks below do not mark those personal interaction/usability gates complete.
+Core uses preparePNG → makeMappingState → assign/reset → accept → render/export. Occupied targets swap through the library model, keeping every source color distinct. Original decoded and accepted canonical previews are separate.
 
-## Public Module And Export Example
+Convenience uses renderColodore to return a canvas and cancels superseded calls. Brightness is applied when Render is pressed. For continuous updates without repeated decoding, use the controller/component instead. Rendered export reads an owned current frame and uses the public PNG encoder.
 
-The HTML import map maps @c64displaykit/canvas to /Browser/src/index.js for local checkout development. With a bundler or installed package, import the same public entry normally. No example code imports the internal core, original oracle, test fixtures, or native source.
+Component starts with only src; omitted parameters use defaults. Local image assignment requires no upload. Phase A/B selection uses the public general related-phase API with B owning even columns, then the component supplies intent/Display modes and Pause/Play without a page-written frame loop. Its general phase policy allows different color subsets within sixteen combined colors; the stricter native prepareMatchingPalettes API is separate. Indexed export preserves the current intent/phase mask; rendered export requires opaque pixels. [The component contract](../../Browser/README.md#c64-display-web-component) describes readiness, errors, styles, accessibility, and cleanup.
 
-```js
-import {createColodoreDisplay, configurationFromSettings, settingsFromConfiguration} from "@c64displaykit/canvas";
-import {preparePNG} from "@c64displaykit/canvas/png";
+## Reuse And Sample Ownership
 
-const prepared = await preparePNG(file);
-const display = createColodoreDisplay({canvas: document.querySelector("canvas")});
-await display.setImage(prepared.accept());
-display.updateSettings(settingsFromConfiguration(configuration));
-display.setOutput("presentation-3x");
-const blob = await display.exportRenderedPNG();
-const json = JSON.stringify(configurationFromSettings(display.state.settings));
-// The consumer owns the Blob's save interaction.
-display.dispose();
-```
+Copy a chosen page's index.html/main.js with examples.css, example-ui.js, and sample.png, or replace the sample URL. Resolve public imports through the installed package/import map/bundler. The shared server, other examples, native checkout, original oracle, and test fixtures are not runtime dependencies. A minimal component display needs only the element, an asset, and the component module import; the control script is optional.
 
-## Verify Example And Actual Packed Consumer
+sample.png is the project-owned Night drive pattern with each RGB channel shifted by one level, exposing a noncanonical proposal without adding colors. generate-sample.mjs regenerates it with the public PNG encoder. Runtime archives exclude example artwork; embedding pages supply their own images. See [Provenance](../../docs/PROVENANCE.md#fixtures-and-example-assets).
 
-Use the pinned verification-only Playwright setup in [the runner guide](../../Verification/Browser/Runner/README.md), then from the repository root:
+## Checks
 
-```sh
-PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers \
-  node Verification/Browser/Runner/verify-example.mjs /tmp/c64displaykit-canvas-story5
-```
-
-The test runs real headless Chromium/WebKit and also checks PNG selection/drop, exact canonical upload output, limited-palette original-size/transparency, 17-color file-selection/drop rejection, invalid-file preservation, pending-import cancellation, and upload export. It checks controls and PNG/settings downloads, checks decoded PNG pixels, records desktop/mobile screenshots outside the repository, creates an actual local npm archive, installs it offline into a temporary independent consumer, imports both public entries in Node, and compares five packed-consumer render outputs with checkout output. It does not publish the archive or use repository-relative runtime resources in the packed consumer.
-
-The browser archive contains its public contract/renderer/import/PNG modules and README/license/notices. This example, generator artwork code, original reference HTML, test PNGs, browser binaries, runner, and reports stay outside its runtime package. Original renderer terms remain separately attributed in Browser/NOTICE.md; project-owned example code has GPL-2.0-or-later source headers. See [image import Story 8 verification](../../docs/IMAGE_IMPORT_STORY_8_VERIFICATION.md) for current PNG results and pending gates; [Canvas Story 5](../../docs/CANVAS_STORY_5_VERIFICATION.md) retains the earlier example history. Story 4's Chromium variation is [accepted as a documented compatibility limitation](../../docs/BROWSER_COMPATIBILITY_ACCEPTANCE.md); its strict raw checker still reports the historical difference.
-
-## Three-Layer Readiness
-
-The new examples use the same owned sample.png asset and converge on the same proposal/indices/default rendered pixels. Their exact code is intentionally small and uses public package imports; shared example-ui.js contains only UI status/errors/downloads, with no image-processing logic. generate-sample.mjs regenerates the project-owned truecolor sample through the public PNG encoder. No image is fetched from a gallery or original renderer site. The archive excludes all example/artwork/test resources; an embedding page supplies its own asset.
-
-```sh
-PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers node Verification/Browser/Runner/verify-readiness.mjs /tmp/c64displaykit-readiness
-```
-
-This installs an actual local package into an independent consumer, copies only example runtime files, and serves its modules from node_modules. Core mapping edits/reset/indexed export, one-call parameter/rendered export, component src-only defaults/settings/phase-file controls, failed-upload preservation, and cross-layer/packed pixel equivalence are checked in Chromium/WebKit at both densities. [The final record](../../docs/IMAGE_IMPORT_STORY_12_VERIFICATION.md) keeps automated results, accepted reference variation, licensing/publication boundaries, and user checks distinct. All ephemeral test servers close automatically; no user server is left running.
+[Testing](../../docs/TESTING.md#browser-integration-runners) documents verify-example.mjs and verify-readiness.mjs, which test actual checkout/installed APIs in Chromium/WebKit. Manual acceptance should include chosen files, original/CRT comparison, calibration/revisions/output, phase controls, invalid-input preservation, and opening saved PNG/settings files. Automated checks do not prove interaction quality.

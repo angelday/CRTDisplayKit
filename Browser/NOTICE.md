@@ -4,4 +4,4 @@ The public entry/lifecycle wrapper (src/index.js and src/renderer.js), contract,
 
 Browser/src/internal/colodore-canvas-core.js adapts the VIC-II rendering functions from Pepto's https://www.colodore.com/ page, using the pinned July 24, 2026 HTML. Its original palette/signal/gamma/Canvas pipeline retains that provenance. No source-code license was found in the supplied HTML. The GPL grant for project-owned code does not grant rights to the original material, and original-code distribution terms remain unresolved. The source header and docs/COLODORE_SOURCE_MANIFEST.json record this distinction.
 
-The package remains private for local development. No publication, relicensing of the original source, author contact, or rights-clearance claim is made by these stories. Third-party reference HTML and artwork are excluded from browser runtime files.
+The package remains private for local development; original-code distribution terms are not cleared and no registry publication is claimed. Third-party reference HTML and artwork are excluded from browser runtime files.

@@ -14,7 +14,7 @@
 
 - Imports now recognize verified Hawkeye, Iron Lord, and Armalyte source palettes in Swift and the browser. Images using only part of a recognized palette retain the same C64 color assignments.
 
-- Established the C64DisplayKit Swift package under GPL-2.0-or-later.
+- Added the native C64DisplayKit library and CLI under GPL-2.0-or-later.
 - Render canonical C64 color indices to RGBA with the CPU reference or Metal renderer. Metal also supports texture output and reusable sessions for changing images and display settings.
 - Analyze decoded RGBA artwork, review or accept a C64 color mapping, and export canonical indexed PNG data, including binary transparency masks.
 - Added a package-owned golden test suite for Colodore rendering, Metal textures and sessions, import mapping, and indexed PNG output. Run it with `swift test` on a Mac with Metal available.
@@ -34,7 +34,7 @@
 - Edit C64 color assignments through a reusable mapping model, then accept one result for canonical preview, indexed PNG export, and display rendering. Palette swaps preserve distinct source colors and transparency.
 - Canonical C64 color names are now available alongside the RGB palette in index order, so native consumers can use the same names and values for their own labels.
 - Prepare related C64 phases, reconstruct their artistic intent without an intermediate PNG, and accept one shared mapping for intent and both phases. Intent edits remain fixed, while phase-only colors use distinct remaining C64 slots.
-- Added DOM-free browser import/mapping and related-phase APIs for decoded RGBA, with native-compatible proposals, edits, accepted previews/indices/masks, structured errors, and PNG metadata facts. PNG decoding/export and the higher-level display APIs remain planned.
+- Added DOM-free browser import/mapping and related-phase APIs for decoded RGBA, with native-compatible proposals, edits, accepted previews/indices/masks, structured errors, and PNG metadata facts. PNG adapters and the higher-level display APIs are available through their separate entries.
 - Render a local PNG or decoded RGBA image with one call to renderColodore and receive a Canvas with the Colodore result. Reviewed mappings and caller-owned canvases are supported, with cancellation and preserved output on failure.
 - Added public browser PNG preparation and indexed/rendered export adapters. The demo now uses native-compatible perceptual mapping, preserves binary transparency, rejects partial alpha, and offers Save indexed PNG alongside rendered export.
 - Added createColodoreDisplay for live image and calibration updates on one canvas, with PNG exports, cancellation, and source replacement. Related C64 phases now have controller-managed intent/display modes and pause/resume playback.

@@ -7,7 +7,7 @@ Automatic import first preserves canonical RGB identities, then recognizes exact
 - `Palettes/known-palettes.json` is the authoritative source RGB → canonical C64 index catalog. It contains mapping data only, with stable profile IDs. Profile IDs are internal labels; they do not establish the original palette generator.
 - `Tests/C64DisplayKitTests/Resources/PaletteMappings/` holds the original PNGs and adjacent JSON records for Hawkeye, Iron Lord title, Iron Lord castle, Armalyte, the three shared captures (54307, 9995178, 233012), and a project-generated pepto-default swatch. Each record contains the filename and source RGB → previously observed index → user-confirmed expected index. Observed indices preserve the pre-recognition baseline; current imports are checked against expected indices.
 - `Sources/C64DisplayKit/Import/C64KnownPaletteData.swift` and `Browser/src/import/known-palette-data.js` are generated runtime tables. The browser archive includes its generated table and recognizer, but excludes the source catalog, artwork, tests, and generation script. Swift also embeds its table directly; neither runtime reads the checkout or performs a network fetch.
-- `docs/PALETTE_MAPPING_CASES.md` is the readable mapping record. Artwork provenance remains in `docs/FIXTURES.md` and `docs/PROVENANCE.md`.
+- The adjacent JSON records are the authoritative observed/expected case records; do not duplicate their RGB tables in Markdown. Artwork provenance is recorded in [Provenance](PROVENANCE.md).
 
 ## Recognition Rules
 
@@ -26,8 +26,8 @@ Recognized noncanonical imports retain needs-mapping status and their editable p
 
 ## Verification
 
-[The initial verification record](KNOWN_PALETTES_VERIFICATION.md) covers Hawkeye/Iron Lord; [Armalyte verification](ARMALYTE_PALETTE_VERIFICATION.md) covers the later variant, indexed declarations, and duplicate checks. [Shared capture verification](SHARED_CAPTURE_PALETTE_VERIFICATION.md) records the later sixteen-color profile and its three PNG fixtures. These records separate automated checks from user-owned visual acceptance. [Default palette verification](PEPTO_DEFAULT_PALETTE_VERIFICATION.md) covers the canonical catalog entry and its existing fast path. Existing frozen import baselines and rendering thresholds remain unchanged.
+Use the native/Node fixture checks and real-browser verify-known-palettes runner in [Testing](TESTING.md). Frozen import expectations and renderer thresholds remain independent of catalog additions.
 
 ## Public Recognition Result
 
-Prepared/accepted sourcePaletteRecognition exposes the actual matching result to consumers; accepted preparedImport and usesProposedMapping support on-demand review without decoding or losing edits. [Recognition API](SOURCE_PALETTE_RECOGNITION.md) documents these additive fields. The existing needs-mapping status continues to describe noncanonical source RGB, not whether a consumer must show a dialog.
+Prepared/accepted sourcePaletteRecognition exposes the actual matching result to consumers; accepted preparedImport and usesProposedMapping support on-demand review without decoding or losing edits. [Swift](../USAGE.md#recognition-and-reopening-review) and [browser recognition](../Browser/README.md#source-recognition-and-retained-review) guides document these fields. The existing needs-mapping status continues to describe noncanonical source RGB, not whether a consumer must show a dialog.

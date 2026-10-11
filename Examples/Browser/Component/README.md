@@ -1,7 +1,0 @@
-# Declarative Component Example
-
-Open /Examples/Browser/Component/ through the shared example server. The page starts with c64-display and only src as its rendering input; one explicit public component import registers it. [main.js](main.js) adds page-owned file selection, brightness/mode/pause controls, event labels, and PNG downloads. The component owns preparation, settings updates, stale-request handling, and connection/playback lifecycle. All omitted settings use library defaults.
-
-Choose local PNGs through Open PNG. For laced input, select equal-size phase A/B PNGs and Load phases. The public PNG/core helpers prepare a related pair with B owning even columns; the component shows shared phase output in Display and canonical reconstructed intent in Pixels. Pause/Play delegates to the controller; no page frame loop is implemented. Rendered export captures the visible frame and keeps the opaque-only policy; Save indexed PNG preserves the intent/current phase mask, including transparent Pixels.
-
-To reuse the page, copy index.html/main.js plus ../examples.css, ../example-ui.js, and ../sample.png, resolve the public imports through your installed package/import map/bundler, and point src to your own PNG. A minimal static display needs only c64-display with src and the component import; the control script is optional. Provide useful alt labeling for real artwork and manage the page's own controls/download UI. [The public contract](../../../Browser/README.md) describes readiness, events, styles, adoption, and cleanup.

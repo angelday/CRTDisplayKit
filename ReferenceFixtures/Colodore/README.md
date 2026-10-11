@@ -1,7 +1,7 @@
 # Archived Colodore Reference
 
-colodore.html is the supplied archived https://www.colodore.com/ page, captured July 24, 2026. It is preserved byte-for-byte, including its existing archive header. Pepto's author context, third-party spelling, script, and page markup remain intact. No external page dependency or artwork gallery is included.
+colodore.html is Pepto's supplied archived https://www.colodore.com/ page, captured July 24, 2026. It is preserved byte-for-byte, including its existing archive header, spelling, comments, and markup. No external gallery or page dependency is included.
 
-This directory is local source/reference material for the Canvas port, not a native runtime resource or browser package file. The source has no explicit license grant in the supplied HTML; the project's GPL-2.0-or-later grant does not relabel it. [The provenance record](../../docs/PROVENANCE.md) and [source manifest](../../docs/COLODORE_SOURCE_MANIFEST.json) record its role and hash.
+The file is test/reference material, not a native runtime resource or browser package file. No explicit license grant was found in the supplied HTML; the project GPL grant does not relabel it. [Provenance](../../docs/PROVENANCE.md#original-colodore-material) and [the source manifest](../../docs/COLODORE_SOURCE_MANIFEST.json) record its role, source spans, and hash.
 
-The archived page does not run standalone: its relative jQuery, slider, Bootstrap, FileSaver, and images.js dependencies are absent. Story 2 will supply an isolated original-renderer oracle without fetching those dependencies or executing page startup. Do not edit this fixture to make it behave like the new library.
+Verification/Browser/original-oracle.js runs the unchanged inline renderer in an isolated realm, supplies its Canvas elements/ready shim, and bypasses page startup. The page is not standalone because relative jQuery/slider/Bootstrap/FileSaver/images.js files are absent. Do not edit the fixture to make it behave like the new library. [Testing](../../docs/TESTING.md#canvas-source-and-historical-checks) documents the oracle gates.
