@@ -4,6 +4,8 @@
 
 ### Added
 
+- Import results now report whether their source colors were canonical, recognized from a verified palette, or inferred. Accepted images retain their preparation and current assignments for reopening review.
+
 - The verified source palette catalog now includes the canonical Pepto/Colodore defaults.
 
 - Added the shared source palette from 54307.png, 9995178.png, and 233012.png. These images and their color subsets now reuse the confirmed assignments.

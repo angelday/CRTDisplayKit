@@ -7,7 +7,12 @@ import {KNOWN_PALETTE_DATA} from "./known-palette-data.js";
 // Every visible color must belong to a profile. Multiple covering profiles
 // must agree on all used identities; partial matches never reserve targets.
 export function recognizeKnownPalette(colors, available, palettes = KNOWN_PALETTE_DATA) {
+  return matchKnownPalette(colors, available, palettes)?.targets ?? null;
+}
+
+export function matchKnownPalette(colors, available, palettes = KNOWN_PALETTE_DATA) {
   if (colors.length === 0) return null;
+  const ids = [];
   let agreed = null;
 
   for (const palette of palettes) {
@@ -17,11 +22,12 @@ export function recognizeKnownPalette(colors, available, palettes = KNOWN_PALETT
     if (new Set(targets).size !== targets.length) return null;
     if (agreed && targets.some((target, index) => target !== agreed[index])) return null;
     agreed = targets;
+    ids.push(palette.id);
   }
 
   if (!agreed) return null;
   const permitted = new Set(available);
-  return agreed.every(target => permitted.has(target)) ? agreed : null;
+  return agreed.every(target => permitted.has(target)) ? {targets: agreed, paletteIDs: ids.sort()} : null;
 }
 
 // Associate decoder RGB with an indexed PNG's original RGB declarations using
@@ -44,7 +50,11 @@ export function associateDeclaredColors(colors, palette) {
 }
 
 export function recognizeDeclaredPalette(colors, metadata) {
+  return matchDeclaredPalette(colors, metadata)?.targets ?? null;
+}
+
+export function matchDeclaredPalette(colors, metadata) {
   if (!metadata?.isIndexed || !metadata.palette) return null;
   const declared = associateDeclaredColors(colors, metadata.palette);
-  return declared ? recognizeKnownPalette(declared, Array.from({length: 16}, (_, i) => i)) : null;
+  return declared ? matchKnownPalette(declared, Array.from({length: 16}, (_, i) => i)) : null;
 }

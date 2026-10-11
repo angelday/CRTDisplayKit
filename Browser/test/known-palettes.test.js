@@ -131,3 +131,40 @@ test("pepto-default is the public canonical palette and retains the canonical fa
   assert.equal(prepared.status, "alreadyCanonical");
   assert.deepEqual([...prepared.accept().indexedImage.indices], targets);
 });
+
+
+test("recognition describes the actual proposal and survives editable accepted snapshots", () => {
+  const source = {r: 198, g: 146, b: 50};
+  const prepared = prepareImageImport({width: 1, height: 1, rgba: Uint8Array.of(198, 146, 50, 255)});
+  assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: ["hawkeye"]});
+  assert.ok(Object.isFrozen(prepared.sourcePaletteRecognition));
+  assert.ok(Object.isFrozen(prepared.sourcePaletteRecognition.paletteIDs));
+  const original = prepared.accept();
+  assert.equal(original.preparedImport, prepared);
+  assert.equal(original.usesProposedMapping, true);
+  const state = prepared.makeMappingState();
+  state.assign(source, 1);
+  const edited = prepared.accept(state);
+  assert.equal(edited.preparedImport, prepared);
+  assert.equal(edited.usesProposedMapping, false);
+  assert.equal(edited.sourcePaletteRecognition, prepared.sourcePaletteRecognition);
+  const current = edited.preparedImport.makeMappingState();
+  current.replaceMappings(edited.acceptedMappings);
+  assert.deepEqual([...edited.preparedImport.accept(current).indexedImage.indices], [1]);
+  state.resetToInitialMappings();
+  assert.equal(prepared.accept(state).usesProposedMapping, true);
+  const inferred = prepareImageImport({width: 1, height: 1, rgba: Uint8Array.of(1, 2, 3, 255)});
+  assert.deepEqual(inferred.sourcePaletteRecognition, {kind: "inferred", isRecognized: false, paletteIDs: []});
+  const canonical = prepareImageImport({width: 1, height: 1, rgba: Uint8Array.of(0, 0, 0, 255)});
+  assert.deepEqual(canonical.sourcePaletteRecognition, {kind: "canonical", isRecognized: true, paletteIDs: []});
+});
+
+test("indexed decoder association reports a verified profile without trusting arbitrary declarations", () => {
+  const record = JSON.parse(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/armalyte.json", root)));
+  const metadata = readPNGMetadata(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + record.source, root)));
+  const rgba = Uint8Array.from(record.mappings.flatMap(row => [Math.min(255, row.sourceColor.r + 1), Math.min(255, row.sourceColor.g + 1), Math.min(255, row.sourceColor.b + 1), 255]));
+  const prepared = prepareImageImport({width: record.mappings.length, height: 1, rgba}, {metadata});
+  assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: ["armalyte"]});
+  const unrelated = prepareImageImport({width: 1, height: 1, rgba: Uint8Array.of(40, 3, 7, 255)}, {metadata});
+  assert.equal(unrelated.sourcePaletteRecognition.kind, "inferred");
+});

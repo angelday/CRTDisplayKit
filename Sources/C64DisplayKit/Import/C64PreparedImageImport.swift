@@ -107,6 +107,7 @@ public struct C64PreparedImageImport: Equatable, Sendable {
     public let sourceColors: [C64RGBColor]
     public let status: C64PreparedImageImportStatus
     public let mappingProposal: C64PaletteMappingProposal
+    public let sourcePaletteRecognition: C64SourcePaletteRecognition
     private let canonicalIndices: [UInt8]?
 
     public var sourceColorCount: Int { sourceColors.count }
@@ -118,9 +119,11 @@ public struct C64PreparedImageImport: Equatable, Sendable {
 
     fileprivate init(sourceImage: C64DecodedRGBAImage, pngMetadata: C64PNGMetadata?,
                      sourceColors: [C64RGBColor], status: C64PreparedImageImportStatus,
-                     mappingProposal: C64PaletteMappingProposal, canonicalIndices: [UInt8]?) {
+                     mappingProposal: C64PaletteMappingProposal, canonicalIndices: [UInt8]?,
+                     sourcePaletteRecognition: C64SourcePaletteRecognition) {
         self.sourceImage = sourceImage; self.pngMetadata = pngMetadata; self.sourceColors = sourceColors
         self.status = status; self.mappingProposal = mappingProposal; self.canonicalIndices = canonicalIndices
+        self.sourcePaletteRecognition = sourcePaletteRecognition
     }
 }
 
@@ -149,15 +152,19 @@ public enum C64ImageImportPreparation {
         let canonical = C64ImageImportAnalyzer.canonicalPalette
         let canonicalLookup = Dictionary(uniqueKeysWithValues: canonical.enumerated().map { ($0.element, UInt8($0.offset)) })
         let isCanonical = ordered.allSatisfy { canonicalLookup[$0] != nil }
+        let known = isCanonical ? nil : (C64KnownPalettes.match(for: ordered, metadata: metadata)
+            ?? C64KnownPalettes.match(for: ordered, targetIndices: Array(UInt8(0)...UInt8(15))))
+        let recognition: C64SourcePaletteRecognition = isCanonical ? .canonical
+            : known.map { .known($0.paletteIDs) } ?? .inferred
         let mappings = isCanonical
             ? ordered.map { C64SourceColorMapping(sourceColor: $0, targetIndex: canonicalLookup[$0]!) }
-            : (C64KnownPalettes.mappings(for: ordered, metadata: metadata)
-                ?? C64ImageImportAnalyzer.proposedMappings(for: ordered))
+            : known?.mappings ?? C64ImageImportAnalyzer.proposedMappings(for: ordered)
         let mask = stride(from: 3, to: image.rgba.count, by: 4).map { image.rgba[$0] == 0 }
         let proposal = C64PaletteMappingProposal(width: image.width, height: image.height, rgba: image.rgba,
             sourceColors: ordered, proposedMappings: mappings, transparentPixelMask: mask)
         let indices = isCanonical ? try proposal.acceptedImage().indices : nil
         return C64PreparedImageImport(sourceImage: image, pngMetadata: metadata, sourceColors: ordered,
-            status: isCanonical ? .alreadyCanonical : .needsMapping, mappingProposal: proposal, canonicalIndices: indices)
+            status: isCanonical ? .alreadyCanonical : .needsMapping, mappingProposal: proposal, canonicalIndices: indices,
+            sourcePaletteRecognition: recognition)
     }
 }

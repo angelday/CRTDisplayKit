@@ -27,3 +27,7 @@ Recognized noncanonical imports retain needs-mapping status and their editable p
 ## Verification
 
 [The initial verification record](KNOWN_PALETTES_VERIFICATION.md) covers Hawkeye/Iron Lord; [Armalyte verification](ARMALYTE_PALETTE_VERIFICATION.md) covers the later variant, indexed declarations, and duplicate checks. [Shared capture verification](SHARED_CAPTURE_PALETTE_VERIFICATION.md) records the later sixteen-color profile and its three PNG fixtures. These records separate automated checks from user-owned visual acceptance. [Default palette verification](PEPTO_DEFAULT_PALETTE_VERIFICATION.md) covers the canonical catalog entry and its existing fast path. Existing frozen import baselines and rendering thresholds remain unchanged.
+
+## Public Recognition Result
+
+Prepared/accepted sourcePaletteRecognition exposes the actual matching result to consumers; accepted preparedImport and usesProposedMapping support on-demand review without decoding or losing edits. [Recognition API](SOURCE_PALETTE_RECOGNITION.md) documents these additive fields. The existing needs-mapping status continues to describe noncanonical source RGB, not whether a consumer must show a dialog.

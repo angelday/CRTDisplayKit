@@ -62,7 +62,15 @@ try {
               const prepared = await api.preparePNG(Uint8Array.from(bytes));
               const expected = new Map(record.mappings.map(row => [key(row.sourceColor), row.expectedTargetIndex]));
               require(prepared.proposedMappings.length === expected.size && prepared.proposedMappings.every(m => expected.get(key(m.sourceColor)) === m.targetIndex), name + " exact assignments");
+              require(prepared.sourcePaletteRecognition.isRecognized, name + " recognized provenance");
               const accepted = prepared.accept(), source = prepared.sourceImage.rgba;
+              require(accepted.preparedImport === prepared && accepted.usesProposedMapping, name + " retained source and original mapping");
+              const edited = prepared.makeMappingState();
+              const first = prepared.sourceColors[0];
+              const originalTarget = prepared.proposedMappings.find(m => key(m.sourceColor) === key(first)).targetIndex;
+              edited.assign(first, (originalTarget + 1) % 16);
+              const reviewed = prepared.accept(edited);
+              require(!reviewed.usesProposedMapping && reviewed.sourcePaletteRecognition === prepared.sourcePaletteRecognition, name + " edited mapping provenance");
               const indices = new Uint8Array(source.length / 4);
               for (let i = 0; i < indices.length; i++) indices[i] = expected.get([source[i * 4], source[i * 4 + 1], source[i * 4 + 2]].join(","));
               require(equal(accepted.indexedImage.indices, indices), name + " every accepted pixel");

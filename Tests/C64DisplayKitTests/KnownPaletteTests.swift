@@ -150,4 +150,41 @@ final class KnownPaletteTests: XCTestCase {
         XCTAssertEqual(try prepared.accept().indexedImage.indices, Array(UInt8(0)...UInt8(15)))
     }
 
+
+    func testRecognitionTracksProposalAndRetainsOriginalPreparationForReview() throws {
+        let color = C64RGBColor(r: 198, g: 146, b: 50)
+        let prepared = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 1, height: 1, rgba: [198, 146, 50, 255]))
+        XCTAssertEqual(prepared.sourcePaletteRecognition.kind, .known)
+        XCTAssertEqual(prepared.sourcePaletteRecognition.paletteIDs, ["hawkeye"])
+        XCTAssertTrue(prepared.sourcePaletteRecognition.isRecognized)
+        let original = try prepared.accept()
+        XCTAssertEqual(original.preparedImport, prepared)
+        XCTAssertTrue(original.usesProposedMapping)
+        var state = try prepared.makeMappingState()
+        try state.assign(color, to: 1)
+        let edited = try prepared.accept(using: state)
+        XCTAssertFalse(edited.usesProposedMapping)
+        XCTAssertEqual(edited.preparedImport, prepared)
+        XCTAssertEqual(edited.sourcePaletteRecognition, prepared.sourcePaletteRecognition)
+        let current = try C64PaletteMappingState(sourceColors: edited.sourceColors, mappings: edited.acceptedMappings)
+        XCTAssertEqual(try edited.preparedImport.accept(using: current).indexedImage.indices, [1])
+        state.resetToInitialMappings()
+        XCTAssertTrue(try prepared.accept(using: state).usesProposedMapping)
+        let inferred = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 1, height: 1, rgba: [1, 2, 3, 255]))
+        XCTAssertEqual(inferred.sourcePaletteRecognition.kind, .inferred)
+        XCTAssertFalse(inferred.sourcePaletteRecognition.isRecognized)
+        let canonical = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 1, height: 1, rgba: [0, 0, 0, 255]))
+        XCTAssertEqual(canonical.sourcePaletteRecognition.kind, .canonical)
+        XCTAssertTrue(canonical.sourcePaletteRecognition.isRecognized)
+    }
+
+    func testIndexedDecoderRecognitionReportsOnlyTheActualKnownMatch() throws {
+        let (record, directory) = try record("armalyte")
+        let prepared = try C64ImageImportPreparation.prepare(data: Data(contentsOf: directory.appendingPathComponent(record.source)))
+        XCTAssertEqual(prepared.sourcePaletteRecognition.kind, .known)
+        XCTAssertEqual(prepared.sourcePaletteRecognition.paletteIDs, ["armalyte"])
+        let unrelated = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 1, height: 1, rgba: [40, 3, 7, 255]), metadata: prepared.pngMetadata)
+        XCTAssertEqual(unrelated.sourcePaletteRecognition.kind, .inferred)
+    }
+
 }

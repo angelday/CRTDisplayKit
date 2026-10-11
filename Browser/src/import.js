@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Jozsef Schaffer
 // Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
 import {rgbToLab, ciede2000, hungarianAssignment} from "./import/math.js";
-import {recognizeKnownPalette, recognizeDeclaredPalette} from "./import/known-palettes.js";
+import {recognizeKnownPalette, matchKnownPalette, matchDeclaredPalette} from "./import/known-palettes.js";
 import {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError,
   importValueKinds, colorKey, ownColor, fail, byteArray, validateDimensions, validateLimits, validateMappings} from "./import/shared.js";
 export {CANONICAL_PALETTE, CANONICAL_COLOR_NAMES, DEFAULT_IMPORT_LIMITS, C64ImportError};
@@ -144,6 +144,7 @@ class PreparedImageImport {
   get sourceColors() { return preparedStorage.get(this).colors; }
   get sourceColorCount() { return this.sourceColors.length; }
   get status() { return preparedStorage.get(this).status; }
+  get sourcePaletteRecognition() { return preparedStorage.get(this).recognition; }
   get proposedMappings() { return preparedStorage.get(this).mappings; }
   get transparentPixelMask() { return new Uint8Array(preparedStorage.get(this).mask); }
   get hasTransparency() { return preparedStorage.get(this).mask.includes(1); }
@@ -162,7 +163,7 @@ class PreparedImageImport {
       indices[i] = target;
     }
     const mappings = immutableMappings(s.colors.map(sourceColor => ({sourceColor, targetIndex: byColor.get(colorKey(sourceColor))})));
-    return new AcceptedImageImport({...s, mappings, indices});
+    return new AcceptedImageImport({...s, prepared: this, mappings, indices, usesProposedMapping: mappings.every((m, i) => m.targetIndex === s.mappings[i].targetIndex)});
   }
 }
 class AcceptedImageImport {
@@ -170,7 +171,10 @@ class AcceptedImageImport {
   get sourceImage() { return acceptedStorage.get(this).sourceImage; }
   get pngMetadata() { return acceptedStorage.get(this).metadata; }
   get sourceColors() { return acceptedStorage.get(this).colors; }
+  get preparedImport() { return acceptedStorage.get(this).prepared; }
   get acceptedMappings() { return acceptedStorage.get(this).mappings; }
+  get sourcePaletteRecognition() { return acceptedStorage.get(this).recognition; }
+  get usesProposedMapping() { return acceptedStorage.get(this).usesProposedMapping; }
   get indexedImage() { const s = acceptedStorage.get(this); return Object.freeze({width: s.sourceImage.width, height: s.sourceImage.height, indices: new Uint8Array(s.indices)}); }
   get transparentPixelMask() { return new Uint8Array(acceptedStorage.get(this).mask); }
   get hasTransparency() { return acceptedStorage.get(this).mask.includes(1); }
@@ -202,15 +206,17 @@ export function prepareImageImport(input, {metadata = null, diagnosticColorLimit
   if (metadata !== null && !isPNGMetadata(metadata)) fail("preparation", "invalidPNGMetadata");
   const ownedMetadata = metadata;
   const colors = orderSourceColors(scan.colors, ownedMetadata), canonical = colors.every(c => canonicalLookup.has(colorKey(c)));
-  const declared = canonical ? null : recognizeDeclaredPalette(colors, ownedMetadata);
+  const known = canonical ? null : (matchDeclaredPalette(colors, ownedMetadata) ?? matchKnownPalette(colors, targetIndices));
+  const recognition = Object.freeze({kind: canonical ? "canonical" : known ? "known" : "inferred", isRecognized: canonical || known !== null,
+    paletteIDs: Object.freeze(known ? [...known.paletteIDs] : [])});
   const mappings = canonical
     ? immutableMappings(colors.map(sourceColor => ({sourceColor, targetIndex: canonicalLookup.get(colorKey(sourceColor))})))
-    : declared
-      ? immutableMappings(colors.map((sourceColor, i) => ({sourceColor, targetIndex: declared[i]})))
+    : known
+      ? immutableMappings(colors.map((sourceColor, i) => ({sourceColor, targetIndex: known.targets[i]})))
       : proposed(colors);
   const mask = new Uint8Array(raw.width * raw.height);
   for (let i = 0; i < mask.length; i++) mask[i] = raw.rgba[i * 4 + 3] === 0 ? 1 : 0;
-  return new PreparedImageImport({sourceImage, metadata: ownedMetadata, colors, mappings, mask, status: canonical ? "alreadyCanonical" : "needsMapping"});
+  return new PreparedImageImport({sourceImage, metadata: ownedMetadata, colors, mappings, mask, status: canonical ? "alreadyCanonical" : "needsMapping", recognition});
 }
 
 export function evenColumnPairingBias(input) {

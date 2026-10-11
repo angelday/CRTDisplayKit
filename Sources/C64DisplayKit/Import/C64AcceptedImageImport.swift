@@ -6,11 +6,16 @@ import Foundation
 /// A complete, immutable accepted import. Preview, indexed export, and display
 /// all use this validated index plane and the same binary transparency mask.
 public struct C64AcceptedImageImport: Equatable, Sendable {
+    /// Original validated preparation, retained for on-demand review without decoding.
+    public let preparedImport: C64PreparedImageImport
     public let sourceImage: C64DecodedRGBAImage
     public let pngMetadata: C64PNGMetadata?
     public let sourceColors: [C64RGBColor]
     public let acceptedMappings: [C64SourceColorMapping]
     public let transparentPixelMask: [Bool]
+    public let sourcePaletteRecognition: C64SourcePaletteRecognition
+    /// False when accepted targets differ from the initial validated proposal.
+    public let usesProposedMapping: Bool
     private let indices: [UInt8]
 
     public var indexedImage: C64IndexedImage {
@@ -42,9 +47,12 @@ public struct C64AcceptedImageImport: Equatable, Sendable {
     }
 
     fileprivate init(prepared: C64PreparedImageImport, mappings: [C64SourceColorMapping], image: C64IndexedImage) {
+        self.preparedImport = prepared
         self.sourceImage = prepared.sourceImage; self.pngMetadata = prepared.pngMetadata
         self.sourceColors = prepared.sourceColors; self.acceptedMappings = mappings
         self.transparentPixelMask = prepared.transparentPixelMask; self.indices = image.indices
+        self.sourcePaletteRecognition = prepared.sourcePaletteRecognition
+        self.usesProposedMapping = mappings == prepared.mappingProposal.proposedMappings
     }
 }
 

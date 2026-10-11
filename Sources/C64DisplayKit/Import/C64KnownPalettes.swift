@@ -6,12 +6,23 @@ struct C64KnownPalette {
     let mappings: [C64RGBColor: UInt8]
 }
 
+struct C64KnownPaletteMatch {
+    let mappings: [C64SourceColorMapping]
+    let paletteIDs: [String]
+}
+
 enum C64KnownPalettes {
     // Require complete coverage of the visible palette and agreement across
     // all covering profiles. Caller-reserved targets remain authoritative.
     static func mappings(for colors: [C64RGBColor], targetIndices: [UInt8],
                          palettes: [C64KnownPalette] = C64KnownPaletteData.palettes) -> [C64SourceColorMapping]? {
+        match(for: colors, targetIndices: targetIndices, palettes: palettes)?.mappings
+    }
+
+    static func match(for colors: [C64RGBColor], targetIndices: [UInt8],
+                      palettes: [C64KnownPalette] = C64KnownPaletteData.palettes) -> C64KnownPaletteMatch? {
         guard !colors.isEmpty else { return nil }
+        var ids: [String] = []
         var agreed: [UInt8]?
         for palette in palettes {
             let targets = colors.compactMap { palette.mappings[$0] }
@@ -19,9 +30,10 @@ enum C64KnownPalettes {
             guard Set(targets).count == targets.count else { return nil }
             if let previous = agreed, previous != targets { return nil }
             agreed = targets
+            ids.append(palette.id)
         }
         guard let targets = agreed, targets.allSatisfy(Set(targetIndices).contains) else { return nil }
-        return zip(colors, targets).map { C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1) }
+        return C64KnownPaletteMatch(mappings: zip(colors, targets).map { C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1) }, paletteIDs: ids.sorted())
     }
 
     static func associateDeclaredColors(_ colors: [C64RGBColor], palette: [C64RGBColor]) -> [C64RGBColor]? {
@@ -48,10 +60,16 @@ enum C64KnownPalettes {
     // The catalog lookup stays exact against PLTE. Only the association from
     // decoder RGB uses the established bound; it never changes source pixels.
     static func mappings(for colors: [C64RGBColor], metadata: C64PNGMetadata?) -> [C64SourceColorMapping]? {
+        match(for: colors, metadata: metadata)?.mappings
+    }
+
+    static func match(for colors: [C64RGBColor], metadata: C64PNGMetadata?) -> C64KnownPaletteMatch? {
         guard let metadata, metadata.isIndexed, let palette = metadata.palette,
               let declared = associateDeclaredColors(colors, palette: palette),
-              let known = mappings(for: declared, targetIndices: Array(UInt8(0)...UInt8(15))) else { return nil }
-        return zip(colors, known).map { C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1.targetIndex) }
+              let known = match(for: declared, targetIndices: Array(UInt8(0)...UInt8(15))) else { return nil }
+        return C64KnownPaletteMatch(mappings: zip(colors, known.mappings).map {
+            C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1.targetIndex)
+        }, paletteIDs: known.paletteIDs)
     }
 
 }
