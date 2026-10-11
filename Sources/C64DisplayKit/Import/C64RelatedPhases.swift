@@ -8,6 +8,7 @@ public enum C64PhaseRole: Equatable, Sendable { case phaseA, phaseB }
 public enum C64RelatedPhaseError: Error, Equatable {
     case mismatchedDimensions
     case incompatiblePixelFormat
+    case mismatchedPalettes
     case tooManySourceColors(count: Int, maximum: Int)
 }
 
@@ -84,8 +85,47 @@ public enum C64RelatedPhasePreparation {
             return $0.b < $1.b
         }
         return C64PreparedRelatedPhases(phaseA: phaseA, phaseB: phaseB, intent: intent,
-            evenColumnPhase: evenColumnPhase, phaseOnlyColors: phaseOnly)
+            evenColumnPhase: evenColumnPhase, phaseOnlyColors: phaseOnly, matchingPaletteMappings: nil)
     }
+
+    /// Requires identical sets of visible decoded RGB colors. Counts, source order,
+    /// and fully transparent pixels do not affect compatibility. The full shared
+    /// palette supplies one proposal, including colors absent from reconstructed intent.
+    public static func prepareMatchingPalettes(phaseA: C64PreparedImageImport, phaseB: C64PreparedImageImport,
+                                               evenColumnPhase: C64PhaseRole = .phaseB,
+                                               limits: C64ImagePreparationLimits = .default) throws -> C64PreparedRelatedPhases {
+        guard phaseA.sourceImage.width == phaseB.sourceImage.width,
+              phaseA.sourceImage.height == phaseB.sourceImage.height else {
+            throw C64RelatedPhaseError.mismatchedDimensions
+        }
+        guard phaseA.sourceImage.colorSpace == phaseB.sourceImage.colorSpace,
+              phaseA.sourceImage.alphaMode == phaseB.sourceImage.alphaMode else {
+            throw C64RelatedPhaseError.incompatiblePixelFormat
+        }
+        guard Set(phaseA.sourceColors) == Set(phaseB.sourceColors) else {
+            throw C64RelatedPhaseError.mismatchedPalettes
+        }
+        let pair = try prepare(phaseA: phaseA, phaseB: phaseB, evenColumnPhase: evenColumnPhase, limits: limits)
+        let colors = phaseA.sourceColors.sorted {
+            if $0.r != $1.r { return $0.r < $1.r }
+            if $0.g != $1.g { return $0.g < $1.g }
+            return $0.b < $1.b
+        }
+        let rgba = colors.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }
+        let swatch = try C64DecodedRGBAImage(width: colors.count, height: 1, rgba: rgba,
+            colorSpace: phaseA.sourceImage.colorSpace, alphaMode: phaseA.sourceImage.alphaMode)
+        // Indexed decoder association may carry recognition that raw RGB lacks.
+        let metadata = phaseA.sourcePaletteRecognition.kind == .known ? phaseA.pngMetadata
+            : (phaseB.sourcePaletteRecognition.kind == .known ? phaseB.pngMetadata : nil)
+        let shared = try C64ImageImportPreparation.prepare(swatch, metadata: metadata)
+        let lookup = Dictionary(uniqueKeysWithValues: shared.mappingProposal.proposedMappings.map { ($0.sourceColor, $0.targetIndex) })
+        let mappings = pair.intent.sourceColors.map { C64SourceColorMapping(sourceColor: $0, targetIndex: lookup[$0]!) }
+        let intent = try pair.intent.usingSharedProposal(mappings, recognition: shared.sourcePaletteRecognition)
+        return C64PreparedRelatedPhases(phaseA: phaseA, phaseB: phaseB, intent: intent,
+            evenColumnPhase: evenColumnPhase, phaseOnlyColors: pair.phaseOnlyColors,
+            matchingPaletteMappings: shared.mappingProposal.proposedMappings)
+    }
+
 }
 
 public struct C64PreparedRelatedPhases: Equatable, Sendable {
@@ -95,6 +135,7 @@ public struct C64PreparedRelatedPhases: Equatable, Sendable {
     public let evenColumnPhase: C64PhaseRole
     /// Stable RGB order, independent of phase proposals and input phase order.
     public let phaseOnlyColors: [C64RGBColor]
+    let matchingPaletteMappings: [C64SourceColorMapping]?
 
     public func accept() throws -> C64AcceptedRelatedPhases { try accept(using: intent.makeMappingState()) }
 
@@ -102,7 +143,13 @@ public struct C64PreparedRelatedPhases: Equatable, Sendable {
     /// never rematched separately and never allowed to collapse onto an intent target.
     public func accept(using state: C64PaletteMappingState) throws -> C64AcceptedRelatedPhases {
         let acceptedIntent = try intent.accept(using: state)
-        let extraMappings = C64ImageImportAnalyzer.proposedMappings(for: phaseOnlyColors, targetIndices: acceptedIntent.unusedCanonicalIndices)
+        let preferred = matchingPaletteMappings?.filter { phaseOnlyColors.contains($0.sourceColor) }
+        let extraMappings: [C64SourceColorMapping]
+        if let preferred, preferred.allSatisfy({ acceptedIntent.unusedCanonicalIndices.contains($0.targetIndex) }) {
+            extraMappings = preferred
+        } else {
+            extraMappings = C64ImageImportAnalyzer.proposedMappings(for: phaseOnlyColors, targetIndices: acceptedIntent.unusedCanonicalIndices)
+        }
         let shared = acceptedIntent.acceptedMappings + extraMappings
         let byColor = Dictionary(uniqueKeysWithValues: shared.map { ($0.sourceColor, $0.targetIndex) })
         func acceptPhase(_ phase: C64PreparedImageImport) throws -> C64AcceptedImageImport {

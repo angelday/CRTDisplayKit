@@ -192,4 +192,97 @@ final class RelatedPhaseTests: XCTestCase {
         XCTAssertEqual(result.phaseA.indexedImage.indices, [2, 2, 2])
         XCTAssertEqual(result.phaseB.indexedImage.indices, [6, 6, 6])
     }
+
+    func testMatchingPalettesIgnoreColorOrderCountsAndClearPixels() throws {
+        let red = pixel(C64ImageImportAnalyzer.canonicalPalette[2])
+        let blue = pixel(C64ImageImportAnalyzer.canonicalPalette[6])
+        let clear: [UInt8] = [0, 0, 0, 0]
+        let a = try prepared(red + red + blue + clear)
+        let b = try prepared(blue + clear + red + blue)
+        XCTAssertNotEqual(a.sourceColors, b.sourceColors)
+        let result = try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: a, phaseB: b).accept()
+        XCTAssertEqual(result.phaseA.indexedImage.indices, [2, 2, 6, 0])
+        XCTAssertEqual(result.phaseB.indexedImage.indices, [6, 0, 2, 6])
+        XCTAssertEqual(result.phaseA.transparentPixelMask, [false, false, false, true])
+        XCTAssertEqual(result.phaseB.transparentPixelMask, [false, true, false, false])
+        XCTAssertEqual(result.intent.indexedImage.indices, [6, 2, 2, 0])
+    }
+
+    func testMatchingPalettesRejectSubsetsAndOneLevelRGBDifferences() throws {
+        let red = pixel(C64ImageImportAnalyzer.canonicalPalette[2])
+        let white = pixel(C64ImageImportAnalyzer.canonicalPalette[1])
+        let a = try prepared(red + white)
+        let subset = try prepared(red + red)
+        var changedRed = red
+        changedRed[0] += 1
+        let changed = try prepared(changedRed + white)
+        for b in [subset, changed] {
+            XCTAssertThrowsError(try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: a, phaseB: b)) {
+                XCTAssertEqual($0 as? C64RelatedPhaseError, .mismatchedPalettes)
+            }
+        }
+        // The established permissive data API remains available to other consumers.
+        XCTAssertNoThrow(try C64RelatedPhasePreparation.prepare(phaseA: a, phaseB: subset))
+    }
+
+    func testMatchingPalettesUseFullPaletteWhenIntentDropsColors() throws {
+        let palette = C64ImageImportAnalyzer.canonicalPalette
+        let a = try prepared(palette.flatMap(pixel))
+        let b = try prepared((Array(palette.dropFirst()) + [palette[0]]).flatMap(pixel))
+        let pair = try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: a, phaseB: b)
+        let result = try pair.accept()
+        XCTAssertEqual(result.intent.usedCanonicalIndices, [1, 3, 5, 7, 9, 11, 13, 15])
+        XCTAssertEqual(result.phaseA.indexedImage.indices, Array(UInt8(0)...UInt8(15)))
+        XCTAssertEqual(result.phaseB.indexedImage.indices, Array(UInt8(1)...UInt8(15)) + [0])
+        XCTAssertEqual(result.intent.sourcePaletteRecognition.kind, .canonical)
+        XCTAssertTrue(result.intent.usesProposedMapping)
+        let reversed = try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: b, phaseB: a, evenColumnPhase: .phaseA).accept()
+        XCTAssertEqual(result.intent, reversed.intent)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: result.sharedMappings.map { ($0.sourceColor, $0.targetIndex) }), Dictionary(uniqueKeysWithValues: reversed.sharedMappings.map { ($0.sourceColor, $0.targetIndex) }))
+        var state = try pair.intent.makeMappingState()
+        try state.assign(state.sourceColors[0], to: 0)
+        let edited = try pair.accept(using: state)
+        XCTAssertEqual(Set(edited.sharedMappings.map(\.targetIndex)).count, 16)
+        let assignments = Dictionary(uniqueKeysWithValues: edited.sharedMappings.map { ($0.sourceColor, $0.targetIndex) })
+        for image in [edited.intent, edited.phaseA, edited.phaseB] {
+            XCTAssertTrue(image.acceptedMappings.allSatisfy { assignments[$0.sourceColor] == $0.targetIndex })
+            XCTAssertEqual(try image.indexedPNGData(), try C64IndexedPNGEncoder.encode(image.indexedImage, transparentPixels: image.transparentPixelMask))
+        }
+    }
+
+    func testMatchingUnknownPalettesShareOneFullProposal() throws {
+        let red = pixel(C64RGBColor(r: 124, g: 45, b: 52))
+        let white = pixel(C64RGBColor(r: 248, g: 248, b: 248))
+        let a = try prepared(red + white), b = try prepared(white + red)
+        let expected = try a.accept()
+        let result = try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: a, phaseB: b).accept()
+        XCTAssertEqual(result.intent.sourcePaletteRecognition.kind, .inferred)
+        let targets = Dictionary(uniqueKeysWithValues: expected.acceptedMappings.map { ($0.sourceColor, $0.targetIndex) })
+        for image in [result.intent, result.phaseA, result.phaseB] {
+            XCTAssertTrue(image.acceptedMappings.allSatisfy { targets[$0.sourceColor] == $0.targetIndex })
+        }
+    }
+
+    func testMatchingIndexedKnownPaletteRetainsDecoderRecognition() throws {
+        let recordURL = try XCTUnwrap(Bundle.module.url(forResource: "armalyte", withExtension: "json", subdirectory: "Resources/PaletteMappings"))
+        let record = try JSONSerialization.jsonObject(with: Data(contentsOf: recordURL)) as! [String: Any]
+        let data = try Data(contentsOf: recordURL.deletingLastPathComponent().appendingPathComponent(record["source"] as! String))
+        let phase = try C64ImageImportPreparation.prepare(data: data)
+        let result = try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: phase, phaseB: phase).accept()
+        XCTAssertEqual(result.intent.sourcePaletteRecognition.kind, .known)
+        XCTAssertEqual(result.phaseA.indexedImage, try phase.accept().indexedImage)
+        XCTAssertEqual(result.phaseB.indexedImage, result.phaseA.indexedImage)
+        XCTAssertEqual(result.intent.indexedImage, result.phaseA.indexedImage)
+    }
+
+    func testMatchingPalettesKeepGeometryAndLimitChecks() throws {
+        let red = pixel(C64ImageImportAnalyzer.canonicalPalette[2])
+        let a = try prepared(red + red), short = try prepared(red)
+        XCTAssertThrowsError(try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: a, phaseB: short)) {
+            XCTAssertEqual($0 as? C64RelatedPhaseError, .mismatchedDimensions)
+        }
+        XCTAssertThrowsError(try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: a, phaseB: a,
+            limits: C64ImagePreparationLimits(maximumPixelCount: 1)))
+    }
+
 }

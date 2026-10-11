@@ -125,6 +125,19 @@ public struct C64PreparedImageImport: Equatable, Sendable {
         self.status = status; self.mappingProposal = mappingProposal; self.canonicalIndices = canonicalIndices
         self.sourcePaletteRecognition = sourcePaletteRecognition
     }
+
+    /// Retains pixels/metadata while deriving a proposal from a validated shared palette.
+    func usingSharedProposal(_ mappings: [C64SourceColorMapping], recognition: C64SourcePaletteRecognition) throws -> C64PreparedImageImport {
+        let proposal = C64PaletteMappingProposal(width: sourceImage.width, height: sourceImage.height,
+            rgba: sourceImage.rgba, sourceColors: sourceColors, proposedMappings: mappings,
+            transparentPixelMask: transparentPixelMask)
+        let image = try proposal.indexedImage(applying: mappings)
+        return C64PreparedImageImport(sourceImage: sourceImage, pngMetadata: pngMetadata,
+            sourceColors: sourceColors, status: status, mappingProposal: proposal,
+            canonicalIndices: status == .alreadyCanonical ? image.indices : nil,
+            sourcePaletteRecognition: recognition)
+    }
+
 }
 
 public enum C64ImageImportPreparation {

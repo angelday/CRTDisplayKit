@@ -4,6 +4,8 @@
 
 ### Added
 
+- Native related-phase imports can now require exactly matching visible source colors with prepareMatchingPalettes. One proposal from the complete shared palette supplies colors for intent and both phases; mismatched sets report a structured error.
+
 - Import results now report whether their source colors were canonical, recognized from a verified palette, or inferred. Accepted images retain their preparation and current assignments for reopening review.
 
 - The verified source palette catalog now includes the canonical Pepto/Colodore defaults.
