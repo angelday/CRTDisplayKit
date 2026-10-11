@@ -7,7 +7,7 @@ import {readFileSync, writeFileSync, mkdirSync, copyFileSync, mkdtempSync, rmSyn
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
-import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetadata} from "../src/import.js";
+import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetadata, CANONICAL_PALETTE} from "../src/import.js";
 import {recognizeKnownPalette, recognizeDeclaredPalette, associateDeclaredColors} from "../src/import/known-palettes.js";
 import {KNOWN_PALETTE_DATA} from "../src/import/known-palette-data.js";
 
@@ -30,7 +30,7 @@ test("known palettes retain identities for every nonempty subset and reversed or
 });
 
 test("stored full-image expectations are independent of the old observed assignments", () => {
-  for (const name of ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012"]) {
+  for (const name of ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default"]) {
     const record = JSON.parse(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + name + ".json", root)));
     assert.deepEqual(proposeMappings(record.mappings.map(row => row.sourceColor)).map(m => m.targetIndex), record.mappings.map(row => row.expectedTargetIndex));
   }
@@ -118,4 +118,16 @@ test("catalog generation rejects a redundant subset profile", () => {
   } finally {
     rmSync(directory, {recursive: true, force: true});
   }
+});
+
+
+test("pepto-default is the public canonical palette and retains the canonical fast path", () => {
+  const profile = KNOWN_PALETTE_DATA.find(p => p.id === "pepto-default");
+  assert.ok(profile);
+  const ordered = [...profile.entries].sort((a, b) => a[1] - b[1]);
+  assert.deepEqual(ordered.map(([rgb]) => color(rgb)), CANONICAL_PALETTE);
+  const rgba = Uint8Array.from(CANONICAL_PALETTE.flatMap(c => [c.r, c.g, c.b, 255]));
+  const prepared = prepareImageImport({width: 16, height: 1, rgba});
+  assert.equal(prepared.status, "alreadyCanonical");
+  assert.deepEqual([...prepared.accept().indexedImage.indices], targets);
 });

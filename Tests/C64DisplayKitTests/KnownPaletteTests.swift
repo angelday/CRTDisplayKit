@@ -27,7 +27,7 @@ final class KnownPaletteTests: XCTestCase {
     }
 
     func testRealPNGFixturesUseConfirmedMappingsForEveryPixel() throws {
-        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012"] {
+        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default"] {
             let (record, directory) = try record(name)
             let bytes = try Data(contentsOf: directory.appendingPathComponent(record.source))
             let prepared = try C64ImageImportPreparation.prepare(data: bytes)
@@ -137,6 +137,17 @@ final class KnownPaletteTests: XCTestCase {
         XCTAssertNil(C64KnownPalettes.associateDeclaredColors([C64RGBColor(r: 1, g: 0, b: 0)], palette: [black, C64RGBColor(r: 2, g: 0, b: 0)]))
         XCTAssertNil(C64KnownPalettes.associateDeclaredColors([black, C64RGBColor(r: 1, g: 0, b: 0)], palette: [black]))
         XCTAssertEqual(C64KnownPalettes.associateDeclaredColors([black], palette: [black, black]), [black])
+    }
+
+
+    func testNamedDefaultMatchesPublicCanonicalPaletteAndFastPath() throws {
+        let profile = try XCTUnwrap(C64KnownPaletteData.palettes.first { $0.id == "pepto-default" })
+        let expected = Dictionary(uniqueKeysWithValues: C64ImageImportAnalyzer.canonicalPalette.enumerated().map { ($0.element, UInt8($0.offset)) })
+        XCTAssertEqual(profile.mappings, expected)
+        let rgba = C64ImageImportAnalyzer.canonicalPalette.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }
+        let prepared = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 16, height: 1, rgba: rgba))
+        XCTAssertEqual(prepared.status, .alreadyCanonical)
+        XCTAssertEqual(try prepared.accept().indexedImage.indices, Array(UInt8(0)...UInt8(15)))
     }
 
 }

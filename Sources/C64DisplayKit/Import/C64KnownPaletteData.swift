@@ -75,5 +75,23 @@ enum C64KnownPaletteData {
             C64RGBColor(r: 203, g: 204, b: 124): 7,
             C64RGBColor(r: 255, g: 255, b: 255): 1,
         ]),
+        C64KnownPalette(id: "pepto-default", mappings: [
+            C64RGBColor(r: 0, g: 0, b: 0): 0,
+            C64RGBColor(r: 255, g: 255, b: 255): 1,
+            C64RGBColor(r: 129, g: 51, b: 56): 2,
+            C64RGBColor(r: 117, g: 206, b: 200): 3,
+            C64RGBColor(r: 142, g: 60, b: 151): 4,
+            C64RGBColor(r: 86, g: 172, b: 77): 5,
+            C64RGBColor(r: 46, g: 44, b: 155): 6,
+            C64RGBColor(r: 237, g: 241, b: 113): 7,
+            C64RGBColor(r: 142, g: 80, b: 41): 8,
+            C64RGBColor(r: 85, g: 56, b: 0): 9,
+            C64RGBColor(r: 196, g: 108, b: 113): 10,
+            C64RGBColor(r: 74, g: 74, b: 74): 11,
+            C64RGBColor(r: 123, g: 123, b: 123): 12,
+            C64RGBColor(r: 169, g: 255, b: 159): 13,
+            C64RGBColor(r: 112, g: 109, b: 235): 14,
+            C64RGBColor(r: 178, g: 178, b: 178): 15,
+        ]),
     ]
 }

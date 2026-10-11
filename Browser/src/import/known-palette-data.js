@@ -86,4 +86,25 @@ export const KNOWN_PALETTE_DATA = Object.freeze([
       Object.freeze([0xffffff, 1]),
     ])
   }),
+  Object.freeze({
+    id: "pepto-default",
+    entries: Object.freeze([
+      Object.freeze([0x000000, 0]),
+      Object.freeze([0xffffff, 1]),
+      Object.freeze([0x813338, 2]),
+      Object.freeze([0x75cec8, 3]),
+      Object.freeze([0x8e3c97, 4]),
+      Object.freeze([0x56ac4d, 5]),
+      Object.freeze([0x2e2c9b, 6]),
+      Object.freeze([0xedf171, 7]),
+      Object.freeze([0x8e5029, 8]),
+      Object.freeze([0x553800, 9]),
+      Object.freeze([0xc46c71, 10]),
+      Object.freeze([0x4a4a4a, 11]),
+      Object.freeze([0x7b7b7b, 12]),
+      Object.freeze([0xa9ff9f, 13]),
+      Object.freeze([0x706deb, 14]),
+      Object.freeze([0xb2b2b2, 15]),
+    ])
+  }),
 ]);

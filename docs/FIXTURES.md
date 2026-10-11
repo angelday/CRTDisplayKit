@@ -34,8 +34,9 @@ The golden captures use explicit settings: brightness 50, contrast 100, saturati
 | 54307.png | User-supplied capture, 384x272 | Image title, artist, original URL, and license terms were not supplied |
 | 9995178.png | User-supplied capture, 384x272 | Image title, artist, original URL, and license terms were not supplied |
 | 233012.png | User-supplied capture, 384x272 | Image title, artist, original URL, and license terms were not supplied |
+| pepto-default.png | Generated canonical sixteen-color swatch, 16x1 | Project-owned synthetic data, encoded with the public indexed PNG encoder |
 
-129117.png remains in `Tests/C64DisplayKitTests/Resources/ImportPNGs/`. Both Iron Lord PNGs now share `Tests/C64DisplayKitTests/Resources/PaletteMappings/` with the user-supplied Hawkeye, Armalyte, and three shared-capture PNGs and their observed/expected mapping records. [Known palettes](KNOWN_PALETTES.md) documents the catalog; the palette tests assert confirmed assignments and every accepted pixel for all seven images. The original import test also checks 3x output geometry. It does not compare them against Pepto captures. No author/license text chunks were present in these PNGs.
+129117.png remains in `Tests/C64DisplayKitTests/Resources/ImportPNGs/`. Both Iron Lord PNGs now share `Tests/C64DisplayKitTests/Resources/PaletteMappings/` with the user-supplied Hawkeye, Armalyte, and three shared-capture PNGs and their observed/expected mapping records. [Known palettes](KNOWN_PALETTES.md) documents the catalog; the palette tests assert confirmed assignments and every accepted pixel for all eight images. The original import test also checks 3x output geometry. It does not compare them against Pepto captures. No author/license text chunks were present in these PNGs.
 
 ## Permission Record
 

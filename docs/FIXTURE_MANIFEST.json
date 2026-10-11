@@ -350,6 +350,18 @@
       "bytes": 13344,
       "width": 384,
       "height": 272
+    },
+    {
+      "sourcePath": "Generated from public canonical palette via C64DisplayKit indexed PNG encoder",
+      "packagePath": "Tests/C64DisplayKitTests/Resources/PaletteMappings/pepto-default.png",
+      "title": "Pepto/Colodore default swatch",
+      "role": "palette-mapping-input",
+      "credit": "Project-owned synthetic data",
+      "sourceStatus": "Generated locally from the existing canonical RGB contract; no third-party artwork added.",
+      "sha256": "82f2d8eb4a5c77da847421a1c56cf8606b2e7ea440db111282f271b89f178b04",
+      "bytes": 134,
+      "width": 16,
+      "height": 1
     }
   ],
   "creditMetadata": {

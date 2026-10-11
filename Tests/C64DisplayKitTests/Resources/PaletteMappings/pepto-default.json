@@ -1,0 +1,149 @@
+{
+  "source": "pepto-default.png",
+  "mappings": [
+    {
+      "sourceColor": {
+        "r": 0,
+        "g": 0,
+        "b": 0
+      },
+      "observedTargetIndex": 0,
+      "expectedTargetIndex": 0
+    },
+    {
+      "sourceColor": {
+        "r": 255,
+        "g": 255,
+        "b": 255
+      },
+      "observedTargetIndex": 1,
+      "expectedTargetIndex": 1
+    },
+    {
+      "sourceColor": {
+        "r": 129,
+        "g": 51,
+        "b": 56
+      },
+      "observedTargetIndex": 2,
+      "expectedTargetIndex": 2
+    },
+    {
+      "sourceColor": {
+        "r": 117,
+        "g": 206,
+        "b": 200
+      },
+      "observedTargetIndex": 3,
+      "expectedTargetIndex": 3
+    },
+    {
+      "sourceColor": {
+        "r": 142,
+        "g": 60,
+        "b": 151
+      },
+      "observedTargetIndex": 4,
+      "expectedTargetIndex": 4
+    },
+    {
+      "sourceColor": {
+        "r": 86,
+        "g": 172,
+        "b": 77
+      },
+      "observedTargetIndex": 5,
+      "expectedTargetIndex": 5
+    },
+    {
+      "sourceColor": {
+        "r": 46,
+        "g": 44,
+        "b": 155
+      },
+      "observedTargetIndex": 6,
+      "expectedTargetIndex": 6
+    },
+    {
+      "sourceColor": {
+        "r": 237,
+        "g": 241,
+        "b": 113
+      },
+      "observedTargetIndex": 7,
+      "expectedTargetIndex": 7
+    },
+    {
+      "sourceColor": {
+        "r": 142,
+        "g": 80,
+        "b": 41
+      },
+      "observedTargetIndex": 8,
+      "expectedTargetIndex": 8
+    },
+    {
+      "sourceColor": {
+        "r": 85,
+        "g": 56,
+        "b": 0
+      },
+      "observedTargetIndex": 9,
+      "expectedTargetIndex": 9
+    },
+    {
+      "sourceColor": {
+        "r": 196,
+        "g": 108,
+        "b": 113
+      },
+      "observedTargetIndex": 10,
+      "expectedTargetIndex": 10
+    },
+    {
+      "sourceColor": {
+        "r": 74,
+        "g": 74,
+        "b": 74
+      },
+      "observedTargetIndex": 11,
+      "expectedTargetIndex": 11
+    },
+    {
+      "sourceColor": {
+        "r": 123,
+        "g": 123,
+        "b": 123
+      },
+      "observedTargetIndex": 12,
+      "expectedTargetIndex": 12
+    },
+    {
+      "sourceColor": {
+        "r": 169,
+        "g": 255,
+        "b": 159
+      },
+      "observedTargetIndex": 13,
+      "expectedTargetIndex": 13
+    },
+    {
+      "sourceColor": {
+        "r": 112,
+        "g": 109,
+        "b": 235
+      },
+      "observedTargetIndex": 14,
+      "expectedTargetIndex": 14
+    },
+    {
+      "sourceColor": {
+        "r": 178,
+        "g": 178,
+        "b": 178
+      },
+      "observedTargetIndex": 15,
+      "expectedTargetIndex": 15
+    }
+  ]
+}

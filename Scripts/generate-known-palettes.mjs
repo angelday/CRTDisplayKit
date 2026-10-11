@@ -28,6 +28,16 @@ for (const palette of catalog.palettes) {
     indices.add(targetIndex);
   }
 }
+// The named default must remain the public canonical palette, not a second
+// independently drifting definition of the default RGB values.
+const defaultPalette = catalog.palettes.find(p => p.id === "pepto-default");
+if (defaultPalette) {
+  assert.equal(defaultPalette.mappings.length, CANONICAL_PALETTE.length);
+  for (const mapping of defaultPalette.mappings) {
+    assert.equal(colorKey(mapping.sourceColor), colorKey(CANONICAL_PALETTE[mapping.targetIndex]), "pepto-default must match canonical RGB values");
+  }
+}
+
 // Redundant full/subset definitions do not add coverage. Shared entries in
 // distinct verified combinations may share existing entries.
 for (const palette of catalog.palettes) {
