@@ -37,7 +37,7 @@ PNG metadata records declarations; it is not proof of valid decoded pixels. Prep
 
 Only sixteen visible colors and binary alpha are supported. Clear pixels are excluded from color counts, partial alpha and an empty visible image fail, and invalid limits/counts/dimensions fail explicitly. Native compatibility decoding is NSImage → TIFF → Core Image → DeviceRGB; the browser uses its own PNG decoder and sRGB Canvas. Equivalent raw data must match through the core, but actual decoder color management can differ.
 
-Accepted results own explicit mappings, indices, and binary masks. Canonical previews and indexed PNGs use the same accepted data. Renderer storage uses index 0 for clear locations; PNG export alone may reserve entry 16 for transparency. Recognition describes the validated source match and remains separate from custom accepted assignments or a consumer's Reviewed UI state. Retained preparations allow review without decoding again. [API guides](../README.md#start-here) describe current-mapping seeding and ownership.
+Accepted results own explicit mappings, indices, and binary masks. Canonical previews and indexed PNGs use the same accepted data. Renderer storage uses index 0 for clear locations; PNG export alone may reserve entry 16 for transparency. Recognition describes the validated source match and remains separate from custom accepted assignments or a consumer's Reviewed UI state. Retained preparations allow review without decoding again. [API guides](../README.md#documentation) describe current-mapping seeding and ownership.
 
 ## Related Phases
 
