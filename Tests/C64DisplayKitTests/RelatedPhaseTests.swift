@@ -264,8 +264,9 @@ final class RelatedPhaseTests: XCTestCase {
     }
 
     func testMatchingIndexedKnownPaletteRetainsDecoderRecognition() throws {
-        let recordURL = try XCTUnwrap(Bundle.module.url(forResource: "armalyte", withExtension: "json", subdirectory: "Resources/PaletteMappings"))
-        let record = try JSONSerialization.jsonObject(with: Data(contentsOf: recordURL)) as! [String: Any]
+        let recordURL = try XCTUnwrap(Bundle.module.url(forResource: "cases", withExtension: "json", subdirectory: "Resources/PaletteMappings"))
+        let cases = try JSONSerialization.jsonObject(with: Data(contentsOf: recordURL)) as! [String: Any]
+        let record = cases["armalyte"] as! [String: Any]
         let data = try Data(contentsOf: recordURL.deletingLastPathComponent().appendingPathComponent(record["source"] as! String))
         let phase = try C64ImageImportPreparation.prepare(data: data)
         let result = try C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA: phase, phaseB: phase).accept()

@@ -14,23 +14,39 @@ final class KnownPaletteTests: XCTestCase {
     }
     private struct Row: Decodable {
         let sourceColor: RGB
-        let observedTargetIndex: UInt8
         let expectedTargetIndex: UInt8
+
+        init(from decoder: Decoder) throws {
+            var values = try decoder.unkeyedContainer()
+            let hex = try values.decode(String.self)
+            guard hex.count == 6, let rgb = UInt32(hex, radix: 16) else {
+                throw DecodingError.dataCorruptedError(in: values, debugDescription: "Expected six hex RGB digits")
+            }
+            sourceColor = RGB(r: UInt8((rgb >> 16) & 255), g: UInt8((rgb >> 8) & 255), b: UInt8(rgb & 255))
+            expectedTargetIndex = try values.decode(UInt8.self)
+        }
     }
     private struct Record: Decodable {
         let source: String
+        let paletteID: String?
         let mappings: [Row]
     }
     private func record(_ name: String) throws -> (Record, URL) {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Resources/PaletteMappings"))
-        return (try JSONDecoder().decode(Record.self, from: Data(contentsOf: url)), url.deletingLastPathComponent())
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "cases", withExtension: "json", subdirectory: "Resources/PaletteMappings"))
+        let cases = try JSONDecoder().decode([String: Record].self, from: Data(contentsOf: url))
+        return (try XCTUnwrap(cases[name]), url.deletingLastPathComponent())
     }
 
     func testRealPNGFixturesUseConfirmedMappingsForEveryPixel() throws {
-        for name in ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default"] {
+        let names = ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default", "aseprite"]
+        for name in names {
             let (record, directory) = try record(name)
             let bytes = try Data(contentsOf: directory.appendingPathComponent(record.source))
             let prepared = try C64ImageImportPreparation.prepare(data: bytes)
+            if let paletteID = record.paletteID {
+                XCTAssertEqual(prepared.sourcePaletteRecognition.kind, .known, name)
+                XCTAssertEqual(prepared.sourcePaletteRecognition.paletteIDs, [paletteID], name)
+            }
             let expected = Dictionary(uniqueKeysWithValues: record.mappings.map { ($0.sourceColor.color, $0.expectedTargetIndex) })
             let actual = Dictionary(uniqueKeysWithValues: prepared.mappingProposal.proposedMappings.map { ($0.sourceColor, $0.targetIndex) })
             if prepared.pngMetadata?.isIndexed != true {
@@ -69,6 +85,24 @@ final class KnownPaletteTests: XCTestCase {
             XCTAssertEqual(accepted.indexedImage.indices, expectedPixels, name)
             let png = try accepted.indexedPNGData()
             XCTAssertTrue(try C64PNGMetadata.read(from: png).declaresCanonicalC64Palette)
+        }
+    }
+
+    func testVICEMonochromeCollisionsNeverClaimUniqueIdentities() throws {
+        for palette in C64KnownPaletteData.palettes where !palette.ambiguousColors.isEmpty {
+            let colors = Set(palette.mappings.keys).union(palette.ambiguousColors).sorted {
+                [$0.r, $0.g, $0.b].lexicographicallyPrecedes([$1.r, $1.g, $1.b])
+            }
+            XCTAssertEqual(colors.count, 9)
+            for mask in 1..<(1 << colors.count) {
+                let selected = colors.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element)
+                if selected.contains(where: { palette.ambiguousColors.contains($0) }) {
+                    XCTAssertNil(C64KnownPalettes.match(for: selected, targetIndices: Array(UInt8(0)...UInt8(15))), palette.id)
+                }
+            }
+            let prepared = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: colors.count, height: 1, rgba: colors.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }))
+            XCTAssertEqual(prepared.sourcePaletteRecognition.kind, .inferred, palette.id)
+            XCTAssertEqual(Set(try prepared.accept().indexedImage.indices).count, 9)
         }
     }
 

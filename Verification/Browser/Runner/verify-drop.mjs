@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Jozsef Schaffer
 
 import assert from "node:assert/strict";
+import {paletteFixture} from "../../palette-fixtures.mjs";
 import { chromium, webkit } from "playwright";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -29,7 +30,7 @@ const excess = await writePNG("seventeen.png", await encodeRenderedPNG({ width: 
 const transparent = await writePNG("transparent.png", await encodeIndexedPNG({ width: 4, height: 1, indices: Uint8Array.of(2, 6, 2, 6) }, { transparentPixels: Uint8Array.of(0, 1, 0, 0) }));
 const invalid = resolve(output, "invalid.png");
 await writeFile(invalid, "not a PNG");
-const armalyteRecord = JSON.parse(await readFile(resolve(root, "Tests/C64DisplayKitTests/Resources/PaletteMappings/armalyte.json")));
+const armalyteRecord = paletteFixture("armalyte");
 const knownBytes = Array.from(await readFile(resolve(root, "Tests/C64DisplayKitTests/Resources/PaletteMappings", armalyteRecord.source)));
 const report = { status: "running", runs: [] };
 const server = createDemoServer();

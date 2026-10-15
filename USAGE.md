@@ -1,218 +1,99 @@
 # C64DisplayKit Swift API And CLI
 
-The library renders canonical C64 color indices through the Colodore display model. Import mapping, rendering, presentation, and file export have separate interfaces.
-
-```text
-decoded RGBA → reviewed/accepted mapping → canonical indices → Colodore output
-```
-
-## Add The Package
-
-For a neighboring checkout, use .package(path: "../C64DisplayKit") and depend on .product(name: "C64DisplayKit", package: "c64displaykit"). Xcode consumers add the local package and link its library product. SwiftPM normalizes the directory's dependency identity to lowercase; the module/product remains C64DisplayKit.
-
-Xcode copies C64DisplayKit_C64DisplayKit.bundle with C64DisplayShaders.metal into the app's resources. The renderer uses Bundle.module; retain that bundle in other deployments. Link the package product instead of duplicate renderer targets or obsolete framework embedding. The package provides decoding/preparation; applications own file selection, review, document composition, and clocks.
-
-## Library Input And Output
-
-```swift
-import C64DisplayKit
-
-let image = C64IndexedImage(width: 320, height: 200, indices: indices)
-let settings = C64DisplaySettings.default
-let renderer = C64DisplayCPUReferenceRenderer()
-let rendered = try renderer.render(image, settings: settings, output: .presentation3x)
-// 900x598 opaque RGBA bytes in rendered.rgba.
-```
-
-Each source pixel is an index from `0...15` in canonical order: black, white, red, cyan, purple, green, blue, yellow, orange, brown, light red, dark gray, gray, light green, light blue, light gray. Dimensions must be positive and the index count must equal `width * height`.
-
-Outputs are `.signalRGB`, `.presentation2x`, `.presentation3x`, `.presentation(scale:)`, and `.squarePixels(scale:)`. For 320x200 input, signal RGB is 320x200, 2x presentation is 600x399, 3x presentation is 900x598, and square-pixel 3x is 960x600. Signal RGB excludes presentation scanlines. Border-inclusive artwork is a larger indexed raster; the renderer does not add an emulator border.
-
-Public defaults are 50 brightness, 100 contrast, 50 saturation, scanlines on, Hanover bars off, chroma subsampling on, delay line on, full-chroma delay, and normal VIC-II revision. Source/target gamma and phase remain Colodore compatibility internals in the normal rendering contract.
-
-## Metal And Reusable Sessions
-
-`C64DisplayMetalRenderer` accepts the same image/settings/output values as the CPU renderer. Its byte-returning `render` call is useful for export and comparisons. `renderTexture` returns a GPU texture without image-object construction:
-
-```swift
-let metal = C64DisplayMetalRenderer()
-let texture = try metal.renderTexture(image, settings: settings, output: .presentation3x)
-```
-
-Callers with a frame loop can use `makeTexture` and `encodeRender(... into:commandBuffer:)`. `makeSession(for:)` keeps index, palette, and intermediate resources alive across draws. `session.update(image:)` accepts a new same-sized indexed image; session rendering accepts new settings and output geometry.
-
-The caller owns synchronization with in-flight GPU work. Do not update resources still being read by the GPU; wait for completion or use a small ring of sessions. The supplied probe demonstrates completion before updating and restoring a session.
-
-Shader source belongs to the package and is compiled when creating a renderer; its pipelines are reused afterward. The normal initializer uses the package bundle. An explicit `libraryBundle` may instead supply a compiled `default.metallib`. Keep the package resource bundle with a deployed consumer. Missing Metal, resource loading, or pipeline creation is reported through the existing backend error path.
-
-## Import And Indexed Export
-
-```swift
-let analysis = try C64ImageImportAnalyzer.analyze(rgba: rgba, width: width, height: height)
-
-switch analysis {
-case .alreadyCanonical(let image):
-    let png = try C64IndexedPNGEncoder.encode(image)
-case .needsMapping(let proposal):
-    let image = try proposal.acceptedImage()
-    let png = try C64IndexedPNGEncoder.encode(image)
-}
-```
-
-The caller may use `proposal.indexedImage(applying:)` for a revised explicit mapping. The low-level analyzer receives decoded pixels; use the prepared-import factory below for package-owned native decoding. Review UI belongs to the consumer. The analyzer accepts at most 16 visible colors and does not silently quantize photographs. Partially transparent pixels are rejected. Fully transparent pixels are outside the canonical index plane; keep their binary mask when exporting with `C64IndexedPNGEncoder.encode(_:transparentPixels:)`. The PNG-only transparency entry is index 16, which never enters the renderer.
+Requires macOS 15+ and a Swift 6.0-compatible toolchain. Add `.package(path: "../C64DisplayKit")` with `.product(name: "C64DisplayKit", package: "c64displaykit")`, or link the local library product in Xcode. Keep `C64DisplayKit_C64DisplayKit.bundle` with deployed consumers; it contains the package-owned Metal shader.
 
 ## Native Prepared Import And Image Adapters
 
 ```swift
+import C64DisplayKit
+
 let prepared = try C64ImageImportPreparation.prepare(data: imageData)
-let source = prepared.sourceImage
-let metadata = prepared.pngMetadata
-let proposedImage = try prepared.mappingProposal.acceptedImage()
-let png = try C64IndexedPNGEncoder.encode(proposedImage,
-                                        transparentPixels: prepared.transparentPixelMask)
+let accepted = try prepared.accept()
+let indexedPNG = try accepted.indexedPNGData()
+let rendered = try C64DisplayCPUReferenceRenderer().render(
+    accepted.indexedImage, output: .presentation3x
+)
 ```
 
-Preparation does not accept a proposal on the reader's behalf. A consumer may show review, accept the existing proposal, or call proposal.indexedImage(applying:) with revised assignments. prepared.status describes exact decoded canonical colors versus needsMapping; metadata declarations remain separate. Both statuses retain their source, proposal, and binary mask. canonicalImage provides the index plane for exact canonical input; makeMappingState and accept provide the editable/accepted APIs below.
+Preparation validates input and proposes a mapping; `accept()` applies it. `status` is `.alreadyCanonical` or `.needsMapping`; both retain source pixels, PNG metadata, proposal, and binary mask. `canonicalImage` is available for canonical input. [Recognition policy](docs/KNOWN_PALETTES.md) is shared with the browser.
 
-For decoded input, construct C64DecodedRGBAImage(width:height:rgba:colorSpace:alphaMode:) and call prepare(_:metadata:diagnosticColorLimit:limits:). Bytes are tightly packed RGBA8, top-row-first, with explicit sRGB/DeviceRGB and straight/premultiplied interpretation. The value checks dimensions, overflow, byte count, and premultiplied validity. The matcher keeps its existing sRGB-based interpretation of supplied bytes, including the compatibility DeviceRGB path; preparation performs no additional color conversion or source resampling.
+For raw input, use `C64DecodedRGBAImage(width:height:rgba:colorSpace:alphaMode:)` and `prepare(_:metadata:diagnosticColorLimit:limits:)`. Bytes are tightly packed, top-row-first RGBA8, tagged sRGB/DeviceRGB and straight/premultiplied; premultiplied RGB must not exceed alpha. Preparation does not resample or apply additional color conversion.
 
-Visible input is limited to sixteen colors. Transparent pixels are excluded from counting and retained in the mask; partial alpha fails. Fully transparent input fails with C64ImagePreparationError.noVisiblePixels, following the existing analyzer rather than the legacy empty-review shortcut. The default diagnostic budget is 256 (minimum sixteen): tooManyColors carries exact(count) or exceeds(budget). This never quantizes input to make it fit.
+| Constraint | Behavior |
+|---|---|
+| Visible colors | At most 16; clear pixels do not count |
+| Alpha | 0 or 255; partial alpha and no visible pixels fail |
+| Geometry | Positive dimensions, exact byte count, checked overflow |
+| Default limits | 16,777,216 pixels; 16,384 per dimension; configurable positive limits |
+| Diagnostic color budget | Default 256, minimum 16; errors distinguish exact counts from an exceeded budget |
 
-C64ImagePreparationLimits defaults to 16,777,216 pixels and 16,384 per dimension; callers can choose positive alternative limits. Invalid limits, byte counts, overflow, oversized images, unreadable data, malformed PNG facts, partial alpha, and empty input have structured errors. A factory returns a complete result or throws. PNG header facts never bypass decoded validation, and oriented source dimensions may differ from declared metadata dimensions.
-
-C64NativeImageConversion.decode(_:) preserves the existing NSImage → TIFF → Core Image → DeviceRGB pipeline once per preparation, including its observed rounding/profile/orientation behavior. The TIFF codec step remains intentional; this is not a new decoder. rgba(from:) accepts CGImage/CIImage; cgImage(from:) and ciImage(from:) construct unscaled native previews, premultiplying straight alpha without modifying source bytes. Finite integral CI extents and valid premultiplied data are required. These native objects stay local; checked Sendable decoded/prepared values can return from Task.detached.
+Failures use structured `C64ImagePreparationError`/`C64ImageImportError` values. Metadata never bypasses pixel validation. The native decoder preserves the compatibility path NSImage → TIFF → Core Image → DeviceRGB, including rounding, profiles, and orientation. `C64NativeImageConversion.rgba(from:)` accepts CGImage/CIImage; `cgImage(from:)` and `ciImage(from:)` create unscaled premultiplied previews. CI extents must be finite integral rectangles. Native image objects stay local; decoded/prepared/accepted data supports checked `Sendable` transfer.
 
 ## Mapping Edits And Accepted Outputs
 
 ```swift
-let prepared = try C64ImageImportPreparation.prepare(data: imageData)
 var mapping = try prepared.makeMappingState()
 try mapping.assign(prepared.sourceColors[0], to: 6)
-let accepted = try prepared.accept(using: mapping)
-let preview = try accepted.canonicalPreview()
-let png = try accepted.indexedPNGData()
-let display = try renderer.render(accepted.indexedImage, output: .presentation3x)
+let edited = try prepared.accept(using: mapping)
+let preview = try edited.canonicalPreview()
+let png = try edited.indexedPNGData()
 ```
 
-C64PaletteMappingState keeps stable sourceColors and authoritative source → canonical-index assignments. assign(_:to:) swaps with an occupied target or exchanges with an unused slot; swap(_:with:) exchanges two sources. replaceMappings(_:) validates a full replacement before any change. resetToInitialMappings() restores its initial state. Invalid edits throw C64ImageImportError and leave the state intact. usedTargetIndices is sorted; unusedTargetIndices preserves row order; targetPaletteIndices and targetPalette derive the full sixteen-slot row. Gestures, selection, hover, and animation belong to the consumer.
+`C64PaletteMappingState` preserves distinct source → index assignments. `assign(_:to:)` swaps occupied targets or exchanges an unused slot; `swap(_:with:)` exchanges sources. `replaceMappings(_:)` validates atomically; `resetToInitialMappings()` restores the proposal. `usedTargetIndices` is sorted; `unusedTargetIndices` retains row order; `targetPaletteIndices`/`targetPalette` expose the sixteen-slot row.
 
-prepared.accept() uses the existing proposal. accept(using:) or accept(mappings:) applies reviewed explicit assignments, retaining exact source identities; there is no nearest-color/default fallback for missing mappings. An accepted result contains the owned original source, PNG facts, accepted mappings, index plane, and mask. Later edits do not change it. Both the state and accepted value have checked Sendable conformance.
+`accept(using:)` and `accept(mappings:)` require a complete valid mapping. Accepted snapshots retain `sourceImage`, `pngMetadata`, `acceptedMappings`, `indexedImage`, and `transparentPixelMask`. Subsequent edits do not alter them. `canonicalPreview()` provides canonical DeviceRGB/premultiplied pixels; `indexedPNGData()` preserves indices and binary transparency. Clear renderer storage uses index 0; PNG export alone may reserve index 16. `usedCanonicalIndices` excludes masked placeholders. Decoded export RGB can reflect native rounding; stored PNG indices/palette/mask remain exact.
 
-canonicalPreview() generates exact unfiltered canonical RGBA in the native DeviceRGB/premultiplied layout, clearing transparent RGB. indexedPNGData() encodes the same plane and mask with the existing canonical encoder. indexedImage supplies the opaque renderer contract, with masked positions stored as canonical black index 0; reserved transparent index 16 belongs only to the exported PNG. usedCanonicalIndices reports visible used targets and excludes masked black placeholders. The RGB pixel decoder may apply the already documented indexed rounding; emitted PNG sample indices/palette/mask remain exact.
+### Recognition And Reopening Review
+
+`sourcePaletteRecognition` reports canonical/known/inferred, agreeing `paletteIDs`, and `isRecognized`. It describes the source match independently of later edits or whether a review dialog is needed. `usesProposedMapping` compares accepted assignments with the proposal; `preparedImport` retains the original preparation.
+
+A fresh `makeMappingState()` starts from the proposal. Reopen an edited result with its current assignments:
+
+```swift
+var current = try C64PaletteMappingState(
+    sourceColors: edited.sourceColors, mappings: edited.acceptedMappings
+)
+let updated = try edited.preparedImport.accept(using: current)
+```
+
+## Library Input And Output
+
+```swift
+let image = C64IndexedImage(width: 320, height: 200, indices: indices)
+let renderer = C64DisplayCPUReferenceRenderer()
+let output = try renderer.render(image, settings: .default, output: .presentation3x)
+```
+
+Each pixel is an index in `0...15`; the count must equal `width * height`. `C64ImageImportAnalyzer.canonicalPalette` and `canonicalColorNames` share this fixed order: black, white, red, cyan, purple, green, blue, yellow, orange, brown, light red, dark gray, gray, light green, light blue, light gray.
+
+| Output | Standard 320x200 input |
+|---|---|
+| `.signalRGB` | 320x200, without presentation scanlines |
+| `.presentation2x` / `.presentation3x` | 600x399 / 900x598 |
+| `.presentation(scale:)` | Integer-scale aspect-correct presentation |
+| `.squarePixels(scale: 3)` | 960x600 |
+
+Output contains opaque `rgba` bytes. Border-inclusive rasters keep their size; rendering adds no border. Defaults are brightness 50, contrast 100, saturation 50, scanlines/chroma subsampling/delay on, Hanover bars off, full-chroma delay, and normal VIC-II revision. Gamma and phase remain model internals in the normal display contract.
+
+### Metal And Reusable Sessions
+
+`C64DisplayMetalRenderer` accepts the same images/settings/outputs. `renderTexture` returns a Metal texture; `makeTexture` and `encodeRender(... into:commandBuffer:)` support caller-owned command buffers. `makeSession(for:)` reuses intermediate resources; `session.update(image:)` requires the same image size.
+
+Callers synchronize in-flight GPU work before updating resources. Shader source is compiled when creating the renderer and pipelines are reused. The default initializer uses the package bundle; `libraryBundle` can supply a compiled `default.metallib`. Missing devices, resources, or pipelines report backend errors. See [the public-product probe](Verification/NativePackageProbe) and [Testing](docs/TESTING.md).
+
+## Import And Indexed Export
+
+For decoded bytes without a retained preparation, use `C64ImageImportAnalyzer.analyze(rgba:width:height:)`. It returns `.alreadyCanonical(image)` or `.needsMapping(proposal)`. Use `proposal.acceptedImage()` or `proposal.indexedImage(applying:)`, then `C64IndexedPNGEncoder.encode(_:transparentPixels:)`; retain the proposal's mask for transparent export.
 
 ## Native PNG Metadata And Source Order
 
-```swift
-let metadata = try C64PNGMetadata.read(from: pngData)
-let encounteredColors = try C64ImageImportAnalyzer.sourceColors(in: rgba)
-let orderedColors = C64SourcePaletteOrdering.orderedColors(encounteredColors, metadata: metadata)
-let mappings = C64ImageImportAnalyzer.proposedMappings(for: orderedColors)
-```
+`C64PNGMetadata.read(from:)` exposes IHDR dimensions/type/interlace, PLTE entries, raw `transparencyBytes`, `indexedPaletteAlpha`, canonical layout, and partial-alpha declarations. `canonicalPaletteLayout` can be `.sixteenColors` or `.sixteenColorsAndTransparency`; a canonical declaration does not establish valid decoded pixels.
 
-This reads facts and proposes a mapping; callers still decode pixels, enforce the sixteen-color limit, validate alpha, and accept or revise the proposal. C64PNGColorType describes grayscale, RGB, indexed, grayscale+alpha, or RGBA without UI labels. Metadata width/height are IHDR declarations, which may differ from an oriented decoded raster. PNG interlaceMethod is unrelated to alternating C64 phases.
+The reader validates bounded chunk structure, ordering, and relevant CRCs, throwing `C64PNGMetadataError`. It does not decode/check IDAT, ignored ancillary contents, or trailing data after IEND. Oriented decoded dimensions can differ from IHDR. PNG interlace is unrelated to laced C64 phases.
 
-palette contains every PLTE entry, including unused entries. transparencyBytes preserves raw tRNS; indexedPaletteAlpha fills omitted indexed entries with 255 and is nil for non-indexed formats. canonicalPaletteLayout is sixteenColors or sixteenColorsAndTransparency when the corresponding canonical declaration is present. declaresCanonicalC64Palette is not a decoded-image validation result; hasPartialPaletteTransparency reports partial declared entries, which may be unused. Pixel analysis remains authoritative for visible colors and alpha.
-
-The reader bounds chunk/header/palette/transparency access and validates metadata CRC/order/shape. It throws C64PNGMetadataError for malformed input. It does not decompress or validate IDAT, validate ignored ancillary contents, or inspect bytes after IEND; successful metadata is not proof of a decodable PNG. Non-PNG input can omit these facts by using try? before calling the native decoder.
-
-Ordering follows indexed PLTE entries using the established squared RGB association limit of 48, retaining encounter-order ties and appending unmatched colors. Truecolor input, including a suggested PLTE, and missing metadata retain encounter order. Ordering never changes RGB values or reduces color count. The extracted utility is native-only at this stage; browser parity is planned separately.
-
-## Shared JSON Configuration
-
-`C64DisplayConfiguration` is the public version-1 configuration type. The CLI and library share its schema and validation:
-
-```swift
-let configuration = try JSONDecoder().decode(C64DisplayConfiguration.self, from: data)
-let settings = try configuration.displaySettings()
-let saved = try JSONEncoder().encode(C64DisplayConfiguration(settings: settings))
-let defaults = try C64DisplayConfiguration.defaultJSON()
-```
-
-Decoding enforces field presence/types and rejects unknown keys. Call `displaySettings()` to validate version, finite calibration values in `0...100`, and the delay/chip values. Encoding an instance is serialization, not a substitute for validating settings received from an untrusted source.
-
-```json
-{
-  "brightness": 50,
-  "chip_revision": "vicii-normal",
-  "chroma_subsampling": true,
-  "contrast": 100,
-  "delay_line": true,
-  "delay_type": "full-chroma",
-  "hanover_bars": false,
-  "saturation": 50,
-  "scan_lines": true,
-  "version": 1
-}
-```
-
-Delay values are `full-chroma` and `u-only-1084`; chip values are `vicii-normal` and `vicii-first`. `C64DisplayConfigurationError` provides configuration validation diagnostics. Output scale remains a separate rendering decision.
-
-## Command-Line Tool
-
-Build and locate the executable from the repository root:
-
-```sh
-swift build --scratch-path /tmp/c64displaykit-agent-build -c release --product c64displaykit
-cli_bin="$(swift build --scratch-path /tmp/c64displaykit-agent-build -c release --show-bin-path)/c64displaykit"
-```
-
-Default output maps a decoded PNG to a canonical indexed PNG. The output path is optional; without one, the tool writes `<input>-c64-indexed.png` in the current working directory. Fully transparent pixels use the separate transparent palette entry.
-
-```sh
-"$cli_bin" Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-indexed.png
-"$cli_bin" --render 2x Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-2x.png
-"$cli_bin" --render 3x Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-3x.png
-"$cli_bin" --render 3x --square-pixels Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-square.png
-"$cli_bin" --palette /tmp/c64-palette.png --brightness 55 --contrast 95 --saturation 60
-"$cli_bin" config > /tmp/display.json
-"$cli_bin" --render 3x --config /tmp/display.json Tests/C64DisplayKitTests/Resources/ImportPNGs/129117.png /tmp/c64-configured.png
-```
-
-CRT output uses the CPU reference renderer. It requires opaque input. If its output path is omitted, the tool writes `<input>-displaykit-2x.png` or `<input>-displaykit-3x.png` in the current working directory.
-
-Render options are `--square-pixels`, `--brightness`, `--contrast`, `--saturation`, `--vicii-first-revision`, `--scanlines`/`--no-scanlines`, `--hanover-bars`/`--no-hanover-bars`, `--chroma-subsampling`/`--no-chroma-subsampling`, `--delay-line`/`--no-delay-line`, and `--delay-type full-chroma|u-only-1084`. Explicit render options override a supplied configuration. `--config` is accepted only with `--render`. Palette export accepts calibration and chip revision, with no image-dependent spatial effects. Use `--help` for argument details.
-
-`--preview input.png` opens the input unchanged in a native macOS window. It does not map colors or render Colodore effects. Preview is an interactive path and is not part of the automated CLI verification.
-
-## Native Lab Example
-
-The separate package in `Examples/ColodoreLab` depends on the public library product. Its fixed fixture picker uses package-owned copies of the golden images, with credits and provenance in [the fixture notes](docs/PROVENANCE.md#fixtures-and-example-assets) and [tools manifest](docs/TOOLS_SOURCE_MANIFEST.json). These assets belong only to the optional example, not the library or CLI runtime.
-
-Compile the example without launching it:
-
-```sh
-swift build --package-path Examples/ColodoreLab \
-  --scratch-path /tmp/c64displaykit-lab-build -c release --product colodore-lab
-```
-
-Build a runnable app bundle with its resources and sandbox entitlements:
-
-```sh
-Scripts/build-colodore-lab.sh
-```
-
-The default output is `/tmp/c64displaykit-lab-app/Colodore Lab.app`, signed ad hoc for local development. The script does not launch it. Its optional arguments are output directory and scratch directory. The bundle version is a fixed example-development value, independent of library releases. It is not a notarized distribution.
-
-For source editing and running in Xcode, open the example's Package.swift and select the `colodore-lab` executable scheme. The packaged app is also available for user launch. Keep both package resource bundles inside its Contents/Resources directory when moving the bundle.
-
-The user should exercise:
-
-1. Startup and all three fixtures: Strikeforce, Deus Ex Machina Intro, and Chroma Stress.
-2. Space to switch original input and CPU-rendered preview.
-3. Signal RGB, 900x598 presentation, and AR Correction off for 960x600 square pixels.
-4. Calibration, scanlines, Hanover bars, subsampling, and both delay types; Reset restores the lab calibration values.
-5. Metal preview with public calibration and Canvas Bilinear, then Metal Diff and Pepto Diff with the applicable presentation geometry. Expert gamma/phase and other scaler paths use CPU compatibility helpers.
-6. Rendered PNG and amplified diff export. Save to a user-selected location and check dimensions and content.
-
-The lab's initial settings match the Pepto references, with Hanover bars on and U-only delay. They are deliberately different from the library defaults. Compilation and resource inspection are not verification of those interactions.
-
-## Canonical Color Names
-
-C64ImageImportAnalyzer.canonicalColorNames provides the sixteen lowercase US-spelled names in the same index order as canonicalPalette, including dark gray, gray, and light gray. Consumers may capitalize or format labels; the names and RGB values have one native package authority.
+`C64SourcePaletteOrdering.orderedColors(_:metadata:)` follows indexed PLTE association within squared RGB distance 48, retains encounter-order ties, and appends unmatched colors. Truecolor or absent metadata retains encounter order. It neither changes RGB nor reduces color count. Swift and browser preparation share the policy; [known-palette recognition](docs/KNOWN_PALETTES.md) additionally rejects ambiguous declaration associations.
 
 ## Prepare And Accept A Related Phase Pair
-
-Prepare each phase through the normal native factory, then optionally measure which owns the even columns. Ambiguous alignment returns nil, leaving filename/manual ordering to the consumer. Equal dimensions and matching color/alpha interpretation are required. Phase roles are explicit; the default convention is phase B for even columns. PNG interlace metadata does not identify this temporal phase relationship.
 
 ```swift
 let a = try C64ImageImportPreparation.prepare(data: phaseAData)
@@ -221,38 +102,59 @@ let measured = C64RelatedPhasePreparation.evenColumnPhaseIndex(a.sourceImage, b.
 let pair = try C64RelatedPhasePreparation.prepare(
     phaseA: a, phaseB: b, evenColumnPhase: measured == 0 ? .phaseA : .phaseB
 )
-var mapping = try pair.intent.makeMappingState()
-// Optional user edits to the intent mapping go here.
-let accepted = try pair.accept(using: mapping)
-let intentPNG = try accepted.intent.indexedPNGData()
-let phasePNG = try accepted.phaseA.indexedPNGData()
-let frame = try C64DisplayCPUReferenceRenderer().render(accepted.phaseA.indexedImage, output: .signalRGB)
+let acceptedPair = try pair.accept()
+let intentPNG = try acceptedPair.intent.indexedPNGData()
+let phasePNG = try acceptedPair.phaseA.indexedPNGData()
 ```
 
-C64RelatedPhasePreparation.reconstructIntent(evenColumns:oddColumns:limits:) copies whole RGBA pixels directly, including odd-width tails, retaining their tags and alpha. No PNG encoding/decoding occurs. The low-level copying helper can carry partial alpha; normal import preparation still rejects partial alpha and empty visible palettes. evenColumnPairingBias(_:) and evenColumnPhaseIndex(_:_:) expose the established adjacent-RGBA equality score and 0.02 decision threshold without views or scheduling.
+Inputs require matching dimensions and color/alpha tags. Phase B owns even columns by default; inconclusive alignment returns `nil`. `evenColumnPairingBias(_:)`/`evenColumnPhaseIndex(_:_:)` use adjacent RGBA equality and a 0.02 threshold. `reconstructIntent(evenColumns:oddColumns:limits:)` copies complete pixels, including odd-width tails, without PNG conversion. Copying can retain partial alpha; normal preparation still rejects it.
 
-For native laced workflows requiring identical source palettes, use C64RelatedPhasePreparation.prepareMatchingPalettes(phaseA:phaseB:evenColumnPhase:limits:) instead of prepare. Equality means exactly equal sets of visible decoded RGB triples, regardless of source order or pixel counts. A one-level RGB change or a missing color throws C64RelatedPhaseError.mismatchedPalettes, including different subsets of a recognized palette. Clear pixels do not contribute colors. One full-palette proposal supplies intent and phase-only targets; indexed decoder recognition is retained through validated metadata association. Intent edits remain authoritative; if they occupy a phase-only target, displaced colors use distinct remaining slots. Retain the prepared pair and accepted result to reopen review without decoding the originals. The general prepare API still allows different color sets up to sixteen combined colors, and browser prepareRelatedPhases retains that existing policy. Browser prepareMatchingRelatedPhases supplies the equivalent strict option.
+General `prepare` permits different phase palettes within sixteen combined visible colors. `prepareMatchingPalettes(phaseA:phaseB:evenColumnPhase:limits:)` requires exactly equal visible decoded RGB sets; missing colors or a one-level change throws `.mismatchedPalettes`. Counts, order, and clear pixels do not affect equality.
 
-C64PreparedRelatedPhases retains both prepared inputs, the prepared intent, the even-column role, and stable RGB-sorted phaseOnlyColors. accept() uses the intent proposal; accept(using:) preserves a complete validated intent mapping. Colors visible only in discarded phase columns are matched jointly with CIEDE2000/Hungarian into remaining canonical indices in ascending index order. They cannot reuse an intent target, collapse into one another, or differ between phases. They may move to another remaining slot when the intent is edited. More than sixteen combined visible source colors throws C64RelatedPhaseError.tooManySourceColors; geometry/format mismatches have their own structured errors. Phase-only colors cannot collide with reviewed intent targets.
+The prepared pair retains inputs, `intent`, even-column role, and RGB-sorted `phaseOnlyColors`. `accept(using:)` locks reviewed intent assignments; phase-only colors are recognized or jointly matched into distinct remaining slots. Both phases share the result. Strict preparation seeds it from the full common palette. Structured errors cover geometry/tags and too many combined colors.
 
-C64AcceptedRelatedPhases contains intent, phaseA, phaseB, sharedMappings, phaseOnlyMappings, and the even-column role as immutable checked-Sendable values. Each image independently supplies canonicalPreview(), indexedPNGData(), and indexedImage using its own mask but the shared assignments. Renderer planes still use black index 0 for clear locations; preview/export keeps transparency. The consumer owns filename order, tab labels, document composition, phase alternation, pause/resume, and native clocks. The browser controller/component handles its own presentation lifecycle; this native data API remains free of scheduling.
+Accepted `intent`/`phaseA`/`phaseB` expose previews, indexed PNGs, and renderer input, with shared assignments and individual masks. `sharedMappings` and `phaseOnlyMappings` remain available. Native consumers own ordering, composition, and playback clocks. [Architecture](docs/ARCHITECTURE.md#related-phases) defines the shared policy; the browser controller owns its playback lifecycle.
+
+## Shared JSON Configuration
+
+`C64DisplayConfiguration` uses schema version 1. Decode with `JSONDecoder`, then call `displaySettings()` to validate; encode `C64DisplayConfiguration(settings:)` with `JSONEncoder`. `defaultJSON()` supplies defaults. Required fields/types, unknown keys, finite calibration values in `0...100`, version, delay, and chip values are checked; serialization alone does not validate external settings.
+
+```json
+{"version":1,"brightness":50,"contrast":100,"saturation":50,"scan_lines":true,"hanover_bars":false,"chroma_subsampling":true,"delay_line":true,"delay_type":"full-chroma","chip_revision":"vicii-normal"}
+```
+
+Delay values are `full-chroma`/`u-only-1084`; chip values are `vicii-normal`/`vicii-first`. Errors use `C64DisplayConfigurationError`. Output geometry is separate.
+
+## Command-Line Tool
+
+```sh
+swift build --scratch-path /tmp/c64displaykit-build -c release --product c64displaykit
+cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show-bin-path)/c64displaykit"
+"$cli_bin" input.png /tmp/indexed.png
+"$cli_bin" --render 3x input.png /tmp/display.png
+"$cli_bin" --render 3x --square-pixels input.png /tmp/square.png
+"$cli_bin" --palette /tmp/palette.png --brightness 55
+"$cli_bin" config > /tmp/settings.json
+"$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
+```
+
+Default operation exports canonical indexed PNG, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png` or `<input>-displaykit-2x.png`/`-3x.png` in the working directory.
+
+Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
+
+## Native Lab Example
+
+Build without launching:
+
+```sh
+swift build --package-path Examples/ColodoreLab --scratch-path /tmp/c64displaykit-lab-build -c release --product colodore-lab
+Scripts/build-colodore-lab.sh
+```
+
+The script creates `/tmp/c64displaykit-lab-app/Colodore Lab.app`, signed ad hoc; optional arguments select output and scratch directories. Keep both package resource bundles with it. The example has a fixed development version and is not notarized. In Xcode, open its `Package.swift` and select `colodore-lab`.
+
+The lab uses package-owned copies of the three golden fixtures and initially selects the Pepto reference settings: Hanover bars on and U-only delay. Controls cover source/CPU comparison, aspect correction, Metal preview, differences, calibration, and exports. Expert gamma/phase and other scaler paths use CPU compatibility helpers. The user verifies these interactions and saved files; [Testing](docs/TESTING.md#reference-and-manual-checks) lists the acceptance scope.
 
 ## Known Source Palette Recognition
 
-Ordinary Swift and browser preparation automatically recognizes exact subsets of verified palettes before using the existing perceptual matcher. The pepto-default catalog entry is the existing public canonical RGB palette; canonical decoded input still uses its direct indexing fast path. The Iron Lord title and castle share one sixteen-color profile; Hawkeye and Armalyte use their fifteen mappings confirmed by the user. The c64gfx profile covers the shared sixteen-color palette of 54307.png, 9995178.png, and 233012.png, whose existing assignments the user approved. Indexed PNG preparation also recognizes exact declared palettes through the existing bounded decoder association, so small decoding shifts do not require duplicate palette profiles. Callers keep using the same prepare/review/accept/render APIs. Source pixels, renderer settings, and explicit reviewed mappings retain their existing meaning. [Known palettes](docs/KNOWN_PALETTES.md) describes the authoritative catalog, shared fixtures, exact-match and ambiguity policy, and regeneration command.
-
-## Recognition And Reopening Review
-
-Read prepared.sourcePaletteRecognition or accepted.sourcePaletteRecognition for the canonical/known/inferred result and agreeing palette IDs. isRecognized identifies canonical or verified matching; source declaration, opacity, and validation remain separate. accepted.preparedImport retains the original validated source, while accepted.acceptedMappings supplies current assignments and usesProposedMapping identifies whether those assignments still match the initial proposal. Seed a mapping state from the accepted assignments when reopening an edited image.
-
-## Reopen Current Assignments
-
-A fresh makeMappingState starts from the original proposal. Seed accepted mappings when reopening an edited image:
-
-```swift
-var current = try C64PaletteMappingState(sourceColors: accepted.sourceColors,
-                                        mappings: accepted.acceptedMappings)
-let updated = try accepted.preparedImport.accept(using: current)
-```
-
-Recognition describes source identity, not whether review must be shown or a person has confirmed the mapping. Consumers own those UI decisions. See [known palettes](docs/KNOWN_PALETTES.md), [architecture](docs/ARCHITECTURE.md), and [testing](docs/TESTING.md) for shared policy and checks. [Browser APIs](Browser/README.md) are documented separately.
+The catalog contains 32 distinct tables, including Aseprite and 27 VICE reference files with one duplicate alias. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.

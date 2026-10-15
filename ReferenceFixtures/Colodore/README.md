@@ -1,7 +1,7 @@
 # Archived Colodore Reference
 
-colodore.html is Pepto's supplied archived https://www.colodore.com/ page, captured July 24, 2026. It is preserved byte-for-byte, including its existing archive header, spelling, comments, and markup. No external gallery or page dependency is included.
+`colodore.html` is Pepto's archived page captured July 24, 2026. Preserve its bytes, header, spelling, and markup. It is reference/test material, excluded from runtime packages. External gallery/jQuery/slider/Bootstrap/FileSaver dependencies are absent, so it is not standalone.
 
-The file is test/reference material, not a native runtime resource or browser package file. No explicit license grant was found in the supplied HTML; the project GPL grant does not relabel it. [Provenance](../../docs/PROVENANCE.md#original-colodore-material) and [the source manifest](../../docs/COLODORE_SOURCE_MANIFEST.json) record its role, source spans, and hash.
+`Verification/Browser/original-oracle.js` checks the hash and runs the unchanged inline renderer with local Canvas/ready shims, bypassing startup. See [Testing](../../docs/TESTING.md#canvas-source-and-historical-checks).
 
-Verification/Browser/original-oracle.js runs the unchanged inline renderer in an isolated realm, supplies its Canvas elements/ready shim, and bypasses page startup. The page is not standalone because relative jQuery/slider/Bootstrap/FileSaver/images.js files are absent. Do not edit the fixture to make it behave like the new library. [Testing](../../docs/TESTING.md#canvas-source-and-historical-checks) documents the oracle gates.
+No explicit source license was found in the supplied HTML. The project GPL grant does not relicense it. See [browser notices](../../Browser/NOTICE.md).

@@ -1,0 +1,28 @@
+{
+  "fixturePath": "ReferenceFixtures/Colodore/colodore.html",
+  "sha256": "3897d8a1ff1cf86b987f352c4ddd6915f76f9b052432741b0780ee7b961613e3",
+  "byteCount": 58001,
+  "canvasIDs": [
+    "display",
+    "palette",
+    "display_luma",
+    "display_luma_inverted",
+    "display_luma_inverted_scaled",
+    "display_chroma_u",
+    "display_chroma_u_scaled",
+    "display_chroma_v",
+    "display_chroma_v_scaled",
+    "display_rgb"
+  ],
+  "referenceDefaults": {
+    "brightness": 50,
+    "contrast": 100,
+    "saturation": 50,
+    "scanLines": true,
+    "hanoverBars": true,
+    "chromaSubsampling": true,
+    "delayLine": true,
+    "delayType": "u-only-1084",
+    "chipRevision": "vicii-normal"
+  }
+}

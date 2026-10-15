@@ -4,29 +4,42 @@
 import assert from "node:assert/strict";
 import {readFile, writeFile} from "node:fs/promises";
 import {CANONICAL_PALETTE, colorKey} from "../Browser/src/import/shared.js";
+import {readKnownPaletteCatalog} from "./known-palette-catalog.mjs";
 
 const root = new URL("../", import.meta.url);
-const catalog = JSON.parse(await readFile(new URL("Palettes/known-palettes.json", root), "utf8"));
-assert.equal(catalog.schemaVersion, 1);
+const catalog = await readKnownPaletteCatalog(new URL("Palettes/known-palettes.json", root));
 assert.ok(Array.isArray(catalog.palettes));
 const ids = new Set();
 const canonical = new Map(CANONICAL_PALETTE.map((color, index) => [colorKey(color), index]));
+const grouped = palette => {
+  const groups = new Map();
+  for (const mapping of palette.mappings) {
+    const key = colorKey(mapping.sourceColor);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(mapping);
+  }
+  return groups;
+};
 for (const palette of catalog.palettes) {
-  assert.match(palette.id, /^[a-z][a-z0-9-]*$/);
-  assert.ok(!ids.has(palette.id), "duplicate palette id");
-  ids.add(palette.id);
+  for (const id of [palette.id, ...palette.aliases ?? []]) {
+    assert.match(id, /^[a-z][a-z0-9-]*$/);
+    assert.ok(!ids.has(id), "duplicate palette id or alias");
+    ids.add(id);
+  }
+  if (palette.allowsAmbiguousColors !== undefined) assert.equal(palette.allowsAmbiguousColors, true);
   assert.ok(palette.mappings.length > 0 && palette.mappings.length <= 16);
   const colors = new Set(), indices = new Set();
   for (const {sourceColor, targetIndex} of palette.mappings) {
     assert.ok([sourceColor.r, sourceColor.g, sourceColor.b].every(v => Number.isInteger(v) && v >= 0 && v <= 255));
     assert.ok(Number.isInteger(targetIndex) && targetIndex >= 0 && targetIndex < 16);
     const key = colorKey(sourceColor);
-    assert.ok(!colors.has(key), "duplicate source RGB");
+    assert.ok(!colors.has(key) || palette.allowsAmbiguousColors === true, "duplicate source RGB requires explicit ambiguity declaration");
     assert.ok(!indices.has(targetIndex), "duplicate C64 index");
     if (canonical.has(key)) assert.equal(targetIndex, canonical.get(key), "canonical RGB identity must remain authoritative");
     colors.add(key);
     indices.add(targetIndex);
   }
+  if (palette.allowsAmbiguousColors) assert.ok(colors.size < palette.mappings.length, "ambiguity declaration requires repeated RGBs");
 }
 // The named default must remain the public canonical palette, not a second
 // independently drifting definition of the default RGB values.
@@ -43,21 +56,28 @@ if (defaultPalette) {
 for (const palette of catalog.palettes) {
   const redundant = catalog.palettes.find(other => {
     if (other === palette) return false;
-    const lookup = new Map(other.mappings.map(m => [colorKey(m.sourceColor), m.targetIndex]));
-    return palette.mappings.every(m => lookup.get(colorKey(m.sourceColor)) === m.targetIndex);
+    const lookup = grouped(other);
+    return [...grouped(palette)].every(([key, rows]) => {
+      const targets = lookup.get(key)?.map(m => m.targetIndex).sort((a, b) => a - b);
+      return targets && JSON.stringify(targets) === JSON.stringify(rows.map(m => m.targetIndex).sort((a, b) => a - b));
+    });
   });
   assert.ok(!redundant, `${palette.id} is already covered by ${redundant?.id}; reuse the existing profile`);
 }
-const header = "// SPDX-License-Identifier: GPL-2.0-or-later\n// Copyright (C) 2026 Jozsef Schaffer\n// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// Edit the catalog, then regenerate both runtimes.\n\n";
+const header = "// SPDX-License-Identifier: GPL-2.0-or-later\n// Copyright (C) 2026 Jozsef Schaffer\n// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// VICE table credits and source grant: Palettes/VICE/NOTICE.md; browser package: VICE-NOTICE.md.\n// Edit the catalog, then regenerate both runtimes.\n\n";
 const js = header + "export const KNOWN_PALETTE_DATA = Object.freeze([\n" + catalog.palettes.map(p =>
-  `  Object.freeze({\n    id: "${p.id}",\n    entries: Object.freeze([\n` + p.mappings.map(m =>
+  `  Object.freeze({\n    id: "${p.id}",\n` + (p.aliases ? `    aliases: Object.freeze(${JSON.stringify(p.aliases)}),\n` : "") +
+  (p.allowsAmbiguousColors ? `    ambiguousColors: Object.freeze([${[...grouped(p)].filter(([, rows]) => rows.length > 1).map(([rgb]) => "0x" + rgb.toString(16).padStart(6, "0")).join(", ")}]),\n` : "") +
+  "    entries: Object.freeze([\n" + [...grouped(p).values()].filter(rows => rows.length === 1).map(([m]) =>
     `      Object.freeze([0x${colorKey(m.sourceColor).toString(16).padStart(6, "0")}, ${m.targetIndex}]),`
   ).join("\n") + "\n    ])\n  }),"
 ).join("\n") + "\n]);\n";
 const swift = header + "enum C64KnownPaletteData {\n    static let palettes: [C64KnownPalette] = [\n" + catalog.palettes.map(p =>
-  `        C64KnownPalette(id: "${p.id}", mappings: [\n` + p.mappings.map(m =>
+  `        C64KnownPalette(id: "${p.id}", mappings: [\n` + [...grouped(p).values()].filter(rows => rows.length === 1).map(([m]) =>
     `            C64RGBColor(r: ${m.sourceColor.r}, g: ${m.sourceColor.g}, b: ${m.sourceColor.b}): ${m.targetIndex},`
-  ).join("\n") + "\n        ]),"
+  ).join("\n") + "\n        ]" +
+  (p.aliases ? `, aliases: ${JSON.stringify(p.aliases)}` : "") +
+  (p.allowsAmbiguousColors ? `, ambiguousColors: [${[...grouped(p).values()].filter(rows => rows.length > 1).map(([m]) => `C64RGBColor(r: ${m.sourceColor.r}, g: ${m.sourceColor.g}, b: ${m.sourceColor.b})`).join(", ")}]` : "") + "),"
 ).join("\n") + "\n    ]\n}\n";
 for (const [path, content] of [
   ["Browser/src/import/known-palette-data.js", js],

@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "release": "VICE 3.10",
+  "archive_url": "https://downloads.sourceforge.net/project/vice-emu/releases/vice-3.10.tar.gz",
+  "archive_sha256": "8e5bac18cbcb9f192380ad3ef881f8790f5b75c41d7b3da65d831985d864d6d1",
+  "license": "GPL-2.0-or-later; retained upstream headers and credits",
+  "scope": "Only sixteen-entry C64 palette files from the pinned source release; array positions are canonical VIC-II indices.",
+  "files": [
+    {
+      "file": "c64hq.vpl",
+      "sha256": "a7e996ed7f8ad92ad92e815fa5ce7202302859a1080c2c986a5daae82490b3e0",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "c64s.vpl",
+      "sha256": "c31eb83924a792a468fada474834c136c1fd7f3009beacaa7f365b32149788c1",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "ccs64.vpl",
+      "sha256": "175e79d22eb380d1a695f9df34442f1a1bd22c7f26d765b5268f4e0d20c998cb",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "cjam.vpl",
+      "sha256": "88d4bf8af92ffc9b2f3a5cecca5a42fd67aae346bf18b01e68b7c49b6d073144",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "colodore.vpl",
+      "sha256": "3ac258746a7efe8ca1e5c863dab8bdcdc297049a99ca127e51423f1fc957273a",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "community-colors.vpl",
+      "sha256": "2bab9ac265df10a38b797806c0c56f3391cb13187b7af73072d8f7ccd35fc25d",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "deekay.vpl",
+      "sha256": "0ca5a21a703dd1d6973154b6389980fdc5288c2d8fed09dbee05798100f1d1e2",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "frodo.vpl",
+      "sha256": "901f94116866df5d64ae7ebaa801b6a144e422cb157c544d3cea98728bd7f43e",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "godot.vpl",
+      "sha256": "14a3e5d7bf20c65fc9b3bfbff4f00b5871f97203e70342aea9424b8b68e3d75b",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "lemon64.vpl",
+      "sha256": "ba65a852097b7d581abd07603f586ca5016f0113110cec0127464ca310432c38",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "palette.vpl",
+      "sha256": "ffd2484d3b502138a3b6824e46d19e200392dc629f9fa7045c635a5acaa788f8",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "palette_6569R1_v1r.vpl",
+      "sha256": "9d0d7e7f230f1bcf9cb0d5bd35a2ec1060b908b0f935a30c80cf2d97afe9c683",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "palette_6569R5_v1r.vpl",
+      "sha256": "7ad1d58be53edc28f6abaf2f42ec01dd9e6a9e0a9206c73d03a455d026f2c26a",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "palette_8565R2_v1r.vpl",
+      "sha256": "9bea19e5c5c574dda560892dd63189fedff37e20438e299478c54622d7809364",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "palette_C64_amber.vpl",
+      "sha256": "26ba9995968da3b9a992a2b6801942d17bdb65c8edf9b23022706f36b67b86d1",
+      "entries": 16,
+      "distinctRGBs": 9
+    },
+    {
+      "file": "palette_C64_cyan.vpl",
+      "sha256": "dbfd9001890508ed50d109a467658f66041e239b93b3d7b9d78f8038ba7dfc67",
+      "entries": 16,
+      "distinctRGBs": 9
+    },
+    {
+      "file": "palette_C64_green.vpl",
+      "sha256": "d5d8c21142c0f47fc30b6294ec9d71a76a4d117b6c550312aa5c2810b065ccb0",
+      "entries": 16,
+      "distinctRGBs": 9
+    },
+    {
+      "file": "pc64.vpl",
+      "sha256": "30072b164fd0137cd38799d95f2b5c7f4041bea4f1413a991747f40644a87463",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "pepto-ntsc-sony.vpl",
+      "sha256": "d7487cb9ffe8b14926b2a69e3a4d726db8a9b0cbd13225af1f2b15b2002e610b",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "pepto-ntsc.vpl",
+      "sha256": "10763039b2282e24f737c6ffae40c92e68407e13a5eda76acfd67612591d2365",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "pepto-pal.vpl",
+      "sha256": "8601a72d62687450e5b015fd78974d6fdf008ec17ee25c8a234b959668ae032a",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "pepto-palold.vpl",
+      "sha256": "779b7297e0673e928ce2c0d5f804b519fb525806ddb5bd3d1274d6aa3f677d83",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "pixcen.vpl",
+      "sha256": "d9d0cde15a7c47eae67d3ddafe34942537e431d8fb4afeabe4d20691975464ce",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "ptoing.vpl",
+      "sha256": "e810cca1244e062c77ebc1281473903c24de4762328ce43d68c84027e8a4252d",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "rgb.vpl",
+      "sha256": "2909e259abbfcfff0da34c01d985969f9f70e49a7ab360381eedf1c3860237a8",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "the64.vpl",
+      "sha256": "bcce3a4620cef2a64b114068ffb59446335f0d616a25bfec3111a09284989f00",
+      "entries": 16,
+      "distinctRGBs": 16
+    },
+    {
+      "file": "vice.vpl",
+      "sha256": "c4652015277cbd3eaa57a84327bfddb255571599a7caa97fe2d7c1c6cd4a501d",
+      "entries": 16,
+      "distinctRGBs": 16
+    }
+  ]
+}

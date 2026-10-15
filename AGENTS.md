@@ -1,6 +1,6 @@
 # Repository Working Agreement
 
-Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the relevant [Swift](USAGE.md) or [browser](Browser/README.md) guide before changing behavior. [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), and [Provenance](docs/PROVENANCE.md) are the engineering references. Keep them aligned with implemented behavior; do not add session logs, story plans, or dated completion reports to permanent documentation.
+Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the relevant [Swift](USAGE.md) or [browser](Browser/README.md) guide before changing behavior. [Architecture](docs/ARCHITECTURE.md) and [Testing](docs/TESTING.md) are the engineering references. Keep them aligned with implemented behavior; do not add session logs, story plans, or dated completion reports to permanent documentation.
 
 ## Boundaries
 
@@ -16,7 +16,7 @@ Use isolated build storage and appropriate commands from [Testing](docs/TESTING.
 
 ## Documentation And Licensing
 
-Follow CONTRIBUTING.md's spelling and Markdown style. Preserve source notices, the GPL-2.0-or-later project grant, and third-party provenance. Do not infer artwork/original-code permissions from the repository license. Do not contact authors or publish material without explicit authorization.
+Follow CONTRIBUTING.md's spelling and Markdown style. Preserve source notices, the GPL-2.0-or-later project grant, and third-party notices. Do not infer artwork/original-code permissions from the repository license. Do not contact authors or publish material without explicit authorization.
 
 ## Git Ownership
 

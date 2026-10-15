@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Jozsef Schaffer
-// Frozen supplied phase/PNG helpers for Story 6 comparisons; test-only.
+// Frozen phase/PNG helpers for compatibility comparisons; test-only.
 
 import Foundation
 import CoreImage

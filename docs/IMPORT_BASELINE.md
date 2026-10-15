@@ -1,61 +1,47 @@
 # Import Baselines And Frozen Data
 
-Version: 1. The fixture root is Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1. These are project-owned synthetic test resources, excluded from native library and browser runtime packages. [The source manifest](IMAGE_IMPORT_BASELINE_SOURCE_MANIFEST.json) records the supplied behavior used for capture.
+`Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1` stores project-owned synthetic inputs and reviewed observations from the original native analyzer and verification-only helper snapshot. It is test data, excluded from runtime packages.
 
 ## Files And Independence
 
-cases.json contains inputs. expected.json contains reviewed, frozen observations from the existing native analyzer and the verification-only supplied-helper snapshot. schema.json describes the versioned input/observation envelopes and RGBA run encoding. manifest.json pins the input, schema, expected JSON, and seventeen PNG files by SHA-256/byte count, with declared dimensions where readable and the native capture environment.
+| File | Purpose |
+|---|---|
+| `cases.json` | Inputs |
+| `expected.json` | Frozen observed results; tests never generate their own answers |
+| `schema.json` | Versioned envelopes and lossless run encoding |
+| `manifest.json` | SHA-256/size inventory, PNG dimensions, and native capture environment |
+| `png/` | 17 synthetic or deliberately invalid PNG inputs |
 
-No test generates its own expected answers. The native package tests read expected.json and call public production APIs. The separate capture executable checks the supplied decode/metadata/legacy/phase helpers against the same frozen observations. Node reads and audits the fixtures independently; current cross-language parity has a separate corpus under Verification/BrowserImportParity/Fixtures/v1.
+Native tests call production APIs against frozen observations. The separate capture tool checks supplied helper behavior; Node audits the data independently. Current Swift/browser API parity uses its own corpus under `Verification/BrowserImportParity/Fixtures/v1`.
 
-## Input Groups
+## Cases And Encoding
 
-| Group | Count | Meaning |
+| Group | Count | Coverage |
 |---|---:|---|
-| rawCases | 19 | RGBA dimensions/pixels, bounded scan budget, and optional caller-revised source → canonical mappings |
-| pngCases | 17 | Synthetic real PNG bytes plus deliberately corrupt/truncated files |
-| sourceOrderCases | 5 | Declared indexed-palette ordering, decoder association, unmatched fallback, encounter order, and threshold boundaries |
-| assignmentTieCases | 2 | Equal-cost rectangular Hungarian matrices and observed deterministic assignments |
-| editCases | 6 | Click/drag commit rules for occupied/unused slots, selection changes, and cancellation |
-| phaseCases | 5 | Column alignment/reversal, ambiguous input, dimension mismatch, binary alpha, and partial-alpha helper behavior |
-| phaseMappingCases | 2 | Intent mapping inheritance and phase-only proposed-assignment fallback, including a target collision |
+| `rawCases` | 19 | RGBA geometry/counts, scan budgets, mappings, transparency, export/errors |
+| `pngCases` | 17 | Decoding, metadata, indexed/truecolor, profiles/gamma/orientation, invalid bytes |
+| `sourceOrderCases` | 5 | PLTE association, encounter order, threshold boundaries |
+| `assignmentTieCases` | 2 | Deterministic equal-cost Hungarian assignments |
+| `editCases` | 6 | Occupied/unused slot changes, selection, cancellation |
+| `phaseCases` | 5 | Alignment, reversal, ambiguity, dimensions, alpha |
+| `phaseMappingCases` | 2 | Intent inheritance, phase-only fallback, historical collision |
 
-All groups use stable unique string ids and matching input/observation order. The two invalid raw cases deliberately have a zero dimension or a mismatched pixel count. The input schema permits those characterization cases; it does not define valid production import dimensions.
+Stable IDs and input/observation order are part of the format. Invalid raw geometry/counts are deliberate characterization inputs, not permitted production values.
 
-RGBA pixels are represented as colors (arrays of four integer bytes) and runs (arrays [colorIndex, repeatCount]). Expand each run in order without resampling; the input convention is top-row-first, left-to-right. Fully transparent RGB bytes remain in raw input to prove they do not count or affect mapping. Native decoder observations may normalize those hidden bytes to zero. An observation with more than 256 unique RGBA values can use rgbaBytes instead of a byte-indexed color table.
+RGBA uses four-byte `colors` and `[colorIndex, repeatCount]` runs, expanded top-row-first without resampling. Hidden RGB in clear pixels proves it does not affect counting/mapping; native decoding may zero it. Large observations can use `rgbaBytes`. Index runs use `[canonicalIndex, repeatCount]`; `transparentMaskRuns` uses 1 for clear. Runs preserve every pixel, including the 384x272 case.
 
-Index planes use [canonicalIndex, repeatCount] runs. Binary masks use transparentMaskRuns with values 0 or 1; 1 means transparent. Runs are lossless storage, not palette reduction. This keeps the border-inclusive 384x272 case small while retaining every raster position.
+Observations record scans/errors, status, ordered proposals, accepted indices/masks, revised mappings, and indexed PNG hashes. PNG records also retain metadata, decoded pixels, historical shortcuts/routes, preview results, and legacy helper output. Near-limit errors retain exact counts; exceeded diagnostic budgets use null. Route/edit records characterize data decisions without executing windows, gestures, camera, rendering, or alerts.
 
-## Observations
+## Compatibility And Updates
 
-Raw observations record scan colors/exceededLimit or a structured scan error, analyzer status (alreadyCanonical, needsMapping, failed), proposal source order/target indices/full target palette, accepted indices, transparency runs, and deterministic indexed PNG SHA-256. Revised mappings record revised indices/export hash or their validation error. A diagnostic scan that stops after its configured budget is distinct from the analyzer's full exact color count.
+Raw RGBA is the portable algorithm baseline. PNG observations depend on the manifest's native environment and NSImage → TIFF → Core Image decoder path; rounding, profiles, and orientation are measured. Decoder changes require investigation, not wider thresholds or silent replacement of version 1.
 
-PNG observations record metadata facts, canonicalContainerShortcut, reviewed preparation, legacy helper output, and a singleImageRoute label. The route label characterizes captured historical branching facts; no editor/window transition is executed. Reviewed preparation includes decoded dimensions/RGBA, ordered colors, proposal palette, exact canonical-color classification, preview availability/RGBA, accepted indices, and indexed export hash where available. The binary truecolor case also captures occupied/unused palette changes through the current preview/export methods.
+Historical empty-image shortcuts, partial-alpha behavior, and phase collisions document prior behavior; they are not requirements to reproduce defects in new APIs. Preserve the evidence and cover intentional corrections separately. Two partial-alpha captures can emit ImageIO TIFF-finalization diagnostics while verification succeeds; they do not represent successful indexed export.
 
-The legacy helper sequence records luminance-sorted color extraction, local perceptual proposal, repaint preview, index generation, and export where available. It does not execute the editor's loading, overlays, camera, rendering, or alert code. Edit observations exercise the current integer-slot commit semantics independently of gesture coordinates and animation; they are not manual UI verification. Phase inheritance observations exercise the audited fallback rule and deliberately expose a collision rather than inventing a corrected rule.
-
-Structured error records retain code and associated values. Near-limit consumer errors carry an exact count; an exceeded diagnostic budget carries null. Library noPixels, dimensions/count, partial-alpha, too-many-colors, and duplicate-target errors are captured independently of app-facing prose.
-
-## Portable Rules And Native Decoder Evidence
-
-Raw RGBA cases are the portable algorithm baseline for Swift/JavaScript comparison. PNG decoding observations are pinned to the manifest's native environment and current NSImage → TIFF → Core Image conversion. Indexed rounding, gAMA/sRGB handling, and eXIf orientation are measured rather than assumed. An environment change may require investigating decode observations; it does not justify changing raw mapping expectations, silently overwriting version 1, or expanding the palette-association threshold.
-
-Observed historical shortcuts, empty-image results, or phase collisions are not automatically desired behavior for new APIs. Preserve their evidence, document the intended correction and add regression coverage, and distinguish a deliberate behavior correction from extraction. The frozen legacy helper behavior is not the current PNG adapter contract.
-
-## Checking And Updating
-
-Use the frozen-data and native/browser parity commands in [Testing](TESTING.md).
-
-The JSON Schema supplies format documentation; the dependency-free structural checker verifies the constraints needed by this baseline and is not advertised as a general JSON Schema engine. Expected files are never updated by test execution. New observations require review, source/environment provenance, and matching manifests. Do not edit historical expectations simply to make a changed implementation pass.
-
-## Inspect Candidate Observations
-
-The verification-only package contains pinned supplied helpers, not a production implementation. Its source origins and observation adapters are recorded in [the baseline manifest](IMAGE_IMPORT_BASELINE_SOURCE_MANIFEST.json). Capture writes candidates only to a separate file:
+Use [Testing](TESTING.md#import-baselines-and-cross-language-parity) for checks. The structural checker covers this format, not arbitrary JSON Schema. New observations require review and an updated fixture inventory. Capture candidates only outside the fixture tree:
 
 ```sh
 swift run --package-path Verification/ImageImportBaseline --scratch-path /tmp/c64displaykit-image-import-baseline image-import-baseline capture Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1 /tmp/c64displaykit-image-import-candidate.json
 ```
 
-Two historical partial-alpha preview cases can emit ImageIO TIFF-finalization diagnostics while the verifier succeeds. Their rejected alpha/missing indexed output are frozen observations, not successful exports. No UI behavior is tested.
-
-The separate current API parity oracle calls public Swift APIs and compares them exactly with the public browser core. Inputs include native-decoded RGBA so algorithm differences are not confused with browser decoding. Recreate inputs/native-output.json only for an intentional reviewed baseline update with source/environment and manifest changes. Stable solver ties and operation order are part of that corpus.
+The current parity corpus compares public APIs, includes native-decoded pixels, and preserves solver ties/operation order. Replacing its inputs or `native-output.json` likewise requires an intentional reviewed baseline update.

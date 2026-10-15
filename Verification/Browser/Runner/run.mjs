@@ -84,11 +84,11 @@ try {
         summary.runs.push(run);
         page.on("pageerror", (error) => run.consoleErrors.push(String(error)));
         try {
-          const api = await execute(page, label + "-api", "story3.html", execution);
+          const api = await execute(page, label + "-api", "renderer.html", execution);
           run.apiReportPath = api.reportPath; run.userAgent = api.report.userAgent;
           run.api = check("check-report.mjs", api.reportPath);
           console.log(`${label}: API ${run.api.status}`);
-          const golden = await execute(page, label + "-goldens", "story4.html", execution);
+          const golden = await execute(page, label + "-goldens", "goldens.html", execution);
           run.goldenReportPath = golden.reportPath;
           run.originalParity = check("check-goldens.mjs", golden.reportPath, "source");
           run.historical = check("check-goldens.mjs", golden.reportPath, "all");

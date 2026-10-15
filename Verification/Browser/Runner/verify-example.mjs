@@ -11,7 +11,7 @@ import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const output = resolve(process.argv[2] ?? "/tmp/c64displaykit-canvas-story5");
+const output = resolve(process.argv[2] ?? "/tmp/c64displaykit-canvas-example");
 await mkdir(output, {recursive: true});
 function command(cmd, args, cwd) {
   const result = spawnSync(cmd, args, {cwd, encoding: "utf8"});
@@ -313,5 +313,5 @@ try {
   for (const server of servers) await new Promise((resolve) => server.close(resolve));
   summary.status = failed ? "failed" : "passed"; summary.finishedAt = new Date().toISOString();
   await writeFile(resolve(output, "example-verification.json"), JSON.stringify(summary, null, 2) + "\n");
-  console.log(`Story 5 example/package verification ${summary.status}: ${output}`); process.exitCode = failed ? 1 : 0;
+  console.log(`Example/package verification ${summary.status}: ${output}`); process.exitCode = failed ? 1 : 0;
 }

@@ -17,12 +17,16 @@ export function matchKnownPalette(colors, available, palettes = KNOWN_PALETTE_DA
 
   for (const palette of palettes) {
     const lookup = new Map(palette.entries);
+    const ambiguous = new Set(palette.ambiguousColors ?? []);
+    if (!colors.every(color => lookup.has(colorKey(color)) || ambiguous.has(colorKey(color)))) continue;
+    if (colors.some(color => ambiguous.has(colorKey(color)))) return null;
     const targets = colors.map(color => lookup.get(colorKey(color)));
     if (targets.some(target => target === undefined)) continue;
     if (new Set(targets).size !== targets.length) return null;
     if (agreed && targets.some((target, index) => target !== agreed[index])) return null;
     agreed = targets;
     ids.push(palette.id);
+    ids.push(...palette.aliases ?? []);
   }
 
   if (!agreed) return null;

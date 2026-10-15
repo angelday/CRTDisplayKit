@@ -1,116 +1,88 @@
 # C64DisplayKit Browser API
 
-The browser package provides Colodore VIC-II rendering through Canvas 2D, native-compatible image import/mapping, PNG adapters, a managed controller, and an optional web component. It has no runtime framework dependencies. The npm package is private for local development and is not published to a registry; [NOTICE.md](NOTICE.md) records original-source distribution limitations.
+Canvas 2D Colodore rendering, image import/mapping, PNG export, and laced playback without runtime dependencies. The private local package is `@c64displaykit/canvas`; it is not published to a registry. [NOTICE.md](NOTICE.md) records source distribution limits.
 
 ## Choose An API
 
-| Need | API |
+| Need | API / package entry |
 |---|---|
-| A declarative PNG display with defaults | [c64-display](#c64-display-web-component) |
-| Live parameters and laced playback | [createColodoreDisplay](#managed-colodore-display) |
-| One image → one rendered canvas | [renderColodore](#one-shot-image--canvas) |
-| Explicit analysis, review, and acceptance | [Import core](#public-import-core) and [PNG adapters](#public-png-adapters) |
-| Canonical indexed input | [createColodoreRenderer](#public-renderer) |
+| Declarative PNG display | [`c64-display`](#c64-display-web-component) / `/component` |
+| Live settings and playback | [`createColodoreDisplay`](#managed-colodore-display) / `/controller` |
+| Image → one canvas | [`renderColodore`](#one-shot-image--canvas) / `/convenience` |
+| Mapping review | [Import core](#public-import-core) / `/import` |
+| PNG decode/export | [PNG adapters](#public-png-adapters) / `/png` |
+| Indexed image → Canvas | [`createColodoreRenderer`](#public-renderer) / default entry |
 
-Render/decode calls require a browser document and Canvas 2D. Importing core entries allocates no DOM, fetches nothing, and schedules nothing. The decoded-RGBA core also runs in Node; component registration is an explicit browser-only entry. [Examples](../Examples/Browser/README.md) show direct ES-module/import-map integration without React or a build tool. [Testing](../docs/TESTING.md) covers Node 22+, actual browser checks, packed consumers, and known engine limits.
+The default entry exports rendering, import, PNG, and controller functions; component registration is separate. Core operations work in Node; decoding/rendering require a browser document and Canvas 2D. Imports allocate no DOM or scheduling state. Serve modules/images over HTTP. [Examples](../Examples/Browser/README.md) need no build step.
 
 ## c64-display Web Component
 
-Import @c64displaykit/canvas/component explicitly to register c64-display. Default/core/PNG/convenience/controller imports do not register an element or allocate DOM state. The component entry exports C64DisplayElement and registerC64Display(); repeated registration or another copy of this component contract returns the first registered constructor, while an unrelated existing c64-display fails with component/registrationConflict. In Node/SSR, importing the entry is safe, C64DisplayElement is null, and calling registerC64Display throws component/browserUnavailable. Client registration runs in the browser; no framework or build tool is required when importing the served ES-module file directly.
-
 ```html
-<c64-display
-  src="/artwork.png"
-  brightness="55"
-  output="presentation-3x"
-  alt="C64 artwork through Colodore"
-></c64-display>
+<c64-display src="./artwork.png" alt="C64 artwork"></c64-display>
 <script type="module">
   import "./Browser/src/component.js";
 </script>
 ```
 
-Only src is required: `<c64-display src="/artwork.png"></c64-display>` renders automatically using all public defaults, including Display mode and presentation-3x output. Every display attribute/property is optional.
+The path assumes a page served from the repository root. Installed consumers import `@c64displaykit/canvas/component`. Only `src` is needed; display attributes are optional. URL loading follows the document base URI and normal HTTP/CORS rules. Local input through `image` stays local.
 
-With an installed package/import map/bundler, the import is @c64displaykit/canvas/component. The direct file path above assumes the page is served from the repository root. Serve PNG/module files over HTTP; opening a module page through file:// is subject to normal browser fetch restrictions. The example uses the actual PNG raster size with no fitting or palette reduction. src must decode as a supported PNG under the existing visible-color/alpha policy. It follows normal fetch/CORS behavior, resolves against the element's current document base URI, and reports HTTP/network/PNG/preparation failures. File/Blob input through image remains local and creates no upload.
-
-| Attribute | Property | Values and missing default |
+| Attribute | Property | Values; default |
 |---|---|---|
-| src | src | PNG URL; absent/empty means no selected source. |
-| alt | alt | Accessible image label; absent uses "C64 artwork", empty makes the canvas decorative. |
-| brightness | brightness | Finite number 0...100; 50. |
-| contrast | contrast | Finite number 0...100; 100. |
-| saturation | saturation | Finite number 0...100; 50. |
-| scanlines | scanLines | Boolean; true. |
-| hanover-bars | hanoverBars | Boolean; false. |
-| chroma-subsampling | chromaSubsampling | Boolean; true. |
-| delay-line | delayLine | Boolean; true. |
-| delay-type | delayType | full-chroma or u-only-1084; full-chroma. |
-| chip-revision | chipRevision | vicii-normal or vicii-first; vicii-normal. |
-| output | output | signal-rgb, presentation-2x, presentation-3x; presentation-3x. |
-| mode | mode | display or pixels; display. |
-| playing | playing | Boolean playback preference; true. Only related input in Display schedules a loop. |
-| phase-duration | phaseDurationMilliseconds | Finite milliseconds at least 1; 20. |
-| None | image | PNG File/Blob/Uint8Array/ArrayBuffer, decoded RGBA, or same-package owned/prepared/accepted still/related values. |
-| None | settings | Frozen effective settings; assignment replaces settings using public defaults for omitted fields and reflects all setting attributes. |
-| None | ready | Promise of the current source attempt's output canvas. |
-| None | canvas | Current internal output HTMLCanvasElement; also exposed as the canvas CSS part. |
-| None | state | Frozen snapshot of status, last error, and current controller state (or null while disconnected). |
+| `src` | `src` | PNG URL; absent means no source |
+| `alt` | `alt` | Accessible label; "C64 artwork"; empty is decorative |
+| `brightness` | `brightness` | 0...100; 50 |
+| `contrast` | `contrast` | 0...100; 100 |
+| `saturation` | `saturation` | 0...100; 50 |
+| `scanlines` | `scanLines` | Boolean; true |
+| `hanover-bars` | `hanoverBars` | Boolean; false |
+| `chroma-subsampling` | `chromaSubsampling` | Boolean; true |
+| `delay-line` | `delayLine` | Boolean; true |
+| `delay-type` | `delayType` | `full-chroma` / `u-only-1084`; `full-chroma` |
+| `chip-revision` | `chipRevision` | `vicii-normal` / `vicii-first`; `vicii-normal` |
+| `output` | `output` | `signal-rgb` / `presentation-2x` / `presentation-3x`; 3x |
+| `mode` | `mode` | `display` / `pixels`; `display` |
+| `playing` | `playing` | Boolean; true |
+| `phase-duration` | `phaseDurationMilliseconds` | Finite number >= 1 ms; 20 |
 
-Boolean attributes accept a bare attribute, an empty string, or true as true, and false as false (case-insensitive, surrounding whitespace allowed). Removing any display attribute restores its library default. Enum values use the exact strings in the table; empty numeric attributes and invalid ranges/types fail. Individual properties use typed numbers/booleans/strings and reflect attributes; null/undefined removes a display attribute and restores its default. Invalid attributes emit error and retain the last valid effective value/output; the invalid text remains in the DOM until corrected. Invalid programmatic display properties/settings emit error and throw a structured error. A later successful source or setting change clears the visible error. Host id, class, style, and ordinary attributes remain page-owned.
+Boolean attributes accept bare/empty/`true` and `false`, ignoring case/outer whitespace. Removing a display attribute restores its default. Properties use typed values; null/undefined removes the attribute. Invalid attributes emit `error` and preserve the last valid output/settings; invalid programmatic assignments also throw. Numeric values must be finite and enums exact.
+
+| Property | Contract |
+|---|---|
+| `image` | PNG bytes/File/Blob, decoded RGBA, or same-package prepared/accepted still/pair; assigning it replaces `src` |
+| `settings` | Frozen effective settings; assignment replaces them, defaults omitted fields, and reflects attributes |
+| `ready` | Promise for the current source attempt's canvas |
+| `canvas` | Current internal Canvas; also the `canvas` CSS part |
+| `state` | Frozen status/error/controller snapshot; controller is null while disconnected |
 
 ```js
 const element = document.querySelector("c64-display");
 element.addEventListener("error", event => console.log(event.detail.error));
-element.image = file; // Replaces src; no upload or caller-written PNG plumbing.
-const canvas = await element.ready;
-element.settings = {brightness: 60, scanLines: false};
-element.output = "presentation-2x";
-const pixels = element.readback();
-const renderedPNG = await element.exportRenderedPNG();
-```
-
-The latest src/image assignment chooses the source. image removes src; setting src selects URL input. Assignment owns byte/raw-RGBA snapshots immediately, including before connection, and getters do not expose mutable internal input bytes. Native Blobs from another document are normalized without reading their payload before PNG preflight. Prepared/accepted inputs keep their core ownership and reviewed mapping. Component preparation automatically accepts the valid proposal; review UIs can supply an accepted value. Changing display parameters reuses prepared indices without refetch/decode. The component caches the successfully prepared source for reconnection; URL cache reuse requires the same resolved address, so moving to a different document/base can refetch a relative source.
-
-Before a source is selected, ready waits for the first source attempt. src/image assignment establishes readiness synchronously; await element.ready after assigning a source or appending a preconfigured element. Subsequent source selection supersedes/rejects the previous pending ready promise with component/superseded. Disconnect rejects pending readiness with component/disconnected and reconnect creates a fresh attempt. Clearing image or src stops work/playback, clears output, and rejects that selection with component/noSource. Identical attribute values do not reload. Method/property failures are distinct from source readiness: invalid parameter changes emit/throw while ready continues to describe the latest source attempt. The component internally observes rejected promises so attribute-only pages need no catch handler; callers awaiting ready still receive the rejection.
-
-| Event | Detail and timing |
-|---|---|
-| loading | status after a connected source attempt starts; host aria-busy is true. |
-| render | canvas, committed controller state, reason (source/settings/output/mode/phase), and component status; after a successful draw. |
-| ready | canvas, controller state, and ready status after the latest source succeeds; ready is resolved. |
-| error | Structured C64ImportError in detail.error and error status for source/parameter/playback failures. |
-
-Events bubble and cross shadow boundaries. Source errors preserve the core/PNG domain/code/details; URL HTTP errors use component/httpError with status/url, transport/CORS uses component/sourceLoadFailed, and component input/registration/lifecycle errors use component. Failed/superseded preparation cannot commit stale output. The previous valid picture or laced playback remains while loading and after failure. Settings changed during loading affect current output and the eventual latest source. DOM labels, controls, review, download URLs/filenames, and event interpretation remain consumer-owned.
-
-The open shadow root contains a responsive canvas part and a status part. Use ::part(canvas), ::part(status), and --c64-display-background, --c64-display-status-color, or --c64-display-image-rendering for styling. A named fallback slot replaces the default idle/loading/error message with page-owned content. Default canvas CSS uses width 100%/height auto inside a host constrained to max-width 100%; CSS sizing does not change intrinsic rendered pixels. Pixels mode defaults to pixelated CSS sampling and Display to auto. The output canvas has an accessible img role and alt-derived label, with a separate polite status region and host aria-busy. The component applies no global page styles or chooser/gallery UI.
-
-```css
-c64-display { width: 640px; }
-c64-display::part(canvas) { border-radius: 4px; }
-c64-display { --c64-display-background: #222; }
-```
-
-Related-phase input is supplied through image as a prepared pair or reviewed accepted pair. mode pixels shows canonical reconstructed intent at original dimensions; display alternates shared accepted phases through the controller. playing/phaseDurationMilliseconds and play()/pause() delegate to the same controller clock, missed-slot, cached-frame, and error policy described above. Indexed export selects intent or the current Display phase; rendered export snapshots the visible frame and retains the opaque-only PNG policy for transparent Pixels input. The component owns start/disconnect/reconnect scheduling; pages supply data and optional playback controls without a frame loop. Layered document composition is outside this API.
-
-```js
-// pair comes from prepareRelatedPhases; acceptedPair may carry reviewed choices.
-element.image = acceptedPair;
+element.image = file;
 await element.ready;
-element.pause();
-element.mode = "pixels";
-element.mode = "display";
-element.play();
-// Removing the element aborts pending loading, disposes its controller, and
-// cancels phase callbacks. Reinsert it to create a controller from cached data.
-element.remove();
+element.settings = {brightness: 60, scanLines: false};
+const png = await element.exportRenderedPNG();
 ```
 
-Removal preserves the detached canvas's last pixels while releasing controller/frame/scheduling resources. Reinsertion keeps current parameters and play preference, reuses prepared source where possible, and starts a related source at phase A. Document adoption recreates the canvas in the new document's realm and resolves relative URLs there; canvas identity can change on adoption, so read canvas after ready or use the CSS part. readback()/exportIndexedPNG()/exportRenderedPNG() delegate to the connected controller with owned snapshots; while disconnected they fail with component/disconnected. Decoder abort cleanup settles asynchronously after readiness rejection, with no late output commit.
+Inputs are snapshotted immediately. Prepared proposals are automatically accepted; accepted inputs preserve reviewed mappings. Settings changes reuse indices without refetch/decode. The latest `src`/`image` wins; identical attributes do not reload. Previous output/playback survives loading and failure.
+
+`ready` waits for a source, and source assignment establishes its promise synchronously. Await it after assignment or connection. New sources reject pending attempts with `component/superseded`; disconnect uses `component/disconnected`; clearing a source clears output/playback and uses `component/noSource`. Parameter errors do not replace source readiness. Internally observed rejections still reject a caller's awaited promise.
+
+| Event | `detail` |
+|---|---|
+| `loading` | Loading status; `aria-busy` is true |
+| `render` | Canvas, controller state, component status, and reason: source/settings/output/mode/phase |
+| `ready` | Canvas, controller state, and ready status |
+| `error` | Structured error; source/parameter/playback failure |
+
+Events bubble across shadow boundaries. Source errors retain their original domain; URL failures use `component/httpError` or `component/sourceLoadFailed`. Stale/failed operations cannot commit output. Changes during loading apply to the current view and eventual successful source.
+
+`readback()`, `exportIndexedPNG()`, `exportRenderedPNG()`, `play()`, and `pause()` delegate to the controller. Supply a prepared/accepted pair through `image`; Pixels shows intent, Display alternates phases. Removal aborts work, disposes playback, and retains detached pixels. Reinsertion retains parameters/play preference and reuses the prepared source where possible; pairs restart at phase A. Adoption recreates the canvas and resolves URLs in the new document. Disconnected read/export calls fail; decoder cleanup may finish after readiness rejects.
+
+Style `::part(canvas)`, `::part(status)`, `--c64-display-background`, `--c64-display-status-color`, or `--c64-display-image-rendering`. The named `fallback` slot replaces default status content. Responsive CSS preserves intrinsic dimensions; Pixels uses pixelated sampling. Canvas has an accessible image role/alt label and a polite status region.
+
+The component entry exports `C64DisplayElement` and `registerC64Display()`. Registration is idempotent for compatible copies; unrelated existing definitions fail with `component/registrationConflict`. Node/SSR import is safe with a null element class; registration requires a browser. Other entries do not register the component.
 
 ## Managed Colodore Display
-
-The default entry and @c64displaykit/canvas/controller export createColodoreDisplay(options?). It creates a controller with one stable canvas. Factory options are canvas, settings, output, mode, playing, and phaseDurationMilliseconds. Missing settings/output use existing public defaults and presentation-3x; mode defaults to display, playing to true, and phase duration to 20 ms. Invalid options fail before rendering. Importing the entry creates no DOM or playback; construction requires a browser document, real HTMLCanvasElement/2D context, and its owning window's requestAnimationFrame.
 
 ```js
 import {createColodoreDisplay} from "@c64displaykit/canvas";
@@ -119,253 +91,140 @@ const display = createColodoreDisplay({output: "presentation-3x"});
 container.replaceChildren(display.canvas);
 await display.setImage(file);
 display.updateSettings({brightness: 55});
-display.updateSettings({scanLines: false}); // Brightness stays 55.
-display.setOutput("presentation-2x");
 const frame = display.readback();
-const renderedPNG = await display.exportRenderedPNG();
-// On teardown: stop work, release data/scratch, and retain canvas pixels/DOM.
+// Dispose when the page no longer uses this display.
 display.dispose();
 ```
 
+Factory options are `canvas`, `settings`, `output`, `mode`, `playing`, and `phaseDurationMilliseconds`. Defaults match the component table. Construction requires an HTMLCanvasElement/2D context and its window's `requestAnimationFrame`; omitting `canvas` creates a detached one.
+
 | Method/property | Contract |
 |---|---|
-| canvas | Stable caller-owned output element, also readable after disposal. Omit factory canvas to create a detached output. |
-| state | Frozen snapshot: hasImage, sourceKind (still/related/null), frozen settings, output, mode, playing, phase (phaseA/phaseB/null), phaseDurationMilliseconds, loading, animating, disposed. |
-| setImage(input, options?) | Promise resolving to canvas after success. Same PNG/raw/owned/prepared/accepted still inputs as renderColodore, plus prepared/accepted related-phase pairs from the same package instance. Source options are mapping, signal, limits, diagnosticColorLimit. |
-| updateSettings(patch) | Synchronous partial update of current settings. Validate the full merged settings and render before publishing them. Empty/unchanged patches do not render. |
-| resetSettings() | Restore public setting defaults; retain output/mode/source/playback choices. |
-| setOutput(output) | Synchronous validated signal/2x/3x display geometry change; retain settings. |
-| setMode(pixels or display) | Synchronous mode change. Pixels is canonical intent RGBA at original raster dimensions; Display is Colodore output using current settings/output. |
-| play() / pause() | Change the playback preference. Pause holds the current phase; play resumes it after a fresh full interval. Only related input in Display mode schedules a loop. |
-| setPhaseDuration(milliseconds) | Set a finite value of at least 1 ms and start a fresh interval. Default is 20 ms. |
-| readback() | Owned width/height/Uint8ClampedArray RGBA snapshot of the last generated frame, independent of canvas edits or later updates. |
-| exportIndexedPNG(options?) | Promise of indexed PNG Blob for currently visible accepted phase in Display, or intent for Pixels/still input. Preserves the accepted mask. |
-| exportRenderedPNG(options?) | Promise of RGB PNG Blob from owned current readback; uses the existing opaque-only encoder policy. |
-| addEventListener / removeEventListener | Listen for render, statechange, or asynchronous playback error. Event detail contains a frozen state snapshot. |
-| dispose() | Idempotently abort pending preparation, cancel the loop, release retained image/frame/scratch state, and leave output pixels/dimensions/CSS/DOM intact. |
+| `canvas` | Stable output canvas, retained after disposal |
+| `state` | Frozen source/settings/output/mode/playback/loading/disposal state |
+| `setImage(input, options?)` | Promise of canvas; still/pair inputs; options: mapping, signal, limits, diagnosticColorLimit |
+| `updateSettings(patch)` / `resetSettings()` | Merge a validated patch / restore defaults; preserve source and output |
+| `setOutput(output)` / `setMode(mode)` | Synchronous validated change; Pixels is canonical intent, Display is opaque rendered output |
+| `play()` / `pause()` | Resume with a fresh interval / hold the phase |
+| `setPhaseDuration(ms)` | Finite value >= 1; resets the interval |
+| `readback()` | Owned `{width, height, rgba}` frame snapshot |
+| `exportIndexedPNG()` | PNG Blob of intent in Pixels, or current phase in Display; preserves mask |
+| `exportRenderedPNG()` | PNG Blob of the opaque current frame |
+| `addEventListener` / `removeEventListener` | `render`, `statechange`, asynchronous `error` |
+| `dispose()` | Idempotent abort, callback cancellation, and resource release; retains visible canvas pixels |
 
-The controller owns accepted indices and reuses them for controls; settings/output updates do not decode or rematch. Prepared still imports accept explicit mapping state/arrays. Prepared related pairs use shared acceptance; an explicit mapping state/array reviews the reconstructed intent while preserving phase-only matching policy. Accepted values already carry their mapping and reject an additional mapping option. Raw bytes/settings/review choices are owned snapshots. Image replacement retains current settings, output, mode, timing, and playing preference, starting a new related source at phase A.
+Raw bytes/settings/mappings are owned snapshots. Prepared input can take reviewed mappings; accepted input rejects an extra mapping. Image replacement retains controls and starts pairs at phase A. Validated new requests supersede pending ones; invalid options do not. Cancellation/failure preserves previous output/playback. Errors include `controller/superseded`, `aborted`, `disposed`, and `noImage`; core/PNG errors retain their domains. Methods after disposal fail except state/canvas access and listener removal.
 
-After source options validate, a new setImage call aborts/supersedes the previous pending source request. Superseded requests reject controller/superseded; canceled current requests reject controller/aborted; disposed requests reject controller/disposed. Failed source validation, PNG preparation, render geometry, cancellation, or stale completion cannot overwrite the old accepted output. Old laced playback continues while a replacement prepares and after replacement failure. Valid setting/output/mode changes during loading update the current image and apply to the eventual latest source. Invalid settings/source options leave valid parameters/output intact; invalid source options do not replace an already pending request. Source/render work finishes offscreen before committing canvas pixels. Calling setters after disposal fails; state/canvas and listener removal remain available.
+Playback uses elapsed `requestAnimationFrame` time, skipping missed slots by parity. Only playing pairs in Display schedule callbacks. Pixels cancels playback while retaining preference; returning to Display resumes the held phase. Browser scheduling/display refresh determine visible timing. A render failure pauses playback, preserves the frame, and emits `error`. Removing the canvas alone does not dispose its controller.
 
-Pixels mode shows the accepted canonical intent, including binary transparency, at its natural width/height. Display mode shows the existing opaque CRT surface and follows output geometry. Settings/output remain stored in Pixels mode for a return to Display. readback before the first source fails with controller/noImage. Indexed/rendered export snapshots remain independent during playback/replacement/disposal. Rendered export retains pngExport/nonOpaqueRenderedPixel for transparent Pixels frames; use indexed export to preserve their mask. Export options/errors remain those of the public PNG encoders; no download UI or URL is created.
-
-```js
-import {preparePNG, prepareRelatedPhases} from "@c64displaykit/canvas";
-
-const phaseA = await preparePNG(fileA);
-const phaseB = await preparePNG(fileB);
-const pair = prepareRelatedPhases({phaseA, phaseB, evenColumnPhase: "phaseB"});
-await display.setImage(pair); // Shared proposal acceptance; phase A shown first.
-display.pause();
-display.setMode("pixels"); // Reconstructed intent, with no loop.
-display.setMode("display");
-display.play(); // Controller owns phase A/B presentation.
-```
-
-The loop uses the canvas's owning window and requestAnimationFrame timestamps. It starts with phase A, advances at elapsed phase-duration boundaries, and skips missed slots by parity rather than replaying a burst. The browser can pause callbacks while hidden, and its refresh rate limits visible phase changes; this is presentation timing, not a promise of physical PAL refresh. Pixels mode cancels scheduling while retaining the play preference. Return to Display resumes the held phase with a fresh interval if playing. Pause/replacement/disposal leave at most one scheduled callback per active controller. Still images have no loop. A synchronous phase-render failure pauses playback, keeps the last frame, and emits error; play can resume after the condition is corrected.
-
-render events occur after successful source/settings/output/mode/phase draws, with detail.reason identifying the trigger. statechange covers loading, parameter, play/pause, timing, and disposal changes. Method failures throw/reject structured C64ImportError; core/PNG stage errors keep their domain, and controller validation/lifecycle failures use controller with code/details and optional cause. Asynchronous loop failures arrive through error with detail.error. Pages/components own labels, controls, DOM attachment/removal, and event forwarding. Removing a canvas alone does not dispose its controller; the component below handles connection/disconnection cleanup.
-
-For exact equivalence to the one-shot path, each newly generated Display frame uses a fresh renderer core and releases its scratch surfaces immediately, while retaining accepted input indices and one stable output element. The controller caches at most one still frame or two related phase frames for the current settings/output. Stable laced playback copies cached frames; source or parameter changes regenerate them without decoding/rematching. A retained Chromium core produced a one-level difference after a long calibration/output/revision sequence; the isolated diagnostic reproduces that with the unchanged low-level renderer. No renderer math, allocation hints, historical threshold, or source reference is changed. This initial managed implementation allocates Canvas scratch when generating a new parameter result; stable playback reuses its two cached phase outputs. Later scratch-reuse optimization needs the same pixel/lifecycle gates.
+The controller reuses accepted indices, caches one still frame or two phase frames, and regenerates frames only for source/settings/output changes. Render events carry committed state and a reason; statechange also covers loading and playback. [Architecture](../docs/ARCHITECTURE.md#canvas-allocation-and-readback) explains renderer allocation constraints.
 
 ## One-Shot Image → Canvas
 
-The default entry and @c64displaykit/canvas/convenience export renderColodore(input, options?). It returns a `Promise<HTMLCanvasElement>`. Supply a local PNG File/Blob, Uint8Array/ArrayBuffer containing PNG bytes, an owned decoded image, or {width,height,rgba,colorSpace?,alphaMode?} using the import core's decoded-RGBA contract. Prepared and accepted import values from the same package instance are also accepted. URL strings and related-phase pairs are not one-shot inputs; choose an accepted intent/phase explicitly when rendering a still frame.
-
 ```js
 import {renderColodore} from "@c64displaykit/canvas";
-
 const canvas = await renderColodore(file, {
-  settings: {brightness: 55, scanLines: true},
-  output: "presentation-3x",
+  settings: {brightness: 55}, output: "presentation-3x"
 });
-document.querySelector("#artwork").replaceChildren(canvas);
+container.replaceChildren(canvas);
 ```
 
-PNG input follows preparePNG; decoded RGBA follows prepareImageImport. Both automatically accept the valid proposed mapping, including exact known-palette recognition followed by the existing CIEDE2000 fallback for noncanonical colors. More than sixteen visible colors, partial alpha, and fully clear images still fail; no color reduction or source fitting is added. A prepared value can be supplied with mapping as its edited PaletteMappingState or complete mapping array. An accepted value renders its accepted indices directly, without decoding/preparing/rematching; supplying mapping alongside it fails. Callers wanting review should use preparePNG/prepareImageImport → makeMappingState/edit → accept → renderColodore rather than autoaccept.
+`renderColodore(input, options?)` accepts PNG File/Blob/Uint8Array/ArrayBuffer, decoded RGBA, or same-package prepared/accepted still values. URLs and pairs are not accepted. Options are `canvas`, `settings`, `output`, `mapping`, `signal`, `limits`, and `diagnosticColorLimit`; unknown options fail. Each call starts from public defaults and returns a `Promise<HTMLCanvasElement>`.
 
-```js
-import {preparePNG, renderColodore} from "@c64displaykit/canvas";
+Raw/prepared inputs automatically accept their proposal unless `mapping` supplies a complete mapping or mapping state. Accepted input retains its assignments and rejects `mapping`. Supplied canvases, including iframe canvases, retain dimensions/pixels/state on failure or cancellation. Successful rendering commits offscreen output, resetting drawing state while retaining DOM identity/styles. Internal scratch resources are released; the returned canvas needs no disposal.
 
-const prepared = await preparePNG(file);
-const mapping = prepared.makeMappingState();
-// Review/edit mapping through your own UI, then choose either form:
-const canvas = await renderColodore(prepared, {mapping});
-const reviewedCanvas = await renderColodore(prepared.accept(mapping));
-```
-
-Options are canvas, settings, output, mapping, signal, limits, and diagnosticColorLimit. Unknown keys fail. settings and output use the unchanged public defaults/contracts: each call starts from defaults, output defaults to presentation-3x, and original raster dimensions determine output geometry. limits and diagnosticColorLimit use the preparation policy; limits also validate reviewed input dimensions. Output/scratch geometry retains the renderer's fixed Canvas bounds. Raw pixels, PNG bytes, settings, limits, and mapping choices are snapshotted before asynchronous work can observe caller mutations. Prepared/accepted values already own their source data.
-
-Omitting canvas returns a new detached HTMLCanvasElement with its final rendered pixels. Supplying a real HTMLCanvasElement, including an iframe-owned canvas, returns that same element; it needs an available 2D context. Rendering finishes on a temporary surface before committing output. Preparation, validation, decoder/render failures, or observed cancellation preserve a supplied canvas's dimensions/pixels/drawing state. Successful rendering resets dimensions and drawing state for an exact pixel copy, retaining its ID, CSS, attributes, and DOM placement. Internal renderer/decoder/scratch resources and decode URLs are released after completion; the returned canvas remains owned by the caller and needs no renderer disposal. Returned canvases from independent calls do not share output state.
-
-Failures reject with C64ImportError carrying domain, code, and details. Existing preparation/mapping/pngMetadata/pngAdapter errors retain their stage identity. The render domain covers invalidOptions, invalidSignal, invalidSettings, invalidOutput, invalidCanvas, contextUnavailable, invalidMapping, invalidInput, browserUnavailable, aborted, and renderFailed; unexpected exceptions retain cause. signal accepts AbortSignal and is checked before preparation and immediately before final output. Decoded/reviewed requests yield once before rendering so immediate cancellation also prevents a commit. PNG cancellation retains pngAdapter/aborted; cancellation at convenience boundaries uses render/aborted. Underlying file reads may complete after rejection, and synchronous Canvas math is not interrupted mid-operation. Callers own request ordering for concurrent calls to the same canvas; the managed controller below owns automatic replacement and playback.
-
-The output is the complete opaque rendered image surface. It replaces or accompanies the source image rather than providing a transparent CSS overlay; binary-transparent source pixels retain the existing renderer's canonical index-0 storage behavior. DOM placement, sizing, controls, downloads, and review UI remain page-owned. Importing either entry creates no DOM state; calling the function requires a browser document and Canvas. No URL fetch, component registration, animation loop, runtime dependency, or low-level renderer change is introduced.
+`AbortSignal` is checked before preparation and commit. Decoded/reviewed input yields before rendering to allow immediate cancellation; synchronous Canvas work cannot be interrupted. PNG cancellation uses `pngAdapter/aborted`, convenience cancellation uses `render/aborted`. Callers coordinate concurrent calls to one canvas; use the controller for automatic replacement.
 
 ## Public Import Core
 
-The default entry and @c64displaykit/canvas/import expose data operations without DOM, network, Canvas, registration, or scheduling. The separate @c64displaykit/canvas/png entry provides decoding and PNG encoding; readPNGMetadata itself reads facts only. The visual demo now consumes those public adapters instead of its earlier squared-RGB helper.
-
 ```js
-import {createDecodedRGBAImage, prepareImageImport, readPNGMetadata} from "@c64displaykit/canvas/import";
-
-const decoded = createDecodedRGBAImage({width, height, rgba});
-const prepared = prepareImageImport(decoded, {
-  metadata: pngBytes ? readPNGMetadata(pngBytes) : null,
-});
+import {preparePNG} from "@c64displaykit/canvas/png";
+const prepared = await preparePNG(file);
 const mapping = prepared.makeMappingState();
-// Optional edits: mapping.assign(mapping.sourceColors[0], 6);
+mapping.assign(prepared.sourceColors[0], 6);
 const accepted = prepared.accept(mapping);
-const canonicalRGBA = accepted.canonicalPreview().rgba;
-// A browser caller can pass accepted.indexedImage to createColodoreRenderer.
+const pixels = accepted.canonicalPreview();
 ```
 
-createDecodedRGBAImage({width,height,rgba,colorSpace?,alphaMode?}) owns tightly packed top-row-first RGBA8. Uint8Array, Uint8ClampedArray, and Node Buffer input are accepted. Tags are sRGB/deviceRGB and straight/premultiplied; defaults are sRGB/straight. Premultiplied RGB must not exceed alpha. Geometry uses positive JavaScript safe integers; byte counts must also be safely representable. Valid import limits match native defaults: 16,777,216 pixels and 16,384 per dimension, configurable through limits with positive safe-integer maximumPixelCount/maximumDimension. Sources are not resized. Unsupported JavaScript shapes/tags have additional language-specific errors; native-equivalent cases share domain/code/details.
+For raw bytes, `createDecodedRGBAImage({width,height,rgba,colorSpace?,alphaMode?})` and `prepareImageImport(input, options?)` work without DOM. RGBA8 is tightly packed and top-row-first; Uint8Array, Uint8ClampedArray, and Buffer are supported. Tags are `sRGB`/`deviceRGB` and `straight`/`premultiplied`; defaults are sRGB/straight. Premultiplied RGB must not exceed alpha.
 
-prepareImageImport accepts a decoded value or the same raw object shape. Options are metadata, diagnosticColorLimit (default 256, at least 16), and limits. Metadata must be an immutable value returned by readPNGMetadata; arbitrary mutable JSON is not treated as verified PNG facts. This preserves declaration ownership and keeps declarations separate from pixel acceptance. Decoded alpha is validated before any matte: fully clear pixels do not count, partial alpha and empty visible palettes fail, and more than sixteen visible colors fails without reduction. Source order follows indexed PLTE association under the native squared-distance limit 48 or encounter order otherwise. The matching proposal uses native sRGB → CIELAB → CIEDE2000/Hungarian math; exact canonical decoded colors retain their indices.
+Input requires positive safe-integer dimensions, matching byte counts, <= 16 visible colors, and binary alpha. Partial alpha and fully clear images fail; no resizing/quantization occurs. Default limits are 16,777,216 pixels and 16,384 per dimension; positive overrides use `maximumPixelCount`/`maximumDimension`. Preparation options are `metadata`, `limits`, and `diagnosticColorLimit` (256 by default, minimum 16). Metadata must come from `readPNGMetadata`.
 
-Prepared values expose sourceImage, pngMetadata, sourceColors/sourceColorCount, status (alreadyCanonical/needsMapping), proposedMappings/proposedTargetPalette, canonicalImage when applicable, transparentPixelMask, hasTransparency, makeMappingState(), and accept(). accept() takes the proposal; accept(state) or accept(mappingArray) applies a complete checked source → canonical index assignment. Missing/foreign/duplicate sources, duplicate targets, or targets outside 0...15 fail instead of silently rematching.
+| Value | Main members |
+|---|---|
+| Prepared | `sourceImage`, `pngMetadata`, `sourceColors`/`sourceColorCount`, `status`, `proposedMappings`/`proposedTargetPalette`, `canonicalImage`, `transparentPixelMask`, `hasTransparency`, `makeMappingState()`, `accept()` |
+| Mapping state | `assign`, `swap`, atomic `replaceMappings`, `resetToInitialMappings`, source/target palettes, used/unused indices, `targetIndexFor`, `sourceColorAssignedTo` |
+| Accepted | Original source/metadata/colors, `acceptedMappings`, `indexedImage`, `transparentPixelMask`, used/unused canonical indices, `canonicalPreview()` |
 
-createPaletteMappingState({sourceColors,mappings}) also constructs an independent edit model. assign(color,index) swaps occupied assignments or places the released target into the same unused row slot. swap(first,second), replaceMappings(array), and resetToInitialMappings() match native behavior; invalid edits do not partially commit. sourceColors, mappings, usedTargetIndices, unusedTargetIndices, targetPaletteIndices, and targetPalette expose the model; targetIndexFor(color) and sourceColorAssignedTo(index) return a value or null. UI selection, gestures, transitions, and callbacks remain outside it.
+Status is `alreadyCanonical` or `needsMapping`; the latter does not require UI review. `accept()` uses the proposal; `accept(state)`/`accept(mappingArray)` requires complete distinct assignments in `0...15`. Assigning an occupied target swaps it. Invalid edits leave the state intact. Owned arrays/snapshots prevent later caller mutation from changing results.
 
-Accepted values expose sourceImage/pngMetadata/sourceColors, acceptedMappings, indexedImage, transparentPixelMask/hasTransparency, usedCanonicalIndices/unusedCanonicalIndices, and canonicalPreview(). Mask values are Uint8Array 0/1 (1 means clear). Clear renderer storage uses index 0; preview clears all four channels and preserves transparency. Used-color information excludes masked placeholders. Preview tags are deviceRGB/premultiplied, matching the native unfiltered preview contract. Typed-array getters return independent snapshots; mutating inputs or returned buffers cannot change held prepared/accepted values. RGB/mapping arrays and metadata facts are deeply immutable. Editable model methods mutate only their private state.
+Masks are Uint8Array 0/1, with 1 meaning clear. Clear storage uses index 0; previews clear RGBA and use deviceRGB/premultiplied tags. Used canonical indices exclude masked placeholders. `CANONICAL_PALETTE`/`CANONICAL_COLOR_NAMES`, `scanSourceColors`, `orderSourceColors`, `proposeMappings`, and `createPaletteMappingState` are also exported. [Recognition](../docs/KNOWN_PALETTES.md) defines ordering, decoder association, and fallback.
 
-CANONICAL_PALETTE and CANONICAL_COLOR_NAMES provide fixed index-order RGB values and lowercase US-spelled names. scanSourceColors(rgba,{stoppingAfter}) and orderSourceColors(colors,metadata) expose bounded encounter scanning and listing order. proposeMappings(colors) exposes the checked perceptual proposal helper. C64ImportError carries domain, code, and details for handling validation failures without parsing display text. PNG metadata errors are in pngMetadata; preparation, mapping, and relatedPhase identify their own stages.
+### Source Recognition And Retained Review
 
-readPNGMetadata(bytes) checks bounded PNG chunks and IHDR/PLTE/tRNS/IEND checksums. It exposes declared dimensions, bitDepth/colorType/interlaceMethod, palette and transparencyBytes, indexed alpha facts, and canonicalPaletteLayout/declaresCanonicalC64Palette. It does not decompress or checksum IDAT, decode pixels, normalize profiles/orientation, or prove a valid image. A canonical declaration can still carry partial alpha and never bypasses preparation validation.
+Prepared/accepted `sourcePaletteRecognition` is frozen `{kind, paletteIDs, isRecognized}`. Kind is `canonical`, `known`, or `inferred`; known IDs include agreeing aliases. Accepted `preparedImport` and `usesProposedMapping` retain the source and distinguish edited assignments. To reopen review, seed a fresh mapping state with `acceptedMappings` via `replaceMappings`; otherwise it starts from the original proposal.
 
 ## Related Phase Core
 
 ```js
-import {prepareRelatedPhases, evenColumnPhaseIndex} from "@c64displaykit/canvas/import";
-const measured = evenColumnPhaseIndex(phaseA.sourceImage, phaseB.sourceImage);
-const pair = prepareRelatedPhases({phaseA, phaseB, evenColumnPhase: measured === 0 ? "phaseA" : "phaseB"});
-const acceptedPair = pair.accept(pair.intent.makeMappingState());
-// acceptedPair.intent / phaseA / phaseB each supply indexedImage and canonicalPreview().
+import {preparePNG, prepareRelatedPhases, evenColumnPhaseIndex} from "@c64displaykit/canvas";
+const phaseA = await preparePNG(fileA);
+const phaseB = await preparePNG(fileB);
+const role = evenColumnPhaseIndex(phaseA.sourceImage, phaseB.sourceImage);
+const pair = prepareRelatedPhases({phaseA, phaseB, evenColumnPhase: role === 0 ? "phaseA" : "phaseB"});
+await display.setImage(pair);
 ```
 
-Phase inputs are prepared values. Explicit roles default to phaseB owning even columns; filename roles and manual overrides remain consumer-owned. evenColumnPairingBias/evenColumnPhaseIndex match the adjacent-RGBA/0.02 native measurement; inconclusive, incompatible, or different-size inputs return null. reconstructIntent({evenColumns,oddColumns,limits?}) copies complete pixels, including an odd-width even-owner tail, with matching geometry/tags required. Low-level copying preserves partial alpha; preparation still rejects it.
+Inputs are prepared images with matching dimensions/tags. Phase B owns even columns by default. Alignment uses adjacent RGBA equality and a 0.02 threshold; inconclusive/incompatible input returns null. `reconstructIntent({evenColumns,oddColumns,limits?})` copies full pixels including odd-width tails; preparation still validates alpha.
 
-The prepared pair owns intent and both inputs, evenColumnPhase, and RGB-sorted phaseOnlyColors. accept(state?) locks the intent choices and jointly maps phase-only colors into ascending unused targets. Both phases share assignments; no independent fallback/collision occurs. More than sixteen combined visible source RGB identities fails. The accepted pair exposes intent/phaseA/phaseB, sharedMappings, phaseOnlyMappings, and evenColumnPhase. [The shared phase policy](../docs/ARCHITECTURE.md#related-phases) applies in both languages. No phase loop is started; the managed controller now owns browser presentation, with the component providing its declarative lifecycle wrapper.
+A pair retains `intent`, inputs, even-column role, and RGB-sorted `phaseOnlyColors`. `accept(state?)` locks intent mappings and assigns phase-only colors to distinct remaining slots. Accepted pairs expose `intent`/`phaseA`/`phaseB`, `sharedMappings`, `phaseOnlyMappings`, and the role. General preparation permits different color sets within sixteen combined visible colors. These data APIs schedule no playback.
+
+### Strict Matching Phase Palettes
+
+`prepareMatchingRelatedPhases({phaseA,phaseB,evenColumnPhase?,limits?})` requires exactly equal visible RGB sets, regardless of order/counts/clear pixels. Missing colors or a one-level difference raises `relatedPhase/mismatchedPalettes`. One full-palette proposal seeds intent and phase-only mappings; reviewed intent edits remain authoritative. It matches native `prepareMatchingPalettes` and is used by the [drop viewer](../Examples/Browser/README.md#drop-zone).
 
 ## Public PNG Adapters
 
-The default entry and @c64displaykit/canvas/png export readPNGSource, decodePNG, preparePNG, encodeIndexedPNG/encodeIndexedPNGBytes, and encodeRenderedPNG. Importing either entry allocates no DOM state. Reading PNG facts and encoding work in Node with Blob support; actual decoding needs a browser document and Image/Canvas.
+| Function | Result |
+|---|---|
+| `readPNGSource(input, options?)` | Owned PNG bytes and metadata; input may also be a previously read source |
+| `decodePNG(input, options?)` | `{image, metadata}` from browser decoding |
+| `preparePNG(input, options?)` | Prepared import using decoded pixels and PNG facts |
+| `encodeIndexedPNG(input, options?)` / `encodeIndexedPNGBytes` | PNG Blob / Uint8Array from accepted input or `{width,height,indices}` |
+| `encodeRenderedPNG(frame, options?)` | Truecolor PNG Blob from opaque sRGB RGBA8 |
 
-```js
-import {preparePNG, encodeIndexedPNG, encodeRenderedPNG} from "@c64displaykit/canvas/png";
-import {createColodoreRenderer} from "@c64displaykit/canvas";
+PNG inputs are File/Blob/Uint8Array/ArrayBuffer. Read/decode/encode options support `signal` and `limits`; preparation adds `diagnosticColorLimit`. Indexed encoding accepts a `transparentPixels` override. Encoders and metadata reading work in Node with Blob support; decoding requires a browser.
 
-const prepared = await preparePNG(file, {signal: abortController.signal});
-const accepted = prepared.accept();
-const indexedBlob = await encodeIndexedPNG(accepted);
-const renderer = createColodoreRenderer();
-const canvas = renderer.render(accepted.indexedImage);
-const renderedBlob = await encodeRenderedPNG(renderer.readback());
-// Place canvas and download blobs in your application's own UI.
-renderer.dispose();
-```
+File/Blob preflight reads the first 33 bytes before the full payload. `readPNGMetadata` validates bounded IHDR/PLTE/tRNS/IEND structure and relevant CRCs; it does not validate/decompress IDAT or prove decoded validity. Facts include dimensions/type/interlace, palette/alpha, and canonical layout. Actual decoding uses an unscaled sRGB Canvas, owns blob URLs/scratch, and releases them on success, failure, or cancellation. Oriented dimensions are checked separately. Browser/native RGB decoding can differ even when equivalent raw core inputs match exactly.
 
-readPNGSource accepts File/Blob, Uint8Array (including Node Buffer), ArrayBuffer, or a previously read source. It returns an immutable owned source with metadata and snapshot bytes. File/Blob IHDR signature/checksum/dimensions/limits are inspected from the first 33 bytes before reading the full file. Full metadata is then checked once; passing that source to preparePNG reuses the owned bytes/facts. No URL fetching occurs. Options are signal and limits, with the core's default bounds.
-
-decodePNG returns {image,metadata}. It uses a decoder-owned local blob URL and an unscaled sRGB Canvas readback, preserving straight decoded RGBA/alpha without a black matte. Declared and decoded dimensions are bounded separately, allowing decoder orientation to swap dimensions. It revokes URLs and releases scratch canvas/image state on success, failure, or cancellation. Signal cancellation rejects with C64ImportError pngAdapter/aborted and prevents a late result; underlying file reads may finish after the caller stops waiting. PNG checksum/metadata failures keep the pngMetadata domain; image decode/conversion failures use pngAdapter. A browser decoder that produces an empty raster from corrupt image data is rejected by the core's noVisiblePixels rule.
-
-preparePNG adds the core preparation policy and diagnosticColorLimit option (default 256, at least 16). It returns the same prepared value as prepareImageImport, with actual decoded source order/metadata/mask and a perceptual proposal. Browser decoding is not forced to reproduce native decoder color management. In the pinned engine checks, two indexed fixtures differ from native by one RGB level; dimensions/alpha agree, and equivalent raw bytes still match exactly through the core.
-
-encodeIndexedPNG accepts an accepted import or {width,height,indices}, with an optional transparentPixels override. It returns an image/png Blob; encodeIndexedPNGBytes returns Uint8Array. Opaque output uses canonical sixteen-entry PLTE, four-bit row packing, and zero odd-tail padding. Binary transparency uses eight-bit indexed samples, canonical entries 0...15 plus transparent entry 16, and tRNS marking only that reserved entry clear. Renderer indices never contain 16. Dimensions, index count/range, and mask shape/0-or-1 values are validated; inputs are snapshotted before asynchronous compression. No palette is inferred during export.
-
-encodeRenderedPNG accepts an owned opaque sRGB RGBA8 frame such as renderer.readback() and returns a truecolor RGB PNG Blob with an sRGB tag. It rejects nonopaque pixels instead of silently compositing them. Both encoders accept signal/limits, need no Canvas, and use built-in deflate when available and smaller, with valid stored-zlib blocks as fallback. Compression bytes can differ from native; decoded palette samples/pixels/alpha must agree. They create no object URLs, place no DOM nodes, and trigger no downloads. Pages own download URLs, filenames, and controls. No runtime codec dependency is added.
+Opaque indexed export uses canonical PLTE, 4-bit samples, and zero odd-tail padding. Binary transparency uses 8-bit samples and transparent entry 16. Rendered export requires opaque pixels (`pngExport/nonOpaqueRenderedPixel` on failure) and adds an sRGB tag. Compression bytes may differ between runtimes; decoded indices/palette/mask must agree. Encoders create no download URLs or UI.
 
 ## Public Renderer
 
-Use the package entry with a bundler/import map, or import its ES-module file directly from a locally served checkout:
-
 ```js
-import {createColodoreRenderer} from "./src/index.js";
-
+import {createColodoreRenderer} from "@c64displaykit/canvas";
 const renderer = createColodoreRenderer();
-const image = {width: 320, height: 200, indices: new Uint8Array(320 * 200)};
-const canvas = renderer.render(image); // 900x598, public default settings
-// Append canvas where your application wants it displayed.
-
-renderer.render(image, {
-  output: "presentation-2x",
-  settings: {brightness: 55, scanLines: false},
-});
-const {width, height, rgba} = renderer.readback();
+const canvas = renderer.render({width: 320, height: 200, indices});
+const frame = renderer.readback();
 renderer.dispose();
 ```
 
-createColodoreRenderer({canvas}) accepts a caller-owned HTMLCanvasElement; omit it to create a detached output element. A real iframe-owned canvas is accepted. The same element is returned from every successful render, including output mode changes. The renderer owns its 2D rendering state while drawing; each successful render resets output dimensions, transforms, clipping, alpha, and compositing before an exact byte copy. DOM placement, ID, data attributes, and CSS remain caller-owned. Use a distinct output canvas for each independent renderer.
+`createColodoreRenderer({canvas}?)` uses an owned or supplied HTMLCanvasElement, including iframe canvases. Synchronous `render(image, {settings?,output?})` validates/snapshots before changing output; defaults restart each call. Successful rendering resets drawing state, retains canvas identity, and produces opaque pixels. `readback()` returns an independent `{width,height,rgba}` snapshot unaffected by future renders or external canvas edits. Reading before a render fails. Idempotent `dispose()` releases scratch while retaining visible output; subsequent render/readback calls fail.
 
-render(image, {settings?, output?}) is synchronous. It snapshots and validates the indexed input, settings, and output mode before changing the supplied canvas. Each call begins with public defaults; omitted settings do not inherit a previous render. The default output is presentation-3x. No page IDs, sliders, remote images, gallery state, or animation loop are required.
-
-readback() returns {width, height, rgba}, with an owned Uint8ClampedArray containing the last generated opaque sRGB RGBA frame. Repeated snapshots do not share bytes. Subsequent renders, input mutation, output-canvas edits, and mutation of another snapshot do not alter a held snapshot. Editing the output canvas also does not alter the renderer's last generated frame. readback before the first render throws.
-
-dispose() is idempotent. It resets/releases the nine internal scratch canvases and drops the cached frame/output references. It leaves the output element, its dimensions, and its last visible pixels in place. render and readback after disposal throw; create a new renderer to resume. There is no scheduling to stop.
-
-The public API requests drawing-oriented Canvas contexts with willReadFrequently=false to preserve the original interpolation, while still capturing an owned byte frame on every render. Readback-oriented allocation changed output in WebKit comparisons. The browser controls the underlying implementation of that hint. Original/port parity is tested in the same engine and allocation mode; exact equivalence to historical captures or every browser engine is not claimed. The internal core's source-default and drawing-oriented diagnostics remain separate verification paths. The public configuration contains no Canvas allocation option.
+Drawing-oriented contexts use `willReadFrequently: false`. Changing that hint/readback history can affect interpolation. [Architecture](../docs/ARCHITECTURE.md#canvas-allocation-and-readback) records the constraints; [Testing](../docs/TESTING.md#browser-compatibility) records engine differences.
 
 ## Data Contract
 
-```js
-import {
-  createIndexedImage,
-  normalizeSettings,
-  settingsFromConfiguration,
-  outputDimensions,
-  COLODORE_REFERENCE_SETTINGS,
-} from "./src/contract.js";
+`createIndexedImage` owns exactly `width * height` indices in `0...15`; its returned typed array is mutable, and render snapshots it again. Dimensions stay unchanged, including borders; consumers perform logical multicolor expansion. `INPUT_WIDTH`/`INPUT_HEIGHT` are 320x200 conveniences.
 
-const image = createIndexedImage({
-  width: 320,
-  height: 200,
-  indices: new Uint8Array(320 * 200),
-});
-const settings = normalizeSettings({brightness: 55});
-const referenceSettings = normalizeSettings(COLODORE_REFERENCE_SETTINGS);
-const outputSize = outputDimensions("presentation-3x");
-// The same data helpers are exported from ./src/index.js.
-```
+`normalizeSettings` validates partial camelCase settings and returns a frozen value. Defaults are listed in the component table. `COLODORE_REFERENCE_SETTINGS` enables Hanover bars and U-only delay for captured references. `settingsFromConfiguration`/`configurationFromSettings` use the complete native [version-1 configuration](../USAGE.md#shared-json-configuration), rejecting missing/unknown keys and invalid values.
 
-Input contains exactly width * height canonical indices 0...15 in row-major order. createIndexedImage snapshots the caller's bytes. Its returned indices remain a mutable typed array; render also snapshots inputs at its boundary. Inputs keep their original positive integer width/height, including border-inclusive rasters. A 160x200 raster is rendered as 160x200; logical multicolor cell expansion and RGB mapping remain caller-owned. INPUT_WIDTH/INPUT_HEIGHT are standard 320x200 convenience defaults, not validation requirements.
+`outputDimensions(output, image?)` defaults to standard input when no image is given. Signal retains raster size. Presentation dimensions are `round(width * scale * 15 / 16)` by `(height - 1) * scale + 1`; standard 2x/3x is 600x399/900x598. Browser square-pixel output and expert source sliders are unsupported.
 
-normalizeSettings accepts partial camelCase settings, rejects unknown keys and invalid types/ranges, and returns a frozen settings object. Public defaults match native DisplayKit: Hanover bars off and full-chroma delay. COLODORE_REFERENCE_SETTINGS enables Hanover bars and U-only 1084 delay to match the original page/captures. Other public settings are brightness/contrast/saturation 0...100, scanLines, chromaSubsampling, delayLine, and chipRevision vicii-normal|vicii-first.
+Canvas/scratch bounds are 16,384 per side and 16,777,216 pixels. Signal rendering also requires its internal 3x presentation surface to fit. Odd-width chroma uses `max(1, floor(width / 2))`. Oversized output fails before modifying the canvas.
 
-settingsFromConfiguration accepts the complete version-1 native JSON schema; configurationFromSettings exports it. Unknown/missing keys, unsupported versions, and wrong values fail explicitly. outputDimensions(output, image) derives geometry from the raster; omitting image uses standard 320x200 defaults. signal-rgb keeps width/height. Presentation at scale 2 or 3 is round(width * scale * 15 / 16) by (height - 1) * scale + 1; standard output remains 600x399 or 900x598. No fitting, padding, or cropping is added to the input. Square-pixel output and expert source sliders remain unsupported.
+## Errors, Source, And Examples
 
-Input and output canvases are bounded by MAX_CANVAS_DIMENSION (16,384 per side) and MAX_CANVAS_PIXELS (16,777,216 total); invalid or oversized geometry is rejected before changing the output. Signal readback retains the original internal 3x presentation pass, so that scratch output must also fit these limits. Chroma subsampling uses max(1, floor(width / 2)) columns, including odd-width and one-column inputs. Scratch resources resize when geometry changes; readback ownership and disposal are unchanged.
+`C64ImportError` carries `domain`, `code`, `details`, and optional cause. Domains identify preparation, mapping, related phases, metadata, PNG adapters, rendering, controller, or component. Public operations preserve lower-layer error identities; handle fields rather than parsing messages.
 
-## Source Recognition And Retained Review
-
-Prepared and accepted values expose sourcePaletteRecognition as a frozen {kind, paletteIDs, isRecognized} object. kind is canonical, known, or inferred, based on the actual validated matching path. paletteIDs is a frozen sorted array of agreeing profiles for known matches, or empty otherwise. Accepted values additionally expose preparedImport and usesProposedMapping, preserving original source data and distinguishing edited targets from the initial proposal. The default import APIs, controller, and component still accept/render the same indices; page-owned review can use the retained preparation and current acceptedMappings.
-## Strict Matching Phase Palettes
-
-prepareMatchingRelatedPhases({phaseA, phaseB, evenColumnPhase?, limits?}) is the browser equivalent of Swift prepareMatchingPalettes. It requires exactly equal sets of visible decoded RGB values, with matching dimensions/tags. Color order, occurrence counts, and fully transparent pixels are ignored; a missing color or one-level RGB change fails with relatedPhase/mismatchedPalettes, including different subsets of a known palette.
-
-One proposal from the complete shared source palette supplies intent and phase-only targets, retaining indexed decoder recognition. Intent edits stay fixed; a phase-only target occupied by an edit is jointly reassigned to remaining slots. The original prepareRelatedPhases union policy remains available and unchanged. Both helpers return prepared pairs accepted by the controller/component.
-
-```js
-const phaseA = await preparePNG(fileA);
-const phaseB = await preparePNG(fileB);
-const measured = evenColumnPhaseIndex(phaseA.sourceImage, phaseB.sourceImage);
-const pair = prepareMatchingRelatedPhases({
-  phaseA,
-  phaseB,
-  evenColumnPhase: measured === 0 ? "phaseA" : "phaseB",
-});
-await display.setImage(pair.accept());
-```
-
-[The drop-zone example](../Examples/Browser/README.md#drop-zone) uses this strict policy and automatic acceptance without a review dialog.
-
-## Known Source Palettes
-
-Canonical decoded RGB retains its direct indexing fast path. The same sixteen public canonical values are also registered as pepto-default. Noncanonical proposals first check exact subsets of the verified source RGB → C64 index catalog. Hawkeye uses its fifteen user-confirmed assignments; Iron Lord uses the complete title palette, so the castle scene inherits the same nine identities. Armalyte adds a verified fifteen-color variant with a different light gray RGB value. The shared c64gfx profile recognizes 54307.png, 9995178.png, and 233012.png using their user-approved existing assignments. Every visible color must match, and all covering profiles must agree. Indexed preparation can recognize the exact declared PLTE colors through a unique decoder association under the existing squared-distance 48 bound; ties, collisions, and out-of-bound colors retain the fallback. Unknown colors, conflicting identities, or caller-reserved phase targets retain the existing perceptual fallback. Manual mapping edits and accepted inputs remain authoritative. [The catalog guide](../docs/KNOWN_PALETTES.md) describes storage, generated Swift/browser tables, and adding cases. Recognition is synchronous and requires no network fetch or runtime JSON import.
-
-## Source, License, And Examples
-
-Project-owned code is GPL-2.0-or-later; the original-derived internal renderer retains separate attribution and unresolved terms. [NOTICE.md](NOTICE.md) and [Provenance](../docs/PROVENANCE.md) define the boundary. Original HTML, fixture artwork, examples, and verification tools are not runtime package dependencies.
-
-Run node Examples/Browser/serve.mjs from the repository root and open /Examples/Browser/ for the lab, or its Core/, Convenience/, and Component/ pages for independent integrations. [The example guide](../Examples/Browser/README.md) covers setup and reuse. [Testing](../docs/TESTING.md) is the single guide for numerical checks, installed consumers, and browser compatibility.
+Run `node Examples/Browser/serve.mjs` for the [examples](../Examples/Browser/README.md). [Testing](../docs/TESTING.md) documents actual engines, installed packages, and manual checks. [Known palettes](../docs/KNOWN_PALETTES.md) is the shared catalog reference. Project-owned code is GPL-2.0-or-later; original-derived code and artwork retain separate terms in [NOTICE.md](NOTICE.md).

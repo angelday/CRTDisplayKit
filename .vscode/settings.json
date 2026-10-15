@@ -1,0 +1,15 @@
+{
+  "workbench.colorCustomizations": {
+    "titleBar.activeBackground": "#6C9751",
+    "titleBar.activeForeground": "#040101",
+    "titleBar.inactiveBackground": "#6C9751",
+    "titleBar.inactiveForeground": "#040101",
+    "commandCenter.foreground": "#040101",
+    "commandCenter.activeForeground": "#040101",
+    "commandCenter.inactiveForeground": "#040101",
+    "commandCenter.background": "#6C9751",
+    "commandCenter.activeBackground": "#B2E298",
+    "menubar.selectionForeground": "#040101",
+    "menubar.selectionBackground": "#B2E298"
+  }
+}

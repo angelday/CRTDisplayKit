@@ -17,7 +17,8 @@
   "files": [
     "src",
     "NOTICE.md",
-    "LICENSE"
+    "LICENSE",
+    "VICE-NOTICE.md"
   ],
   "scripts": {
     "test": "node --test test/*.test.js"

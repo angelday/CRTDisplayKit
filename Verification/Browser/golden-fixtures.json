@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
   "recordedOn": "2026-10-09",
-  "nativeFixtureManifest": "docs/FIXTURE_MANIFEST.json",
   "sourceHTMLSHA256": "3897d8a1ff1cf86b987f352c4ddd6915f76f9b052432741b0780ee7b961613e3",
   "referenceSettings": {
     "brightness": 50,

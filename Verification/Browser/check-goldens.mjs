@@ -11,7 +11,7 @@ if (!path || !["all", "source"].includes(gate)) throw new Error("usage: node Ver
 const report = JSON.parse(readFileSync(path, "utf8"));
 const manifestBytes = readFileSync(new URL("./golden-fixtures.json", import.meta.url));
 const manifest = JSON.parse(manifestBytes);
-assert.equal(report.story, 4);
+assert.equal(report.suite, "goldens");
 assert.equal(report.fixtureManifestSHA256, createHash("sha256").update(manifestBytes).digest("hex"));
 assert.equal(report.sourceSHA256, manifest.sourceHTMLSHA256);
 assert.equal(report.contextMode, manifest.publicCanvasMode);

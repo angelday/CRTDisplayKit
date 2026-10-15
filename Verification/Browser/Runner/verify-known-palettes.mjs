@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Jozsef Schaffer
 
 import assert from "node:assert/strict";
+import {paletteFixtures} from "../../palette-fixtures.mjs";
 import {chromium, webkit} from "playwright";
 import {createServer} from "node:http";
 import {readFile, writeFile, mkdir} from "node:fs/promises";
@@ -24,10 +25,9 @@ await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true
 command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", resolve(output, archive.filename)], consumer);
 const packed = resolve(consumer, "node_modules/@c64displaykit/canvas");
 const fixtureRoot = resolve(root, "Tests/C64DisplayKitTests/Resources/PaletteMappings");
-const fixtures = await Promise.all(["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default"].map(async name => {
-  const record = JSON.parse(await readFile(resolve(fixtureRoot, name + ".json"), "utf8"));
-  return {name, record, bytes: Array.from(await readFile(resolve(fixtureRoot, record.source)))};
-}));
+const fixtures = await Promise.all(paletteFixtures.map(async record => ({
+  name: record.name, record, bytes: Array.from(await readFile(resolve(fixtureRoot, record.source)))
+})));
 const report = {status: "running", packageFiles: archive.files.map(f => f.path), runs: []};
 try {
   for (const [variant, runtime] of [["checkout", resolve(root, "Browser")], ["installed", packed]]) {
@@ -62,7 +62,9 @@ try {
               const prepared = await api.preparePNG(Uint8Array.from(bytes));
               const expected = new Map(record.mappings.map(row => [key(row.sourceColor), row.expectedTargetIndex]));
               require(prepared.proposedMappings.length === expected.size && prepared.proposedMappings.every(m => expected.get(key(m.sourceColor)) === m.targetIndex), name + " exact assignments");
-              require(prepared.sourcePaletteRecognition.isRecognized, name + " recognized provenance");
+              require(prepared.sourcePaletteRecognition.isRecognized, name + " recognized palette");
+              if (record.paletteID) require(prepared.sourcePaletteRecognition.kind === "known" &&
+                equal(prepared.sourcePaletteRecognition.paletteIDs, [record.paletteID]), name + " verified palette ID");
               const accepted = prepared.accept(), source = prepared.sourceImage.rgba;
               require(accepted.preparedImport === prepared && accepted.usesProposedMapping, name + " retained source and original mapping");
               const edited = prepared.makeMappingState();
@@ -70,7 +72,7 @@ try {
               const originalTarget = prepared.proposedMappings.find(m => key(m.sourceColor) === key(first)).targetIndex;
               edited.assign(first, (originalTarget + 1) % 16);
               const reviewed = prepared.accept(edited);
-              require(!reviewed.usesProposedMapping && reviewed.sourcePaletteRecognition === prepared.sourcePaletteRecognition, name + " edited mapping provenance");
+              require(!reviewed.usesProposedMapping && reviewed.sourcePaletteRecognition === prepared.sourcePaletteRecognition, name + " edited mapping retains source recognition");
               const indices = new Uint8Array(source.length / 4);
               for (let i = 0; i < indices.length; i++) indices[i] = expected.get([source[i * 4], source[i * 4 + 1], source[i * 4 + 2]].join(","));
               require(equal(accepted.indexedImage.indices, indices), name + " every accepted pixel");

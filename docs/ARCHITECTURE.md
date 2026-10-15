@@ -2,55 +2,54 @@
 
 ## Public Layers And Ownership
 
-Native consumers use C64ImageImportPreparation and accepted image results, then the CPU or Metal renderer. Browser consumers can choose decoded-RGBA import/mapping, PNG adapters, indexed rendering, one-shot renderColodore, the createColodoreDisplay controller, or the optional c64-display component. The underlying renderer always consumes canonical C64 indices rather than inferring colors from RGB.
+```text
+PNG/RGBA → preparation → proposed/edited mapping → accepted indices/mask → renderer
+```
 
-Core preparation/rendering has no UI, network loading, or scheduling. Native applications own review, file selection, document composition, cameras, and frame loops. Browser PNG adapters own decoder scratch/URLs; the one-shot API commits a complete frame; the controller retains accepted indices and owns source replacement/playback. The component adds URL loading, declarative parameters, readiness/events, and connection cleanup. Pages still own controls and downloads.
+Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; convenience rendering commits one frame; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, and connection cleanup. Pages own controls and downloads. See [Swift](../USAGE.md) and [browser](../Browser/README.md) APIs.
 
 ## Display Pipeline
 
 ```text
-canonical indices → VIC-II luma/chroma palette → byte-buffered signal planes
-→ chroma resampling and delay → gamma/RGB reconstruction
-→ presentation scaling and separately scaled scanline mask
+indices → VIC-II luma/chroma → byte-buffered signal planes → chroma resampling/delay
+→ gamma/RGB reconstruction → presentation scaling + separately scaled scanline mask
 ```
 
-Preserve these numerical boundaries when modifying the model:
+Numerical invariants:
 
-- Luma is quantized into byte storage before RGB reconstruction. The scanline mask uses separate raw palette luma.
-- Chroma filtering/delay retains sampling order, edge behavior, and compositing/rounding. Canvas uses real drawImage resampling and self-copy blending; a pure arithmetic replacement is not proof of equivalence.
-- Gamma/clamp order and internal source constants stay model-specific. Public defaults and the explicit Pepto reference profile are different: defaults disable Hanover bars and use full-chroma delay; references enable Hanover bars and U-only 1084 delay.
-- Aspect-correct output at scale s is round(width * s * 15 / 16) by (height - 1) * s + 1. The standard 2x/3x Canvas presentation retains its vertical crop/stretch, rather than simply enlarging a final pixel buffer.
+- Luma is quantized before RGB reconstruction; scanlines use separate raw palette luma.
+- Preserve chroma sampling, edges, compositing, gamma/clamp order, and rounding. Canvas uses actual `drawImage` resampling/self-copy blending; arithmetic substitutes need pixel evidence.
+- Defaults disable Hanover bars and use full-chroma delay; Pepto reference captures enable Hanover bars and U-only 1084 delay.
+- Presentation at scale `s` is `round(width * s * 15 / 16)` by `(height - 1) * s + 1`, including the original crop/stretch. Odd-width chroma uses `max(1, floor(width / 2))`.
 
-The browser core adapts Pepto's VIC-II functions from the pinned HTML. It excludes page globals, gallery input, jQuery/slider/download/bootstrap wiring, and other-chip branches. Variable geometry is a project extension; odd-width chroma uses max(1, floor(width / 2)). The original function spans and transformations are recorded in [the source manifest](COLODORE_SOURCE_MANIFEST.json).
+The browser adapts only the VIC-II pipeline from the pinned original HTML, excluding page/gallery/UI dependencies and other-chip branches. Variable geometry is a project extension.
 
 ## Canvas Allocation And Readback
 
-Public rendering requests drawing-oriented contexts with willReadFrequently=false. Real WebKit comparisons showed that readback-oriented allocation changes interpolation. Original and port comparisons must use the same context hint and readback history; repeated reads can change a browser's backing path. Capture the chosen stage once per render and return owned cached snapshots, so caller readback does not alter internal history.
+Drawing-oriented contexts use `willReadFrequently: false`. Readback-oriented allocation and repeated reads can alter interpolation; original/port comparisons must use matching hints/history. Capture once per render and return owned cached snapshots.
 
-The controller uses fresh renderer cores when generating changed settings/output, then caches one still frame or two phase frames for stable playback. Reusing a core across long parameter sequences produced a one-level Chromium difference. Scratch reuse is an optimization requiring the same pixel/lifecycle checks, not an assumed equivalent refactor. The stable output canvas remains caller-owned and survives disposal with its last pixels.
+The controller generates changed frames with fresh renderer cores, then caches one still frame or two phase frames. Reusing a core across long parameter sequences produced a one-level Chromium difference; scratch reuse requires pixel/lifecycle verification. Disposal retains the stable output canvas and its last pixels.
 
-The original oracle verifies the archived hash, evaluates its unchanged inline script in an isolated realm, supplies canvases and a minimal ready/selector shim, and bypasses page startup. It does not fetch the original page dependencies. Even-width geometry experiments supply alternate globals without changing archived function bodies. The port and oracle must retain independent rendering paths.
+The independent oracle checks the archived hash and runs the unchanged inline script in an isolated realm with canvases and a ready shim. It bypasses startup/external fetches. Geometry probes alter globals, never archived function bodies. [Testing](TESTING.md#browser-compatibility) separates source parity from historical captures.
 
 ## Preparation, Recognition, And Acceptance
 
-PNG metadata records declarations; it is not proof of valid decoded pixels. Preparation owns decoded RGBA, validates geometry/alpha/color capacity, orders source colors, and proposes one-to-one canonical assignments. Indexed ordering uses declared PLTE association under squared RGB distance 48; truecolor uses encounter order. Exact canonical RGB retains its indices, verified palettes supply known identities, and unknown/ambiguous palettes use CIEDE2000/Hungarian assignment. No quantization, fitting, or black matte is performed to make input valid.
+Preparation owns decoded RGBA, validates dimensions/limits/binary alpha and <= 16 visible colors, orders source colors, and proposes distinct C64 targets. Empty visible images fail. Native decoding preserves NSImage → TIFF → Core Image → DeviceRGB; the browser uses its decoder and sRGB Canvas. Equivalent raw data must match; decoder RGB may differ.
 
-Only sixteen visible colors and binary alpha are supported. Clear pixels are excluded from color counts, partial alpha and an empty visible image fail, and invalid limits/counts/dimensions fail explicitly. Native compatibility decoding is NSImage → TIFF → Core Image → DeviceRGB; the browser uses its own PNG decoder and sRGB Canvas. Equivalent raw data must match through the core, but actual decoder color management can differ.
+[Known palettes](KNOWN_PALETTES.md) defines canonical → exact catalog → CIEDE2000/Hungarian priority, bounded indexed-PLTE association, aliases, and ambiguity. Metadata declarations never bypass pixel validation. There is no quantization, calibration fitting, or black matte.
 
-Accepted results own explicit mappings, indices, and binary masks. Canonical previews and indexed PNGs use the same accepted data. Renderer storage uses index 0 for clear locations; PNG export alone may reserve entry 16 for transparency. Recognition describes the validated source match and remains separate from custom accepted assignments or a consumer's Reviewed UI state. Retained preparations allow review without decoding again. [API guides](../README.md#documentation) describe current-mapping seeding and ownership.
+Accepted results own mappings, indices, and masks. Canonical preview and indexed PNG use the same accepted data; clear renderer storage uses index 0, while PNG export alone may reserve transparent entry 16. Retained preparations support review without decoding again. Recognition identifies the source match independently of later edits or UI review status.
 
 ## Related Phases
 
-Two equally tagged, equal-size rasters supply alternating complete pixel columns. The explicit even-column owner also supplies an odd-width final column. Alignment uses adjacent RGBA equality; a phase-bias difference of at least 0.02 identifies the even owner, otherwise the caller keeps its order. PNG interlace metadata is unrelated to temporal C64 phases. An empty reconstructed intent fails even if discarded source columns contain visible pixels.
+Equal-size, equally tagged rasters supply alternating whole pixel columns; the even owner supplies an odd-width tail. Adjacent RGBA equality with a bias difference >= 0.02 identifies alignment; inconclusive input leaves ordering to the caller. PNG interlace metadata is unrelated. Empty reconstructed intent fails even if discarded columns contain visible pixels.
 
-The general native prepare and browser prepareRelatedPhases APIs allow different phase color sets up to sixteen combined visible identities. Reviewed intent assignments are fixed; phase-only identities use distinct remaining targets, recognized where possible and otherwise jointly matched in stable RGB/canonical-target order. Both phases use the shared result, never independent fallback proposals.
+General preparation permits different palettes within sixteen combined visible RGBs. Reviewed intent targets are fixed; phase-only colors are recognized or jointly matched into distinct remaining targets in stable RGB/canonical-index order. Both phases share assignments.
 
-Native prepareMatchingPalettes and browser prepareMatchingRelatedPhases additionally require exactly equal visible decoded RGB sets. They reject missing colors and even one-level changes, including different subsets of the same known palette; order, occurrence counts, and clear pixels are irrelevant. A proposal from the complete shared palette seeds intent and phase-only targets. Intent edits remain authoritative; displaced phase-only targets use remaining distinct slots. The general APIs keep their union policy; strict matching is an explicit choice.
+Native `prepareMatchingPalettes` and browser `prepareMatchingRelatedPhases` additionally require exactly equal visible decoded RGB sets, ignoring order, counts, and clear pixels. A missing color or one-level difference fails. A full common-palette proposal seeds all mappings; intent edits can displace phase-only colors into remaining slots.
 
-Native consumers own filename roles, overrides, document assembly, and timing. The browser controller/component owns laced presentation: Pixels shows intent, Display alternates accepted phases, and disposal/disconnection stops callbacks. [The browser guide](../Browser/README.md#managed-colodore-display) defines timing, missed slots, pause/resume, and failure behavior.
+Native consumers own roles, composition, and timing. Browser Pixels shows intent; Display alternates phases. [The controller contract](../Browser/README.md#managed-colodore-display) defines pause/resume, missed slots, and cleanup.
 
 ## Resources And Distribution
 
-The native package owns its shader source bundle; initialization compiles it once and renderer/session reuse avoids repeated pipeline work. Xcode copies C64DisplayKit_C64DisplayKit.bundle into the consuming app. Test artwork is test-target material, with separate optional native-lab copies; the library and CLI do not require it at runtime.
-
-The browser runtime package includes only its intended source, README, license, and notice files. Catalog tables are generated source; runtime recognition does not read repository JSON or fetch data. Original HTML, fixtures, examples, browser binaries, and verification tools are excluded from that archive. [Provenance](PROVENANCE.md) records original-code and artwork rights separately.
+Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork and optional lab copies are separate from runtime resources. Browser archives contain intended source, README, license, and notices; generated palette tables require no runtime JSON, checkout, or fetch. Reference HTML, fixtures, examples, engines, and verification tools are excluded.

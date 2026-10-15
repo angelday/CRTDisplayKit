@@ -1,33 +1,46 @@
 # Verified Source Palettes
 
-Automatic import first preserves canonical RGB identities, then recognizes exact subsets of verified source palettes, then falls back to the existing CIEDE2000/Hungarian matcher. Both Swift and browser APIs use this policy, including PNG preparation, automatic acceptance, the CLI, browser convenience/controller/component layers, and related-phase preparation. Canonical index order, source pixels, alpha rules, display settings, renderer math, and review/edit APIs retain their existing contracts.
+Swift and browser imports share this priority:
 
-## Disk Layout
+1. Preserve exact canonical RGB identities.
+2. Recognize an exact subset of a verified palette.
+3. Propose distinct targets using CIEDE2000 costs and Hungarian assignment.
 
-- `Palettes/known-palettes.json` is the authoritative source RGB → canonical C64 index catalog. It contains mapping data only, with stable profile IDs. Profile IDs are internal labels; they do not establish the original palette generator.
-- `Tests/C64DisplayKitTests/Resources/PaletteMappings/` holds the original PNGs and adjacent JSON records for Hawkeye, Iron Lord title, Iron Lord castle, Armalyte, the three shared captures (54307, 9995178, 233012), and a project-generated pepto-default swatch. Each record contains the filename and source RGB → previously observed index → user-confirmed expected index. Observed indices preserve the pre-recognition baseline; current imports are checked against expected indices.
-- `Sources/C64DisplayKit/Import/C64KnownPaletteData.swift` and `Browser/src/import/known-palette-data.js` are generated runtime tables. The browser archive includes its generated table and recognizer, but excludes the source catalog, artwork, tests, and generation script. Swift also embeds its table directly; neither runtime reads the checkout or performs a network fetch.
-- The adjacent JSON records are the authoritative observed/expected case records; do not duplicate their RGB tables in Markdown. Artwork provenance is recorded in [Provenance](PROVENANCE.md).
+Recognition uses all visible source colors, independent of dimensions, frequency, encounter order, and filename. Every covering profile must agree on unique indices. Unknown colors, conflicting identities, or a covering table's ambiguous RGB send the whole input to fallback; partial matches reserve nothing. Explicit reviewed assignments remain authoritative. No calibration fitting or approximate fingerprints are used.
 
-## Recognition Rules
+## Catalog
 
-Every visible color must be supported by an exact registered RGB identity. Raw/truecolor preparation compares decoded RGB directly; indexed PNG preparation can also use the declared palette through the decoder association described below. A full palette and any nonempty subset use the same identities, independent of image dimensions, pixel counts, color encounter order, or filename. Hawkeye records the fifteen identities supplied by the user; its absent purple RGB value is not invented. Iron Lord records all sixteen assignments confirmed from the title screen; the nine-color castle scene uses the corresponding subset. Armalyte records fifteen confirmed assignments: fourteen are shared with Iron Lord, while light gray uses (239,249,231) instead of Iron Lord's (239,233,231). A separate profile preserves that verified combination without changing the original Iron Lord palette. The c64gfx profile contains the shared sixteen-color palette of 54307.png, 9995178.png, and 233012.png. The user approved their existing matcher assignments for registration; one profile covers all three images and their subsets. The user selected the internal ID c64gfx after confirming that 9988419-lace2.png uses an exact fourteen-color subset, omitting green (92,152,92) and gray (118,118,118). The name does not establish the original palette generator. The pepto-default profile contains exactly the sixteen RGB values already exposed by C64ImageImportAnalyzer.canonicalPalette and browser CANONICAL_PALETTE, in canonical C64 index order. The generator checks that this named profile cannot drift from those public defaults. Existing canonical import shortcuts retain priority.
+[Palettes/known-palettes.json](../Palettes/known-palettes.json) is authoring data. Schema version 2 uses `["rrggbb", index]` pairs: six lowercase hex digits and an explicit index `0...15`, grouped four per line. Optional `aliases` retain names for identical tables. `allowsAmbiguousColors: true` preserves repeated RGBs with different indices.
 
-If several profiles cover the entire visible palette, all must agree on every used C64 identity. A disagreement, an unknown source color, or a nonunique target assignment returns to the existing matcher for the whole input. Partial profile matches do not reserve individual colors. Catalog recognition does not use approximate palette fingerprints, brightness normalization, frequency weighting, or image-specific routes. For indexed PNG preparation, it can also recognize the exact original PLTE RGB values: each visible decoded color must associate uniquely with a declared color under the existing squared RGB distance bound of 48. Equal nearest candidates, collisions, and colors outside that bound reject the declaration route. Repeated identical PLTE entries are coalesced and unused entries do not add visible colors. The catalog lookup itself stays exact; decoder association does not rewrite source pixels, replace validation, or invent C64 identities from PNG palette positions. A one-color image can be recognized when all covering profiles agree on its identity.
+`Scripts/known-palette-catalog.mjs` expands it for comparison/generation. Generated Swift and JavaScript tables are embedded runtime source; the catalog, scripts, and fixtures are not runtime dependencies.
 
-Recognized noncanonical imports retain needs-mapping status and their editable proposals. Review edits and explicit accepted mappings remain authoritative. For phase-only colors, recognized targets must all be available after reserving the reviewed intent targets; otherwise the existing constrained matcher handles those colors. No registered entry can override a reviewed intent target or introduce a duplicate target.
+| Profiles | Evidence |
+|---|---|
+| `pepto-default` | Public canonical palette; generator checks it cannot drift |
+| `hawkeye` | 15 confirmed identities; missing purple is not invented |
+| `iron-lord` | 16 title-screen identities; castle reuses its nine-color subset |
+| `armalyte` | 15 confirmed identities; Iron Lord variant with different light gray |
+| `c64gfx` | Shared confirmed palette of 54307, 9995178, and 233012; 9988419-lace2 uses a 14-color subset |
+| `aseprite` | 16 user-confirmed screenshot samples; label does not certify an upstream definition |
+| `vice-*` | 27 pinned VICE 3.10 C64 files; 26 distinct tables, with The64 aliasing Colodore |
+
+Total: 32 distinct tables and 33 IDs including the alias. The three VICE monochrome tables each have nine distinct RGBs for sixteen indices. Generated runtimes retain unique identities and mark collided colors as ambiguous. Unique-color subsets can match; PNG palette positions cannot recover collided identities.
+
+## Indexed PNG Association And Review
+
+Indexed PNGs may use original PLTE RGBs when each visible decoded color associates uniquely within squared RGB distance 48. Ties, collisions, or out-of-bound colors reject this route. Identical PLTE entries coalesce; unused entries do not add visible colors. Truecolor/raw input compares decoded RGB directly. Ordering alone retains encounter-order ties; recognition requires uniqueness.
+
+Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecognition` reports canonical/known/inferred and agreeing IDs. Accepted `preparedImport`, current mappings, and `usesProposedMapping` support review without decoding. Phase-only recognized targets must remain available after reserving intent assignments. See [Swift review](../USAGE.md#recognition-and-reopening-review) and [browser review](../Browser/README.md#source-recognition-and-retained-review).
+
+## Fixture Evidence
+
+`Tests/C64DisplayKitTests/Resources/PaletteMappings/cases.json` stores each PNG filename and independently confirmed `["rrggbb", index]` pairs. The tests check every imported pixel against those pairs. `129117.png` separately exercises general import without a verified palette. Aseprite and Pepto use small swatches.
+
+VICE tests read the original `.vpl` files in [Palettes/VICE](../Palettes/VICE/NOTICE.md) directly, checking all sixteen slots, aliases, and repeated-color ambiguity. They need no PNG copies or duplicate mapping records.
 
 ## Adding A Palette
 
-1. Copy a representative original PNG into PaletteMappings and record its source RGB values, observed proposal, and independently confirmed expected assignments. Preserve the source bytes and record artwork provenance separately from the code license.
-2. Always run `node Scripts/check-known-palette.mjs path/to/mapping-record.json` before updating the catalog. Compare each RGB → index entry and complete/subset profile coverage. Reuse a covering profile; only add a distinct profile to Palettes/known-palettes.json when the confirmed combination adds coverage. Include only verified source RGB values, with unique colors and target indices in 0...15. Reuse an existing profile for subset images instead of adding a second copy.
-3. Run `node Scripts/generate-known-palettes.mjs` and commit both generated runtime tables with the catalog. The generator validates entries and canonical RGB identities, rejects redundant profiles already covered by another profile, and detects stale generated files with `--check`. Shared entries remain valid across distinct variants.
-4. Add the case to native and browser fixture checks. Run the existing regression corpus as well as exact subset, conflicting-profile, unknown-color, manual-edit, and phase-target checks. Confirm real PNG decoding and installed browser consumers before accepting the change.
-
-## Verification
-
-Use the native/Node fixture checks and real-browser verify-known-palettes runner in [Testing](TESTING.md). Frozen import expectations and renderer thresholds remain independent of catalog additions.
-
-## Public Recognition Result
-
-Prepared/accepted sourcePaletteRecognition exposes the actual matching result to consumers; accepted preparedImport and usesProposedMapping support on-demand review without decoding or losing edits. [Swift](../USAGE.md#recognition-and-reopening-review) and [browser recognition](../Browser/README.md#source-recognition-and-retained-review) guides document these fields. The existing needs-mapping status continues to describe noncanonical source RGB, not whether a consumer must show a dialog.
+1. Keep a representative PNG or upstream table and independently confirm its RGB → C64 index assignments.
+2. Run `node Scripts/check-known-palette.mjs Tests/C64DisplayKitTests/Resources/PaletteMappings/cases.json <case-name>` before editing the catalog. External records with `sourceColor` and `expectedTargetIndex` fields are also accepted without a case name. Reuse full/subset coverage; aliases handle identical tables. Add only verified combinations with distinct target indices. Repeated RGBs require explicit upstream evidence and `allowsAmbiguousColors`.
+3. Run `node Scripts/generate-known-palettes.mjs`; include both generated runtime files. `--check` detects stale files. Validation rejects invalid IDs, canonical conflicts, undeclared collisions, and redundant profiles.
+4. Verify existing fixtures, subsets, conflicting/unknown colors, edits, reserved phase targets, actual PNG decoding, and installed browser consumers using [Testing](TESTING.md). Preserve frozen expectations and rendering thresholds.

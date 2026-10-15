@@ -6,7 +6,7 @@
 export async function createOriginalOracle({willReadFrequently = null, dimensions = null} = {}) {
   const [htmlResponse, manifestResponse] = await Promise.all([
     fetch("/ReferenceFixtures/Colodore/colodore.html"),
-    fetch("/docs/COLODORE_SOURCE_MANIFEST.json"),
+    fetch("/Verification/Browser/reference.json"),
   ]);
   if (!htmlResponse.ok || !manifestResponse.ok) throw new Error("original source unavailable");
   const bytes = await htmlResponse.arrayBuffer();

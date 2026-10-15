@@ -2,7 +2,7 @@
 // Adapted from the pinned July 24, 2026 HTML by Jozsef Schaffer, 2026.
 // Original source terms are unresolved; no GPL grant is asserted for that code.
 // Project-owned integration scaffolding is GPL-2.0-or-later.
-// See Browser/NOTICE.md and docs/COLODORE_SOURCE_MANIFEST.json.
+// See Browser/NOTICE.md.
 
 import {createIndexedImage, normalizeSettings, outputDimensions} from "../contract.js";
 

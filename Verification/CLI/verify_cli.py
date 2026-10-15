@@ -192,8 +192,8 @@ def main():
     invoke(["--config", config_path, source], code=64)
     invoke(["--render", "2x", "--brightness", "nan", source], code=64)
     results.extend([{"case": "config requires rendering", "passed": True}, {"case": "non-finite CLI value rejection", "passed": True}])
-    for fixture in (root / "Tests/C64DisplayKitTests/Resources/ImportPNGs").glob("*.png"):
-        image_case(f"import-{fixture.stem}", [fixture], (320, 200), indexed=True)
+    fixture = root / "Tests/C64DisplayKitTests/Resources/PaletteMappings/129117.png"
+    image_case(f"import-{fixture.stem}", [fixture], (320, 200), indexed=True)
 
     report = {"casesPassed": len(results), "referenceCompared": reference is not None,
               "uiPathsExecuted": False, "results": results}

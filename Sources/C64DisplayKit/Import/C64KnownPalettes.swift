@@ -4,6 +4,15 @@
 struct C64KnownPalette {
     let id: String
     let mappings: [C64RGBColor: UInt8]
+    let aliases: [String]
+    let ambiguousColors: Set<C64RGBColor>
+
+    init(id: String, mappings: [C64RGBColor: UInt8], aliases: [String] = [], ambiguousColors: Set<C64RGBColor> = []) {
+        self.id = id
+        self.mappings = mappings
+        self.aliases = aliases
+        self.ambiguousColors = ambiguousColors
+    }
 }
 
 struct C64KnownPaletteMatch {
@@ -25,12 +34,15 @@ enum C64KnownPalettes {
         var ids: [String] = []
         var agreed: [UInt8]?
         for palette in palettes {
+            guard colors.allSatisfy({ palette.mappings[$0] != nil || palette.ambiguousColors.contains($0) }) else { continue }
+            guard colors.allSatisfy({ !palette.ambiguousColors.contains($0) }) else { return nil }
             let targets = colors.compactMap { palette.mappings[$0] }
             guard targets.count == colors.count else { continue }
             guard Set(targets).count == targets.count else { return nil }
             if let previous = agreed, previous != targets { return nil }
             agreed = targets
             ids.append(palette.id)
+            ids.append(contentsOf: palette.aliases)
         }
         guard let targets = agreed, targets.allSatisfy(Set(targetIndices).contains) else { return nil }
         return C64KnownPaletteMatch(mappings: zip(colors, targets).map { C64SourceColorMapping(sourceColor: $0.0, targetIndex: $0.1) }, paletteIDs: ids.sorted())

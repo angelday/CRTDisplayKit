@@ -8,12 +8,12 @@ import {outputDimensions} from "../../Browser/src/contract.js";
 const path = process.argv[2];
 if (!path) throw new Error("usage: node Verification/Browser/check-report.mjs report.json");
 const report = JSON.parse(readFileSync(path, "utf8"));
-assert.ok([2, 3].includes(report.story), "unsupported verification story");
+assert.ok(["core", "renderer"].includes(report.suite), "unsupported verification suite");
 assert.equal(report.status, "passed", report.error);
 assert.ok(report.userAgent);
 assert.equal(report.sourceSHA256, "3897d8a1ff1cf86b987f352c4ddd6915f76f9b052432741b0780ee7b961613e3");
 assert.equal(report.coverage.profiles, 58);
-const multiplier = report.story === 3 ? 2 : 1;
+const multiplier = report.suite === "renderer" ? 2 : 1;
 assert.equal(report.coverage.matrixExpected, 696 * multiplier);
 assert.equal(report.coverage.goldenComparisons, 9 * multiplier);
 assert.equal(report.coverage.sequenceComparisons, 24 * multiplier);
@@ -35,7 +35,7 @@ function checkComparisons(comparisons) {
   }
 }
 checkComparisons(report.comparisons);
-if (report.story === 3) {
+if (report.suite === "renderer") {
   const expectedChecks = [
     "defaults-reset-per-render", "invalid-render-preserves-caller-canvas",
     "caller-context-edits-are-reset", "snapshots-and-input-bytes-are-owned",
@@ -63,4 +63,4 @@ if (report.story === 3) {
   }
 }
 // Capture-baseline discrepancies stay separate from original/port parity.
-// Their acceptance is the Story 4 gate, not a tolerance change in this checker.
+// Their acceptance is the historical golden gate, not a tolerance change in this checker.
