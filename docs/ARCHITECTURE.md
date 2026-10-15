@@ -6,7 +6,7 @@
 PNG/RGBA → preparation → proposed/edited mapping → accepted indices/mask → renderer
 ```
 
-Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; convenience rendering commits one frame; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, and connection cleanup. Pages own controls and downloads. See [Swift](../USAGE.md) and [browser](../Browser/README.md) APIs.
+Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; convenience rendering commits one frame; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, and connection cleanup. Pages own controls and downloads. See [Swift](../USAGE.md) and [JavaScript](../JavaScript/README.md) APIs.
 
 ## Display Pipeline
 
@@ -48,8 +48,8 @@ General preparation permits different palettes within sixteen combined visible R
 
 Native `prepareMatchingPalettes` and browser `prepareMatchingRelatedPhases` additionally require exactly equal visible decoded RGB sets, ignoring order, counts, and clear pixels. A missing color or one-level difference fails. A full common-palette proposal seeds all mappings; intent edits can displace phase-only colors into remaining slots.
 
-Native consumers own roles, composition, and timing. Browser Pixels shows intent; Display alternates phases. [The controller contract](../Browser/README.md#managed-colodore-display) defines pause/resume, missed slots, and cleanup.
+Native consumers own roles, composition, and timing. Browser Pixels shows intent; Display alternates phases. [The controller contract](../JavaScript/README.md#managed-colodore-display) defines pause/resume, missed slots, and cleanup.
 
 ## Resources And Distribution
 
-Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. Browser archives contain intended source, README, license, and notices; generated palette tables require no runtime JSON, checkout, or fetch. Reference HTML, fixtures, examples, engines, and verification tools are excluded.
+Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. Browser archives contain intended source, README with license notes, and license text; generated palette tables require no runtime JSON, checkout, or fetch. Reference HTML, fixtures, examples, engines, and verification tools are excluded.

@@ -1,6 +1,6 @@
 import {readFile, writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
-import * as api from "../../Browser/src/import.js";
+import * as api from "../../JavaScript/src/import.js";
 import {runCases, compareReports} from "./protocol.js";
 const input=JSON.parse(await readFile(new URL("Fixtures/v1/input.json",import.meta.url))), expected=JSON.parse(await readFile(new URL("Fixtures/v1/native-output.json",import.meta.url)));
 const actual=runCases(api,input), differences=compareReports(actual,expected);

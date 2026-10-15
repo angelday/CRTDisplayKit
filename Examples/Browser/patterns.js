@@ -1,4 +1,4 @@
-import {CANONICAL_PALETTE as canonicalPalette} from "../../Browser/src/import.js";
+import {CANONICAL_PALETTE as canonicalPalette} from "../../JavaScript/src/import.js";
 export const CANONICAL_PALETTE = canonicalPalette.map(({r,g,b}) => [r,g,b]);
 export const SAMPLES = Object.freeze([
   {id: "night-drive", name: "Night drive", description: "A sunset skyline and neon road, drawn with C64 color indices."},

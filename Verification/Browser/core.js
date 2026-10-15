@@ -1,5 +1,5 @@
-import {createCanvasCore} from "/Browser/src/internal/colodore-canvas-core.js";
-import {normalizeSettings, COLODORE_REFERENCE_SETTINGS} from "/Browser/src/contract.js";
+import {createCanvasCore} from "/JavaScript/src/internal/colodore-canvas-core.js";
+import {normalizeSettings, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/contract.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, imageFromPattern, png, canonicalIndices} from "./comparison-support.js";
 import {patterns, outputs, settingProfiles, sequence} from "./comparison-cases.js";

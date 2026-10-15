@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {outputDimensions} from "../../Browser/src/contract.js";
+import {outputDimensions} from "../../JavaScript/src/contract.js";
 
 const path = process.argv[2];
 if (!path) throw new Error("usage: node Verification/Browser/check-report.mjs report.json");

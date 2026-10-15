@@ -4,4 +4,4 @@
 
 `Verification/Browser/original-oracle.js` checks the hash and runs the unchanged inline renderer with local Canvas/ready shims, bypassing startup. See [Testing](../../docs/TESTING.md#canvas-source-and-historical-checks).
 
-No explicit source license was found in the supplied HTML. The project GPL grant does not relicense it. See [browser notices](../../Browser/NOTICE.md).
+No explicit source license was found in the supplied HTML. The project GPL grant does not relicense it. See [JavaScript license notes](../../JavaScript/README.md#license).

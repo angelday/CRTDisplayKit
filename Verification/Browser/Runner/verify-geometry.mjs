@@ -25,7 +25,7 @@ try {
         try {
           await page.goto(origin + "/Verification/Browser/geometry.html");
           Object.assign(run, await page.evaluate(async () => {
-            const {createColodoreRenderer, normalizeSettings, outputDimensions} = await import("/Browser/src/index.js");
+            const {createColodoreRenderer, normalizeSettings, outputDimensions} = await import("/JavaScript/src/index.js");
             const {createOriginalOracle} = await import("/Verification/Browser/original-oracle.js");
             const {difference, require} = await import("/Verification/Browser/comparison-support.js");
             const renderer = createColodoreRenderer();

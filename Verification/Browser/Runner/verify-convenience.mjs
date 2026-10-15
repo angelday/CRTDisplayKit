@@ -9,7 +9,7 @@ import {spawnSync} from "node:child_process";
 const root=fileURLToPath(new URL("../../../",import.meta.url)),output=resolve(process.argv[2]??"/tmp/c64displaykit-convenience");
 await mkdir(output,{recursive:true});
 function command(cmd,args,cwd){const r=spawnSync(cmd,args,{cwd,encoding:"utf8"});if(r.status!==0)throw Error(r.stdout+r.stderr);return r.stdout;}
-const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"Browser")))[0];
+const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"JavaScript")))[0];
 const consumer=resolve(output,"consumer-"+archive.shasum.slice(0,12));await mkdir(consumer,{recursive:true});
 await writeFile(resolve(consumer,"package.json"),JSON.stringify({name:"one-shot-consumer",private:true,type:"module",dependencies:{"@c64displaykit/canvas":"file:"+resolve(output,archive.filename)}}));
 command("npm",["install","--offline","--ignore-scripts","--no-audit","--no-fund"],consumer);
@@ -23,7 +23,7 @@ const server=createVerificationServer({onReport(){}});
 const installed=createServer(async(req,res)=>{try{const path=decodeURIComponent(new URL(req.url,"http://localhost").pathname);if(req.method!=="GET"||path.includes(".."))throw Error("invalid path");let body,type;
  if(path==="/Verification/Browser/convenience.html"){body=await readFile(resolve(root,"Verification/Browser/convenience.html"));type="text/html";}
  else if(path==="/Verification/Browser/convenience-checks.js"){body=await readFile(resolve(root,"Verification/Browser/convenience-checks.js"));type="text/javascript";}
- else if(path.startsWith("/Browser/src/")){body=await readFile(resolve(packed,path.slice(9)));type="text/javascript";}
+ else if(path.startsWith("/JavaScript/src/")){body=await readFile(resolve(packed,path.slice("/JavaScript/".length)));type="text/javascript";}
  else throw Error("unavailable");res.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store"});res.end(body);
 }catch{res.writeHead(404);res.end("Not found");}});
 const servers=[server,installed],origins=[];
@@ -34,7 +34,7 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
  for(const density of [1,2]){const variants=[];
  for(const [i,origin] of origins.entries()){const context=await browser.newContext({deviceScaleFactor:density}),page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e)));
  try{await page.route("**/*",r=>(r.request().url().startsWith(origin+"/")||r.request().url().startsWith("blob:"))?r.continue():r.abort());await page.goto(origin+"/Verification/Browser/convenience.html");
- const result=await page.evaluate(async fixtures=>{const api=await import("/Browser/src/index.js"),direct=await import("/Browser/src/convenience.js");if(api.renderColodore!==direct.renderColodore)throw Error("Entry functions differ");const {runConvenienceChecks}=await import("/Verification/Browser/convenience-checks.js");return runConvenienceChecks(api,fixtures);},fixtures);assert.deepEqual(errors,[]);variants.push(result);
+ const result=await page.evaluate(async fixtures=>{const api=await import("/JavaScript/src/index.js"),direct=await import("/JavaScript/src/convenience.js");if(api.renderColodore!==direct.renderColodore)throw Error("Entry functions differ");const {runConvenienceChecks}=await import("/Verification/Browser/convenience-checks.js");return runConvenienceChecks(api,fixtures);},fixtures);assert.deepEqual(errors,[]);variants.push(result);
  run.runs.push({density,package:i===0?"checkout":"installed",...result});console.log(`${name} DPR ${density} ${i===0?"checkout":"installed"}: ${result.checks.length} checks, ${result.comparisons.length} exact frames`);
  }finally{await context.close();}}
  assert.deepEqual(variants[0].comparisons,variants[1].comparisons,"Packed and checkout frames must match exactly");

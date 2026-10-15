@@ -1,6 +1,6 @@
 # Contributing
 
-Read the relevant [Swift](USAGE.md) or [browser](Browser/README.md) guide and [Architecture](docs/ARCHITECTURE.md) before changing behavior. C64DisplayKit is independent of its consumers; do not name consuming applications or their checkout paths in project material.
+Read the relevant [Swift](USAGE.md) or [JavaScript](JavaScript/README.md) guide and [Architecture](docs/ARCHITECTURE.md) before changing behavior. C64DisplayKit is independent of its consumers; do not name consuming applications or their checkout paths in project material.
 
 ## Scope And Resources
 

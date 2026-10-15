@@ -15,8 +15,8 @@ function command(cmd, args, cwd) {
   if (result.status !== 0) throw new Error(result.stdout + result.stderr);
   return result.stdout;
 }
-const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "Browser")))[0];
-assert.deepEqual(archive.files.map((file) => file.path).sort(), ["LICENSE", "NOTICE.md", "README.md", "package.json", "src/contract.js", "src/controller.js", "src/component.js", "src/component/attributes.js", "src/convenience.js", "src/index.js", "src/import.js", "src/import/math.js", "src/import/shared.js", "src/import/png-metadata.js", "src/import/known-palettes.js", "src/import/known-palette-data.js", "src/png.js", "src/png/encode.js", "src/internal/colodore-canvas-core.js", "src/renderer.js"].sort());
+const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "JavaScript")))[0];
+assert.deepEqual(archive.files.map((file) => file.path).sort(), ["LICENSE", "README.md", "package.json", "src/contract.js", "src/controller.js", "src/component.js", "src/component/attributes.js", "src/convenience.js", "src/index.js", "src/import.js", "src/import/math.js", "src/import/shared.js", "src/import/png-metadata.js", "src/import/known-palettes.js", "src/import/known-palette-data.js", "src/png.js", "src/png/encode.js", "src/internal/colodore-canvas-core.js", "src/renderer.js"].sort());
 const consumerRoot = resolve(output, "consumer-" + archive.shasum.slice(0,12));
 await mkdir(consumerRoot, {recursive: true});
 await writeFile(resolve(consumerRoot, "package.json"), JSON.stringify({name: "independent-canvas-consumer", private: true, type: "module",
@@ -43,7 +43,7 @@ function consumerServer(libraryRoot) {
     } catch { response.writeHead(404); response.end("Not found"); }
   });
 }
-const servers = [createDemoServer(), consumerServer(packageRoot), consumerServer(resolve(root, "Browser"))];
+const servers = [createDemoServer(), consumerServer(packageRoot), consumerServer(resolve(root, "JavaScript"))];
 const origins = [];
 for (const server of servers) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -247,7 +247,7 @@ try {
       const indexedEvent=page.waitForEvent("download");await page.locator("#export-indexed").click();const indexedDownload=await indexedEvent;
       const indexedPath=resolve(output,name+"-indexed-export.png");await indexedDownload.saveAs(indexedPath);
       const indexedBytes=[...await readFile(indexedPath)];
-      await page.evaluate(async ({indexedBytes,sourceBytes})=>{const api=await import("/Browser/src/index.js");const blob=new Blob([Uint8Array.from(indexedBytes)],{type:"image/png"});const metadata=api.readPNGMetadata(Uint8Array.from(indexedBytes));if(metadata.paletteEntryCount!==17)throw Error("Indexed export lost reserved transparency");const expected=(await api.preparePNG(Uint8Array.from(sourceBytes))).accept().canonicalPreview().rgba;const decoded=(await api.decodePNG(blob)).image.rgba;if(expected.length!==decoded.length||expected.some((v,i)=>v!==decoded[i]))throw Error("Indexed export differs from accepted pixels");},{indexedBytes,sourceBytes:[...Buffer.from(fixtureBytes.square,"base64")]});
+      await page.evaluate(async ({indexedBytes,sourceBytes})=>{const api=await import("/JavaScript/src/index.js");const blob=new Blob([Uint8Array.from(indexedBytes)],{type:"image/png"});const metadata=api.readPNGMetadata(Uint8Array.from(indexedBytes));if(metadata.paletteEntryCount!==17)throw Error("Indexed export lost reserved transparency");const expected=(await api.preparePNG(Uint8Array.from(sourceBytes))).accept().canonicalPreview().rgba;const decoded=(await api.decodePNG(blob)).image.rgba;if(expected.length!==decoded.length||expected.some((v,i)=>v!==decoded[i]))throw Error("Indexed export differs from accepted pixels");},{indexedBytes,sourceBytes:[...Buffer.from(fixtureBytes.square,"base64")]});
       run.checks.push("indexed-save-exact-canonical-pixels-and-alpha");
       await page.evaluate(()=>{window.nativeDecode=Image.prototype.decode;window.pendingDecodes=0;Image.prototype.decode=function(){window.pendingDecodes++;const image=this;return new Promise((resolve,reject)=>setTimeout(()=>window.nativeDecode.call(image).then(resolve,reject),120));};});
       await page.locator("#png-file").setInputFiles(canonicalPath);await page.waitForFunction(()=>window.pendingDecodes>0);

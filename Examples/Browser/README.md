@@ -10,7 +10,7 @@ From the repository root, run `node Examples/Browser/serve.mjs` and open [the la
 | [Convenience](http://127.0.0.1:8765/Examples/Browser/Convenience/) | One-call PNG → Canvas | [main.js](Convenience/main.js) |
 | [Component](http://127.0.0.1:8765/Examples/Browser/Component/) | Declarative display, local files, phase controls | [main.js](Component/main.js) |
 
-All pages use public APIs through checkout import maps. Files stay local, retain their dimensions, and follow the library's <= 16 visible colors/binary alpha policy. Controls, labels, comparisons, download URLs, and filenames belong to the pages. [The API guide](../../Browser/README.md) defines import, rendering, and lifecycle behavior.
+All pages use public APIs through checkout import maps. Files stay local, retain their dimensions, and follow the library's <= 16 visible colors/binary alpha policy. Controls, labels, comparisons, download URLs, and filenames belong to the pages. [The API guide](../../JavaScript/README.md) defines import, rendering, and lifecycle behavior.
 
 ## Drop Zone
 

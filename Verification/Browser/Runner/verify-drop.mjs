@@ -5,7 +5,7 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDemoServer } from "../../../Examples/Browser/serve.mjs";
-import { CANONICAL_PALETTE, encodeIndexedPNG, encodeRenderedPNG } from "../../../Browser/src/index.js";
+import { CANONICAL_PALETTE, encodeIndexedPNG, encodeRenderedPNG } from "../../../JavaScript/src/index.js";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const output = resolve(process.argv[2] ?? "/tmp/c64displaykit-drop-check");
@@ -64,7 +64,7 @@ try {
       await wait("test-a.png");
       check(await page.locator("#pause").isHidden(), "one PNG autoaccepts without laced controls");
       const expectedStill = await page.evaluate(async () => {
-        const api = await import("/Browser/src/index.js");
+        const api = await import("/JavaScript/src/index.js");
         const file = document.getElementById("files");
         const prepared = await api.preparePNG(await (await fetch("/Examples/Browser/sample.png")).blob());
         return prepared.sourceColorCount > 0;
@@ -95,7 +95,7 @@ try {
       await download.saveAs(resolve(output, engine + "-indexed.png"));
       const exported = Array.from(await readFile(resolve(output, engine + "-indexed.png")));
       const exportedPixels = await page.evaluate(async bytes => {
-        const { decodePNG } = await import("/Browser/src/index.js");
+        const { decodePNG } = await import("/JavaScript/src/index.js");
         return Array.from((await decodePNG(Uint8Array.from(bytes))).image.rgba);
       }, exported);
       assert.deepEqual(exportedPixels, expected);
@@ -120,7 +120,7 @@ try {
       await (await savedRendered).saveAs(resolve(output, engine + "-rendered.png"));
       check((await readFile(resolve(output, engine + "-rendered.png"))).length > 0, "rendered PNG download after live controls");
       const metadataCheck = await page.evaluate(async bytes => {
-        const api = await import("/Browser/src/index.js");
+        const api = await import("/JavaScript/src/index.js");
         const phase = await api.preparePNG(Uint8Array.from(bytes));
         const accepted = api.prepareMatchingRelatedPhases({ phaseA: phase, phaseB: phase }).accept();
         const expectedIndices = phase.accept().indexedImage.indices;

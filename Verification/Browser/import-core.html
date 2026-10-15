@@ -3,7 +3,7 @@
 <title>C64DisplayKit core import parity</title>
 <pre id="report">Running import data checks...</pre>
 <script type="module">
-import * as api from "/Browser/src/index.js";
+import * as api from "/JavaScript/src/index.js";
 import {runCases,compareReports} from "/Verification/BrowserImportParity/protocol.js";
 try {
   const input=await (await fetch("/Verification/BrowserImportParity/Fixtures/v1/input.json")).json();

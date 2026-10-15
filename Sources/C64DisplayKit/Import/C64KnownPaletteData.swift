@@ -1,5 +1,5 @@
 // Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.
-// VICE table credits and source grant: Palettes/VICE/NOTICE.md; browser package: VICE-NOTICE.md.
+// VICE table credits and source grant: Palettes/VICE/NOTICE.md.
 // Edit the catalog, then regenerate both runtimes.
 
 enum C64KnownPaletteData {

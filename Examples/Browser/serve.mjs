@@ -11,7 +11,7 @@ export function createDemoServer() {
       if (path === "/") { response.writeHead(302, {Location: "/Examples/Browser/"}); response.end(); return; }
       if (path.startsWith("/Examples/Browser/") && path.endsWith("/")) path += "index.html";
       if (request.method !== "GET" || path.includes("..") ||
-          !(path.startsWith("/Examples/Browser/") || path.startsWith("/Browser/src/"))) {
+          !(path.startsWith("/Examples/Browser/") || path.startsWith("/JavaScript/src/"))) {
         response.writeHead(404); response.end("Not found"); return;
       }
       const file = resolve(root, "." + path);

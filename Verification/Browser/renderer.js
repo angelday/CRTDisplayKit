@@ -1,5 +1,5 @@
 import {createColodoreRenderer, normalizeSettings,
-  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "/Browser/src/index.js";
+  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "/JavaScript/src/index.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, imageFromPattern, png, canonicalIndices} from "./comparison-support.js";
 import {patterns, outputs, settingProfiles, sequence} from "./comparison-cases.js";

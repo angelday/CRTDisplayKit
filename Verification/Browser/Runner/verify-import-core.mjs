@@ -27,7 +27,7 @@ try {
 }finally{await new Promise(resolve=>server.close(resolve));}
 function command(cmd,args,cwd){const r=spawnSync(cmd,args,{cwd,encoding:"utf8"});assert.equal(r.status,0,r.stdout+r.stderr);return r.stdout;}
 try {
-  const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"Browser")))[0];
+  const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"JavaScript")))[0];
   const consumer=resolve(output,`consumer-${archive.shasum.slice(0,12)}`);await mkdir(consumer,{recursive:true});
   await writeFile(resolve(consumer,"package.json"),JSON.stringify({name:"import-core-consumer",type:"module",private:true,dependencies:{"@c64displaykit/canvas":"file:"+resolve(output,archive.filename)}}));
   command("npm",["install","--offline","--ignore-scripts","--no-audit","--no-fund"],consumer);

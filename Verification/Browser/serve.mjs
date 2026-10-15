@@ -4,7 +4,7 @@ import {fileURLToPath, pathToFileURL} from "node:url";
 import {resolve, extname} from "node:path";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const prefixes = ["/Verification/BrowserImportParity/", "/Browser/src/", "/Verification/Browser/", "/Tests/C64DisplayKitTests/Resources/Goldens/"];
+const prefixes = ["/Verification/BrowserImportParity/", "/JavaScript/src/", "/Verification/Browser/", "/Tests/C64DisplayKitTests/Resources/Goldens/"];
 const exactPaths = ["/ReferenceFixtures/Colodore/colodore.html", "/Verification/Browser/reference.json"];
 const types = {".js": "text/javascript", ".mjs": "text/javascript", ".html": "text/html", ".json": "application/json", ".png": "image/png"};
 export function createVerificationServer({onReport, onProgress = () => {}}) {

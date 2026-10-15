@@ -14,7 +14,7 @@ function command(name,args,cwd) {
   if(result.status!==0)throw Error(result.stdout+result.stderr);
   return result.stdout;
 }
-const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"Browser")))[0];
+const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"JavaScript")))[0];
 const consumer=resolve(output,"consumer-"+archive.shasum.slice(0,12));
 await mkdir(consumer,{recursive:true});
 await writeFile(resolve(consumer,"package.json"),JSON.stringify({name:"component-consumer",private:true,type:"module",
@@ -46,8 +46,8 @@ function serverFor(library) {
         if(name==="slow")await new Promise(resolve=>setTimeout(resolve,150));
         if(response.destroyed)return;
         body=Uint8Array.from(fixture.bytes);type="image/png";
-      } else if(path.startsWith("/Browser/src/")) {
-        body=await readFile(resolve(library,path.slice(9)));type="text/javascript";
+      } else if(path.startsWith("/JavaScript/src/")) {
+        body=await readFile(resolve(library,path.slice("/JavaScript/".length)));type="text/javascript";
       } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js"].includes(path)) {
         body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":"text/javascript";
       } else throw Error("unavailable");
@@ -55,7 +55,7 @@ function serverFor(library) {
     } catch {response.writeHead(404);response.end("Not found");}
   });
 }
-const servers=[serverFor(resolve(root,"Browser")),serverFor(packed),serverFor(packed)],origins=[];
+const servers=[serverFor(resolve(root,"JavaScript")),serverFor(packed),serverFor(packed)],origins=[];
 for(const server of servers){await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));origins.push(`http://127.0.0.1:${server.address().port}`);}
 const report={status:"running",archive:archive.filename,packageFiles:archive.files.map(file=>file.path),nodeImport,engines:[]};
 let failed=false;
@@ -78,14 +78,14 @@ try {
             });
             await page.goto(origin+"/Verification/Browser/component.html");
             const result=await page.evaluate(async({fixtures,origin,corsOrigin})=>{
-              const api=await import("/Browser/src/index.js");
+              const api=await import("/JavaScript/src/index.js");
               if(customElements.get("c64-display"))throw Error("Default entry registered component");
               const preUpgrade=document.createElement("c64-display");
               preUpgrade.image={width:7,height:5,rgba:Uint8Array.from(Array.from({length:35},(_,i)=>{
                 const c=api.CANONICAL_PALETTE[(i*7)%16];return[c.r,c.g,c.b,255];
               }).flat())};
               preUpgrade.settings={brightness:61};document.body.append(preUpgrade);
-              const component=await import("/Browser/src/component.js");
+              const component=await import("/JavaScript/src/component.js");
               const {runComponentChecks}=await import("/Verification/Browser/component-checks.js");
               return runComponentChecks(api,component,fixtures,origin,corsOrigin,preUpgrade);
             },{fixtures,origin,corsOrigin:origins[2]});
@@ -108,7 +108,7 @@ try {
         await conflict.goto(origins[0]+"/Verification/Browser/component.html");
         const code=await conflict.evaluate(async()=>{
           customElements.define("c64-display",class extends HTMLElement {});
-          try {await import("/Browser/src/component.js");}catch(error){return error.domain+"/"+error.code;}
+          try {await import("/JavaScript/src/component.js");}catch(error){return error.domain+"/"+error.code;}
         });
         assert.equal(code,"component/registrationConflict");run.registrationConflict="passed";
       } finally {await conflict.close();}

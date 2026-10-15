@@ -50,7 +50,7 @@ node Verification/BrowserImportParity/check.mjs /tmp/c64displaykit-browser-impor
 ## Browser Data Tests And Setup
 
 ```sh
-node --test Browser/test/*.test.js
+node --test JavaScript/test/*.test.js
 npm ci --prefix Verification/Browser/Runner --ignore-scripts
 export PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers
 node Verification/Browser/Runner/node_modules/playwright/cli.js install chromium webkit
@@ -97,7 +97,7 @@ Run `node Verification/Browser/Runner/<runner> /tmp/<report-directory>` with the
 | `verify-controller.mjs` | Settings/replacement, cached phases/timing, export, disposal |
 | `verify-component.mjs` | Registration/SSR, attributes/events, HTTP/CORS, accessibility, connection/adoption |
 | `verify-example.mjs` | Lab files/controls/errors/export and packed-consumer frames |
-| `verify-readiness.mjs` | Independent examples, defaults, package exports/notices, cross-layer equivalence |
+| `verify-readiness.mjs` | Independent examples, defaults, package exports/license metadata, cross-layer equivalence |
 | `verify-known-palettes.mjs` | Confirmed PNG indices, round trips, convenience/component frames |
 
 Palette data tests independently check upstream hashes/index order. Swift exhausts all nonempty subsets; Node checks full palettes, singletons, every pair, missing-color subsets, and reversed order. Monochrome subsets containing collided identities must reject recognition. PNG runners retain decoder differences; raw core parity uses identical bytes. Odd/one-column/one-row geometry is a project extension. The component CORS test permits only its scoped expected WebKit diagnostic; other page errors fail.

@@ -37,7 +37,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   try {
     check(customElements.get("c64-display")===component.C64DisplayElement,"explicit component registration");
     check(component.registerC64Display()===component.C64DisplayElement,"repeat registration returns same constructor");
-    const second=await import("/Browser/src/component.js?second-copy");
+    const second=await import("/JavaScript/src/component.js?second-copy");
     check(second.C64DisplayElement===component.C64DisplayElement,"duplicate module copy reuses registered implementation");
     await preUpgrade.ready;elements.push(preUpgrade);
     expectFrame(preUpgrade,expected(accepted(raw()),{brightness:61}),"pre-registration image/settings properties upgrade");

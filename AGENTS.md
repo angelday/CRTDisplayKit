@@ -1,6 +1,6 @@
 # Repository Working Agreement
 
-Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the relevant [Swift](USAGE.md) or [browser](Browser/README.md) guide before changing behavior. [Architecture](docs/ARCHITECTURE.md) and [Testing](docs/TESTING.md) are the engineering references. Keep them aligned with implemented behavior; do not add session logs, story plans, or dated completion reports to permanent documentation.
+Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the relevant [Swift](USAGE.md) or [JavaScript](JavaScript/README.md) guide before changing behavior. [Architecture](docs/ARCHITECTURE.md) and [Testing](docs/TESTING.md) are the engineering references. Keep them aligned with implemented behavior; do not add session logs, story plans, or dated completion reports to permanent documentation.
 
 ## Boundaries
 

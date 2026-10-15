@@ -1,6 +1,6 @@
-# C64DisplayKit Browser API
+# C64DisplayKit JavaScript API
 
-Canvas 2D Colodore rendering, image import/mapping, PNG export, and laced playback without runtime dependencies. The private local package is `@c64displaykit/canvas`; it is not published to a registry. [NOTICE.md](NOTICE.md) records source distribution limits.
+Canvas 2D Colodore rendering, image import/mapping, PNG export, and laced playback without runtime dependencies. The private local package is `@c64displaykit/canvas`; it is not published to a registry.
 
 ## Choose An API
 
@@ -20,7 +20,7 @@ The default entry exports rendering, import, PNG, and controller functions; comp
 ```html
 <c64-display src="./artwork.png" alt="C64 artwork"></c64-display>
 <script type="module">
-  import "./Browser/src/component.js";
+  import "./JavaScript/src/component.js";
 </script>
 ```
 
@@ -195,7 +195,7 @@ A pair retains `intent`, inputs, even-column role, and RGB-sorted `phaseOnlyColo
 
 PNG inputs are File/Blob/Uint8Array/ArrayBuffer. Read/decode/encode options support `signal` and `limits`; preparation adds `diagnosticColorLimit`. Indexed encoding accepts a `transparentPixels` override. Encoders and metadata reading work in Node with Blob support; decoding requires a browser.
 
-File/Blob preflight reads the first 33 bytes before the full payload. `readPNGMetadata` validates bounded IHDR/PLTE/tRNS/IEND structure and relevant CRCs; it does not validate/decompress IDAT or prove decoded validity. Facts include dimensions/type/interlace, palette/alpha, and canonical layout. Actual decoding uses an unscaled sRGB Canvas, owns blob URLs/scratch, and releases them on success, failure, or cancellation. Oriented dimensions are checked separately. Browser/native RGB decoding can differ even when equivalent raw core inputs match exactly.
+File/Blob preflight reads the first 33 bytes before the full payload. `readPNGMetadata` validates bounded IHDR/PLTE/tRNS/IEND structure and relevant CRCs; it does not validate/decompress IDAT or prove decoded validity. Facts include dimensions/type/interlace, palette/alpha, and canonical layout. Actual decoding uses an unscaled sRGB Canvas, owns blob URLs/scratch, and releases them on success, failure, or cancellation. Oriented dimensions are checked separately. JavaScript/native RGB decoding can differ even when equivalent raw core inputs match exactly.
 
 Opaque indexed export uses canonical PLTE, 4-bit samples, and zero odd-tail padding. Binary transparency uses 8-bit samples and transparent entry 16. Rendered export requires opaque pixels (`pngExport/nonOpaqueRenderedPixel` on failure) and adds an sRGB tag. Compression bytes may differ between runtimes; decoded indices/palette/mask must agree. Encoders create no download URLs or UI.
 
@@ -227,4 +227,10 @@ Canvas/scratch bounds are 16,384 per side and 16,777,216 pixels. Signal renderin
 
 `C64ImportError` carries `domain`, `code`, `details`, and optional cause. Domains identify preparation, mapping, related phases, metadata, PNG adapters, rendering, controller, or component. Public operations preserve lower-layer error identities; handle fields rather than parsing messages.
 
-Run `node Examples/Browser/serve.mjs` for the [examples](../Examples/Browser/README.md). [Testing](../docs/TESTING.md) documents actual engines, installed packages, and manual checks. [Known palettes](../docs/KNOWN_PALETTES.md) is the shared catalog reference. Project-owned code is GPL-2.0-or-later; original-derived code and artwork retain separate terms in [NOTICE.md](NOTICE.md).
+Run `node Examples/Browser/serve.mjs` for the [examples](../Examples/Browser/README.md). [Testing](../docs/TESTING.md) documents actual engines, installed packages, and manual checks. [Known palettes](../docs/KNOWN_PALETTES.md) is the shared catalog reference.
+
+## License
+
+Project-owned code is GPL-2.0-or-later, Copyright (C) 2026 Jozsef Schaffer; see [LICENSE](LICENSE).
+
+The Canvas renderer adapts Pepto's [Colodore](https://www.colodore.com/) code, whose original distribution terms remain unresolved; the project license does not relicense it. VICE 3.10 palette tables use GPL-2.0-or-later; original headers, credits, and the release grant are retained in [Palettes/VICE](../Palettes/VICE/NOTICE.md). Reference HTML and artwork retain separate terms and are excluded from the runtime package.

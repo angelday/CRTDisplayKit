@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "C64DisplayKit Colodore Canvas port",
-  "license": "SEE LICENSE IN NOTICE.md",
+  "license": "SEE LICENSE IN README.md",
   "exports": {
     ".": "./src/index.js",
     "./contract": "./src/contract.js",
@@ -16,9 +16,7 @@
   },
   "files": [
     "src",
-    "NOTICE.md",
-    "LICENSE",
-    "VICE-NOTICE.md"
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test test/*.test.js"

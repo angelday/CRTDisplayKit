@@ -15,7 +15,7 @@ const command = (name, args, cwd) => {
   assert.equal(result.status, 0, result.stdout + result.stderr);
   return result.stdout;
 };
-const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "Browser")))[0];
+const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "JavaScript")))[0];
 const consumer = resolve(output, "consumer-" + archive.shasum.slice(0, 12));
 await mkdir(consumer, {recursive: true});
 await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true, type: "module"}));
@@ -27,7 +27,7 @@ const fixtures = await Promise.all(paletteFixtures.map(async record => ({
 })));
 const report = {status: "running", packageFiles: archive.files.map(f => f.path), runs: []};
 try {
-  for (const [variant, runtime] of [["checkout", resolve(root, "Browser")], ["installed", packed]]) {
+  for (const [variant, runtime] of [["checkout", resolve(root, "JavaScript")], ["installed", packed]]) {
     const server = createServer(async (req, res) => {
       try {
         const path = new URL(req.url, "http://localhost").pathname;

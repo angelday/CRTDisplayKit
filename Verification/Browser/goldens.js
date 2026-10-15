@@ -1,4 +1,4 @@
-import {createColodoreRenderer} from "/Browser/src/index.js";
+import {createColodoreRenderer} from "/JavaScript/src/index.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, canonicalIndices} from "./comparison-support.js";
 

@@ -73,11 +73,9 @@ test("stored mappings preserve independently confirmed indices", () => {
 });
 
 test("VICE tables match upstream indices and aliases", () => {
-  const notice = readFileSync(new URL("Browser/VICE-NOTICE.md", root), "utf8");
   assert.equal(vicePalettes.length, 27);
   for (const entry of vicePalettes) {
     assert.equal(createHash("sha256").update(entry.bytes).digest("hex"), entry.sha256);
-    assert.ok(notice.includes(entry.bytes.toString().replace(/\r\n/g, "\n").trim()));
     assert.equal(entry.colors.length, 16);
     const profile = KNOWN_PALETTE_DATA.find(p => [p.id, ...p.aliases ?? []].includes(entry.id));
     assert.ok(profile, entry.id);
@@ -166,10 +164,10 @@ test("catalog generation rejects redundant profiles, undeclared collisions, and 
   try {
     mkdirSync(join(directory, "Scripts"));
     mkdirSync(join(directory, "Palettes"));
-    mkdirSync(join(directory, "Browser/src/import"), {recursive: true});
+    mkdirSync(join(directory, "JavaScript/src/import"), {recursive: true});
     writeFileSync(join(directory, "package.json"), JSON.stringify({private: true, type: "module"}));
     copyFileSync(new URL("Scripts/generate-known-palettes.mjs", root), join(directory, "Scripts/generate-known-palettes.mjs"));
-    copyFileSync(new URL("Browser/src/import/shared.js", root), join(directory, "Browser/src/import/shared.js"));
+    copyFileSync(new URL("JavaScript/src/import/shared.js", root), join(directory, "JavaScript/src/import/shared.js"));
     const catalog = JSON.parse(readFileSync(new URL("Palettes/known-palettes.json", root)));
     const duplicate = structuredClone(catalog.palettes[0]);
     duplicate.id = "hawkeye-copy";

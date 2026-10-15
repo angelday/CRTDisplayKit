@@ -1,4 +1,4 @@
-import {normalizeSettings, DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS} from "/Browser/src/contract.js";
+import {normalizeSettings, DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/contract.js";
 
 export const patterns = ["all-color-bands", "alternating-chroma", "edges", "impulses"];
 export const outputs = ["signal-rgb", "presentation-2x", "presentation-3x"];

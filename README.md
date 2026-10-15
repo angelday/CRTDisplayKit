@@ -32,7 +32,7 @@ Serve the repository over HTTP and import the component:
 ```html
 <c64-display src="./artwork.png" alt="C64 artwork"></c64-display>
 <script type="module">
-  import "./Browser/src/component.js";
+  import "./JavaScript/src/component.js";
 </script>
 ```
 
@@ -42,7 +42,7 @@ For included examples, use Node.js 22+:
 node Examples/Browser/serve.mjs
 ```
 
-Open the [drop viewer](http://127.0.0.1:8765/Examples/Browser/Drop/) for one PNG or two matching phases. Examples need no dependency installation or build. [The browser guide](Browser/README.md) covers the public APIs; the private local package is named `@c64displaykit/canvas` and is not published to a registry.
+Open the [drop viewer](http://127.0.0.1:8765/Examples/Browser/Drop/) for one PNG or two matching phases. Examples need no dependency installation or build. [The JavaScript guide](JavaScript/README.md) covers the public APIs; the private local package is named `@c64displaykit/canvas` and is not published to a registry.
 
 ## Input And Output
 
@@ -63,7 +63,7 @@ Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel
 | Guide | Contents |
 |---|---|
 | [Swift API and CLI](USAGE.md) | Native integration and examples |
-| [Browser API](Browser/README.md) | Component, controller, Canvas, import, and PNG APIs |
+| [JavaScript API](JavaScript/README.md) | Component, controller, Canvas, import, and PNG APIs |
 | [Browser examples](Examples/Browser/README.md) | Runnable viewers and mapping tools |
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
@@ -72,4 +72,4 @@ Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). Third-party code and artwork retain separate terms. Original-derived browser code and some fixture permissions remain unresolved; see [browser notices](Browser/NOTICE.md). [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). Third-party code and artwork retain separate terms. Original-derived browser code and some fixture permissions remain unresolved; see [JavaScript license notes](JavaScript/README.md#license). [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.

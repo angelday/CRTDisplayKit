@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Consolidated JavaScript license notes into its README.
+
+- Renamed the JavaScript package directory to `JavaScript/` and updated checkout imports and tooling.
+
 - Added the GPL-2.0-or-later native Swift library and `c64displaykit` CLI, with CPU/Metal rendering, texture/session APIs, package-owned shaders, and version-1 JSON configuration.
 - Added the browser Canvas renderer, drawing-oriented allocation, variable raster geometry, and shared settings contract. Chromium/WebKit checks preserve source parity and document historical interpolation limits.
 - Added PNG/RGBA preparation, metadata and source ordering, perceptual one-to-one mapping, atomic edits, retained accepted imports, canonical color names, binary transparency, and indexed/rendered PNG export. Native value types support checked `Sendable` transfer.
