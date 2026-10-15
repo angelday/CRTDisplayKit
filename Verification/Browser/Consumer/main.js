@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {createColodoreRenderer, configurationFromSettings, settingsFromConfiguration} from "@c64displaykit/canvas";
 const report = {status: "running", frames: []};
 let renderer;

@@ -1,5 +1,3 @@
-/* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Copyright (C) 2026 Jozsef Schaffer */
 :root { color-scheme: dark; --bg:#101216; --panel:#191c22; --line:#2a2e36; --muted:#9da4af; --text:#eceff3; --accent:#a9ff9f; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
 * { box-sizing:border-box; }
 body { margin:0; background:radial-gradient(ellipse at 20% -15%,#242436 0,transparent 48%),var(--bg); color:var(--text); font-size:14px; }

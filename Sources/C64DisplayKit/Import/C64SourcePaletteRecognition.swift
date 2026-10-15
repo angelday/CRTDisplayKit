@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 /// How the initial source-color assignments were obtained after validation.
 /// Recognition is a statement about registered identities, not artwork origin.
 public struct C64SourcePaletteRecognition: Equatable, Sendable {

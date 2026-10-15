@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 // Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
 import {rgbToLab, ciede2000, hungarianAssignment} from "./import/math.js";
 import {recognizeKnownPalette, matchKnownPalette, matchDeclaredPalette} from "./import/known-palettes.js";

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 // Metadata-only port of C64PNGMetadata; no IDAT decompression or pixel decoder.
 import {byteArray, CANONICAL_PALETTE, colorKey, fail} from "./shared.js";
 

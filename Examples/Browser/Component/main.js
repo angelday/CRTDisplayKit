@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import "@c64displaykit/canvas/component";
 import { preparePNG } from "@c64displaykit/canvas/png";
 import { prepareRelatedPhases } from "@c64displaykit/canvas/import";

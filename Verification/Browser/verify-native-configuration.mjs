@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {configurationFromSettings, settingsFromConfiguration, DEFAULT_SETTINGS} from "../../Browser/src/contract.js";

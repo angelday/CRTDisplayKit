@@ -16,7 +16,7 @@ Use isolated build storage and appropriate commands from [Testing](docs/TESTING.
 
 ## Documentation And Licensing
 
-Follow CONTRIBUTING.md's spelling and Markdown style. Preserve source notices, the GPL-2.0-or-later project grant, and third-party notices. Do not infer artwork/original-code permissions from the repository license. Do not contact authors or publish material without explicit authorization.
+Follow CONTRIBUTING.md's spelling and Markdown style. Preserve the GPL-2.0-or-later project grant and third-party notices. Omit license and copyright headers from project-owned files. Do not infer artwork/original-code permissions from the repository license. Do not contact authors or publish material without explicit authorization.
 
 ## Git Ownership
 

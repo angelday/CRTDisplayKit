@@ -12,7 +12,7 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 
 [Palettes/known-palettes.json](../Palettes/known-palettes.json) is authoring data. Schema version 2 uses `["rrggbb", index]` pairs: six lowercase hex digits and an explicit index `0...15`, grouped four per line. Optional `aliases` retain names for identical tables. `allowsAmbiguousColors: true` preserves repeated RGBs with different indices.
 
-`Scripts/known-palette-catalog.mjs` expands it for comparison/generation. Generated Swift and JavaScript tables are embedded runtime source; the catalog, scripts, and fixtures are not runtime dependencies.
+`Scripts/generate-known-palettes.mjs` validates the catalog and generates both runtime tables. Generated Swift and JavaScript tables are embedded runtime source; the catalog, scripts, and fixtures are not runtime dependencies.
 
 | Profiles | Evidence |
 |---|---|
@@ -41,6 +41,6 @@ VICE tests read the original `.vpl` files in [Palettes/VICE](../Palettes/VICE/NO
 ## Adding A Palette
 
 1. Keep a representative PNG or upstream table and independently confirm its RGB → C64 index assignments.
-2. Run `node Scripts/check-known-palette.mjs Tests/C64DisplayKitTests/Resources/PaletteMappings/cases.json <case-name>` before editing the catalog. External records with `sourceColor` and `expectedTargetIndex` fields are also accepted without a case name. Reuse full/subset coverage; aliases handle identical tables. Add only verified combinations with distinct target indices. Repeated RGBs require explicit upstream evidence and `allowsAmbiguousColors`.
+2. Compare with existing catalog entries and reuse full/subset coverage; aliases handle identical tables. Add independently verified mappings to the catalog with distinct target indices. Repeated RGBs require explicit upstream evidence and `allowsAmbiguousColors`.
 3. Run `node Scripts/generate-known-palettes.mjs`; include both generated runtime files. `--check` detects stale files. Validation rejects invalid IDs, canonical conflicts, undeclared collisions, and redundant profiles.
 4. Verify existing fixtures, subsets, conflicting/unknown colors, edits, reserved phase targets, actual PNG decoding, and installed browser consumers using [Testing](TESTING.md). Preserve frozen expectations and rendering thresholds.

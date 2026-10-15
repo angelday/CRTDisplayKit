@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 // Canonical PNG layout adapted from C64IndexedPNGEncoder. Compression bytes may differ.
 import {CANONICAL_PALETTE,C64ImportError} from "../import.js";
 import {validateLimits,byteArray,DEFAULT_IMPORT_LIMITS} from "../import/shared.js";

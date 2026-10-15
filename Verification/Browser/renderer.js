@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {createColodoreRenderer, normalizeSettings,
   COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "/Browser/src/index.js";
 import {createOriginalOracle} from "./original-oracle.js";

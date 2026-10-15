@@ -104,6 +104,4 @@ Palette data tests independently check upstream hashes/index order. Swift exhaus
 
 ## Reference And Manual Checks
 
-`Scripts/pepto-colodore-capture-selected.js` captures the original selected VIC-II image; `Scripts/colodore-inject-chroma-stress.js` supplies synthetic input. Follow their headers and preserve raw captures/settings. Syntax checks do not verify a capture.
-
 The user tests native lab/browser interactions: chosen files, source/rendered comparison, calibration/revisions/geometry, laced pause/resume/replacement/order, error preservation, teardown, and opening exported PNG/settings files. Automated pixels/builds do not establish interaction quality, physical PAL refresh, or publication rights.

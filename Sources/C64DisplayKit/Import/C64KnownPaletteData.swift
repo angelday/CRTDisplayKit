@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 // Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.
 // VICE table credits and source grant: Palettes/VICE/NOTICE.md; browser package: VICE-NOTICE.md.
 // Edit the catalog, then regenerate both runtimes.

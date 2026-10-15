@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 // Only the environment adapter is project code. The evaluated renderer is
 // the original pinned HTML script, not a generated version of the port.
 export async function createOriginalOracle({willReadFrequently = null, dimensions = null} = {}) {

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 // Shared Node/browser consumer of the public import API, with no copied matching logic.
 const raster = (api, value) => api.createDecodedRGBAImage({...value, rgba: Uint8Array.from(value.rgba)});
 const metadata = (api, bytes) => bytes ? api.readPNGMetadata(Uint8Array.from(bytes)) : null;

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 import {CANONICAL_COLOR_NAMES} from "@c64displaykit/canvas/import";
 import {preparePNG,encodeIndexedPNG} from "@c64displaykit/canvas/png";
 import {createColodoreRenderer} from "@c64displaykit/canvas";

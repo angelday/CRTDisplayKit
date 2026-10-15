@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 // PNG boundary adapters. Core import/matching remains independent of codecs/DOM.
 import {createDecodedRGBAImage,prepareImageImport,readPNGMetadata,C64ImportError} from "./import.js";
 import {inspectPNGHeader} from "./import/png-metadata.js";

@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {chromium, webkit} from "playwright";
 import {createVerificationServer} from "../serve.mjs";
 import {mkdir, writeFile, readFile} from "node:fs/promises";

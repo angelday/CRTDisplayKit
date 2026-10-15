@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 import {DEFAULT_SETTINGS, normalizeSettings, outputDimensions} from "../contract.js";
 import {C64ImportError} from "../import.js";
 

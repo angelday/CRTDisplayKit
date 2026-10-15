@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import Foundation
 
 /// Editable source-to-index assignments, independent of gestures and pixels.

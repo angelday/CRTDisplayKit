@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {createIndexedImage, normalizeSettings, outputDimensions} from "./contract.js";
 import {createCanvasCore} from "./internal/colodore-canvas-core.js";
 

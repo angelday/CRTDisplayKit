@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync, writeFileSync, mkdirSync, copyFileSync, mkdtempSync, rmSync} from "node:fs";
@@ -12,7 +9,7 @@ import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetada
 import {recognizeKnownPalette, recognizeDeclaredPalette, associateDeclaredColors} from "../src/import/known-palettes.js";
 import {KNOWN_PALETTE_DATA} from "../src/import/known-palette-data.js";
 import {paletteFixtures, paletteFixture} from "../../Verification/palette-fixtures.mjs";
-import {expandKnownPaletteCatalog} from "../../Scripts/known-palette-catalog.mjs";
+import {expandKnownPaletteCatalog} from "../../Scripts/generate-known-palettes.mjs";
 
 const root = new URL("../../", import.meta.url);
 const color = value => ({r: value >> 16, g: (value >> 8) & 255, b: value & 255});
@@ -172,7 +169,6 @@ test("catalog generation rejects redundant profiles, undeclared collisions, and 
     mkdirSync(join(directory, "Browser/src/import"), {recursive: true});
     writeFileSync(join(directory, "package.json"), JSON.stringify({private: true, type: "module"}));
     copyFileSync(new URL("Scripts/generate-known-palettes.mjs", root), join(directory, "Scripts/generate-known-palettes.mjs"));
-    copyFileSync(new URL("Scripts/known-palette-catalog.mjs", root), join(directory, "Scripts/known-palette-catalog.mjs"));
     copyFileSync(new URL("Browser/src/import/shared.js", root), join(directory, "Browser/src/import/shared.js"));
     const catalog = JSON.parse(readFileSync(new URL("Palettes/known-palettes.json", root)));
     const duplicate = structuredClone(catalog.palettes[0]);

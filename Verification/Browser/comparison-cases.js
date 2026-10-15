@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {normalizeSettings, DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS} from "/Browser/src/contract.js";
 
 export const patterns = ["all-color-bands", "alternating-chroma", "edges", "impulses"];

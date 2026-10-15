@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 export function require(condition, message) { if (!condition) throw new Error(message); }
 export function readback(canvas) {
   const {width, height} = canvas;

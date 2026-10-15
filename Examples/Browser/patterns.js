@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {CANONICAL_PALETTE as canonicalPalette} from "../../Browser/src/import.js";
 export const CANONICAL_PALETTE = canonicalPalette.map(({r,g,b}) => [r,g,b]);
 export const SAMPLES = Object.freeze([

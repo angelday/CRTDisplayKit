@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 import {readFile, writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 const baseline = new URL("../../Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/", import.meta.url);

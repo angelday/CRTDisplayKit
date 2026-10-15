@@ -16,6 +16,6 @@ Preserve archived HTML/PNG bytes, frozen expectations, thresholds, canonical ind
 
 ## Source And Changes
 
-New project-owned source uses the GPL-2.0-or-later SPDX header and copyright. Preserve third-party notices. The project grant does not supply rights to original renderer code or artwork; browser publication requires resolving its source terms.
+Project-owned code uses the repository license without per-file license or copyright headers. Preserve third-party notices. The project grant does not supply rights to original renderer code or artwork; browser publication requires resolving its source terms.
 
 Use US spelling, straight ASCII quotes/apostrophes, Markdown paragraphs without fixed-column wrapping, and → for flows. Put library-user changes in [CHANGELOG.md](CHANGELOG.md); keep permanent docs focused on current behavior, with no session reports. Preserve unrelated changes. Use one-line Conventional Commit messages with lowercase scopes; consumer versioning is separate. The user owns Git commits unless explicitly delegated.

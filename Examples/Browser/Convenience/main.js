@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 import {renderColodore} from "@c64displaykit/canvas/convenience";
 import {encodeRenderedPNG} from "@c64displaykit/canvas/png";
 import {download,showError,clearError,setStatus} from "../example-ui.js";

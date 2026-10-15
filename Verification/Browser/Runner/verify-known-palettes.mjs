@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import assert from "node:assert/strict";
 import {paletteFixtures} from "../../palette-fixtures.mjs";
 import {chromium, webkit} from "playwright";

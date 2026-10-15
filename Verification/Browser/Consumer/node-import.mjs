@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import assert from "node:assert/strict";
 import {createColodoreRenderer, createIndexedImage, configurationFromSettings} from "@c64displaykit/canvas";
 import {DEFAULT_SETTINGS} from "@c64displaykit/canvas/contract";

@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 struct C64KnownPalette {
     let id: String
     let mappings: [C64RGBColor: UInt8]

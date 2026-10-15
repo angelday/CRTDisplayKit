@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {createColodoreDisplay, normalizeSettings, DEFAULT_SETTINGS,
   COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration, outputDimensions, prepareImageImport} from "@c64displaykit/canvas";
 import {SAMPLES, createSample, sourceRGBA} from "./patterns.js";

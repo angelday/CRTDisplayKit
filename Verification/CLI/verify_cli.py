@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
-# Copyright (C) 2026 Jozsef Schaffer
 
 """Exercise non-UI CLI behavior; optionally compare with a reference executable."""
 

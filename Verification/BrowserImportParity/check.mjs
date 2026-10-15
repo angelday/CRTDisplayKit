@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 import {readFile, writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import * as api from "../../Browser/src/import.js";

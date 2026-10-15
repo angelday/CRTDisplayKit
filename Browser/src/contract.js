@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 // Standard VIC-II dimensions remain convenience defaults. Inputs describe
 // their actual raster; source-cell expansion belongs before this boundary.
 export const INPUT_WIDTH = 320;

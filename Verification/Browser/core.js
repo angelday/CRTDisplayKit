@@ -1,6 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
-
 import {createCanvasCore} from "/Browser/src/internal/colodore-canvas-core.js";
 import {normalizeSettings, COLODORE_REFERENCE_SETTINGS} from "/Browser/src/contract.js";
 import {createOriginalOracle} from "./original-oracle.js";

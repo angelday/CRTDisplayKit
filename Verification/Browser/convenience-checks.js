@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Copyright (C) 2026 Jozsef Schaffer
 export async function runConvenienceChecks(api, fixtures) {
   const checks = [], comparisons = [];
   const require = (condition, label) => { if (!condition) throw Error(label); checks.push(label); };
