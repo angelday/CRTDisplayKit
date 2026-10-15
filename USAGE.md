@@ -142,19 +142,6 @@ Default operation exports canonical indexed PNG, including binary transparency. 
 
 Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
 
-## Native Lab Example
-
-Build without launching:
-
-```sh
-swift build --package-path Examples/ColodoreLab --scratch-path /tmp/c64displaykit-lab-build -c release --product colodore-lab
-Scripts/build-colodore-lab.sh
-```
-
-The script creates `/tmp/c64displaykit-lab-app/Colodore Lab.app`, signed ad hoc; optional arguments select output and scratch directories. Keep both package resource bundles with it. The example has a fixed development version and is not notarized. In Xcode, open its `Package.swift` and select `colodore-lab`.
-
-The lab uses package-owned copies of the three golden fixtures and initially selects the Pepto reference settings: Hanover bars on and U-only delay. Controls cover source/CPU comparison, aspect correction, Metal preview, differences, calibration, and exports. Expert gamma/phase and other scaler paths use CPU compatibility helpers. The user verifies these interactions and saved files; [Testing](docs/TESTING.md#reference-and-manual-checks) lists the acceptance scope.
-
 ## Known Source Palette Recognition
 
 The catalog contains 32 distinct tables, including Aseprite and 27 VICE reference files with one duplicate alias. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.

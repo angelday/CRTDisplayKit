@@ -52,4 +52,4 @@ Native consumers own roles, composition, and timing. Browser Pixels shows intent
 
 ## Resources And Distribution
 
-Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork and optional lab copies are separate from runtime resources. Browser archives contain intended source, README, license, and notices; generated palette tables require no runtime JSON, checkout, or fetch. Reference HTML, fixtures, examples, engines, and verification tools are excluded.
+Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. Browser archives contain intended source, README, license, and notices; generated palette tables require no runtime JSON, checkout, or fetch. Reference HTML, fixtures, examples, engines, and verification tools are excluded.

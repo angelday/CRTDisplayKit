@@ -9,5 +9,5 @@
 - Added verified source recognition and subsets for Hawkeye, Iron Lord, Armalyte, c64gfx, Pepto defaults, and user-confirmed Aseprite samples. Results report canonical/known/inferred matching and retain preparation/current assignments for review.
 - Added all 27 pinned VICE 3.10 C64 reference files as 26 distinct tables. The64 aliases Colodore; repeated monochrome RGBs preserve ambiguity and use fallback. Recognition performs no calibration fitting.
 - Added browser PNG adapters, one-call image → Canvas, the managed display controller, and `<c64-display>` with live settings, exports, source cancellation/replacement, laced playback, and connection cleanup.
-- Added the native Colodore Lab and browser lab, drop viewer, mapping, convenience, and component examples. The drop viewer automatically handles a single PNG or strict matching phase pair.
+- Added the browser lab, drop viewer, mapping, convenience, and component examples. The drop viewer automatically handles a single PNG or strict matching phase pair.
 - Added native rendering/import/Metal/CLI tests, frozen import baselines, public-product probes, current Swift/browser parity, actual browser decoder/Canvas checks, and installed-package verification.

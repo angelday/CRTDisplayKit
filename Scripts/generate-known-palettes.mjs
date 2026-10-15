@@ -1,3 +1,15 @@
+/*
+Validates Palettes/known-palettes.json and generates the embedded runtime tables:
+  Sources/C64DisplayKit/Import/C64KnownPaletteData.swift
+  Browser/src/import/known-palette-data.js
+
+Run from the repository root to overwrite both outputs:
+  node Scripts/generate-known-palettes.mjs
+
+Validate and fail on stale outputs without writing:
+  node Scripts/generate-known-palettes.mjs --check
+*/
+
 import assert from "node:assert/strict";
 import {readFile, writeFile} from "node:fs/promises";
 import {CANONICAL_PALETTE, colorKey} from "../Browser/src/import/shared.js";

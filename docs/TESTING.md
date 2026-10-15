@@ -34,7 +34,7 @@ Run `swift run --package-path <package> --scratch-path <isolated-directory> -c r
 | `Verification/AcceptedImportProbe` | `accepted-import-probe` | Edits, atomic failures, accepted output/export |
 | `Verification/RelatedPhaseProbe` | `related-phase-probe` | Intent, shared mappings, roles, export/task transfer |
 
-Probes use the public product and synthetic data without launching apps. Native examples require separate derived data and user-owned interaction checks.
+Probes use the public product and synthetic data without launching apps.
 
 ## Import Baselines And Cross-Language Parity
 
@@ -104,4 +104,4 @@ Palette data tests independently check upstream hashes/index order. Swift exhaus
 
 ## Reference And Manual Checks
 
-The user tests native lab/browser interactions: chosen files, source/rendered comparison, calibration/revisions/geometry, laced pause/resume/replacement/order, error preservation, teardown, and opening exported PNG/settings files. Automated pixels/builds do not establish interaction quality, physical PAL refresh, or publication rights.
+The user tests browser interactions: chosen files, source/rendered comparison, calibration/revisions/geometry, laced pause/resume/replacement/order, error preservation, teardown, and opening exported PNG/settings files. Automated pixels/builds do not establish interaction quality, physical PAL refresh, or publication rights.
