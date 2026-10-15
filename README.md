@@ -68,7 +68,6 @@ Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
-| [Contributing](CONTRIBUTING.md) / [Changelog](CHANGELOG.md) | Development rules and changes |
 
 ## License
 
