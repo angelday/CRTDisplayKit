@@ -10,7 +10,11 @@ function validateDimensions(width, height) {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) {
     throw new RangeError("image dimensions must be positive safe integers");
   }
-  if (width > MAX_CANVAS_DIMENSION || height > MAX_CANVAS_DIMENSION || width * height > MAX_CANVAS_PIXELS) {
+  if (
+    width > MAX_CANVAS_DIMENSION ||
+    height > MAX_CANVAS_DIMENSION ||
+    width * height > MAX_CANVAS_PIXELS
+  ) {
     throw new RangeError("Canvas dimensions exceed 16,384 per side or 16,777,216 pixels");
   }
 }
@@ -61,10 +65,14 @@ export function normalizeSettings(overrides = {}) {
       throw new TypeError(`unknown setting: ${key}`);
     }
   }
-  const settings = {...DEFAULT_SETTINGS, ...overrides};
+  const settings = { ...DEFAULT_SETTINGS, ...overrides };
   for (const key of numericSettings) {
-    if (typeof settings[key] !== "number" || !Number.isFinite(settings[key]) ||
-        settings[key] < 0 || settings[key] > 100) {
+    if (
+      typeof settings[key] !== "number" ||
+      !Number.isFinite(settings[key]) ||
+      settings[key] < 0 ||
+      settings[key] > 100
+    ) {
       throw new RangeError(`${key} must be a finite number from 0 through 100`);
     }
   }
@@ -106,14 +114,14 @@ export function settingsFromConfiguration(configuration) {
 
 export function configurationFromSettings(overrides = {}) {
   const settings = normalizeSettings(overrides);
-  const configuration = {version: 1};
+  const configuration = { version: 1 };
   for (const [key, setting] of Object.entries(configurationKeys)) {
     configuration[key] = settings[setting];
   }
   return Object.freeze(configuration);
 }
 
-export function createIndexedImage({width, height, indices}) {
+export function createIndexedImage({ width, height, indices }) {
   validateDimensions(width, height);
   if (!(indices instanceof Uint8Array)) {
     throw new TypeError("indices must be a Uint8Array");
@@ -129,18 +137,29 @@ export function createIndexedImage({width, height, indices}) {
       throw new RangeError(`invalid C64 color index ${snapshot[offset]} at offset ${offset}`);
     }
   }
-  return Object.freeze({width, height, indices: snapshot});
+  return Object.freeze({ width, height, indices: snapshot });
 }
 
-export function outputDimensions(output, {width = INPUT_WIDTH, height = INPUT_HEIGHT} = {}, aspectCorrection = true) {
+// Both drawing modes share this geometry; signal RGB retains the source raster.
+export function outputDimensions(
+  output,
+  { width = INPUT_WIDTH, height = INPUT_HEIGHT } = {},
+  aspectCorrection = true,
+) {
   validateDimensions(width, height);
-  if (typeof aspectCorrection !== "boolean") throw new TypeError("aspectCorrection must be a Boolean");
-  if (output === "signal-rgb") return Object.freeze({width, height});
+  if (typeof aspectCorrection !== "boolean") {
+    throw new TypeError("aspectCorrection must be a Boolean");
+  }
+  if (output === "signal-rgb") {
+    return Object.freeze({ width, height });
+  }
   const scale = output === "2x" ? 2 : output === "3x" ? 3 : null;
-  if (scale === null) throw new RangeError(`unsupported Canvas output: ${output}`);
-  const size = aspectCorrection ?
-    {width: Math.round(width * scale * 15 / 16), height: (height - 1) * scale + 1} :
-    {width: width * scale, height: height * scale};
+  if (scale === null) {
+    throw new RangeError(`unsupported Canvas output: ${output}`);
+  }
+  const size = aspectCorrection
+    ? { width: Math.round((width * scale * 15) / 16), height: (height - 1) * scale + 1 }
+    : { width: width * scale, height: height * scale };
   validateDimensions(size.width, size.height);
   return Object.freeze(size);
 }
