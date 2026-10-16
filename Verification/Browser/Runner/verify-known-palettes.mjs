@@ -32,9 +32,10 @@ try {
       try {
         const path = new URL(req.url, "http://localhost").pathname;
         if (path === "/") { res.setHeader("Content-Type", "text/html"); res.end("<!doctype html><title>Known palette verification</title>"); return; }
-        if (!path.startsWith("/src/") || path.includes("..")) { res.writeHead(404); res.end(); return; }
+        if (!(path.startsWith("/src/internal/") || path === "/test/api.js" || path === "/src/component.js") || path.includes("..")) { res.writeHead(404); res.end(); return; }
         res.setHeader("Content-Type", "text/javascript");
-        res.end(await readFile(resolve(runtime, "." + path)));
+        const file = path === "/src/component.js" ? resolve(runtime, variant === "checkout" ? "src/component.js" : "dist/c64-display.js") : resolve(root, "JavaScript", "." + path);
+        res.end(await readFile(file));
       } catch (error) { res.writeHead(500); res.end(String(error)); }
     });
     await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -49,7 +50,7 @@ try {
           await page.route("**/*", route => route.request().url().startsWith(origin + "/") || route.request().url().startsWith("blob:") ? route.continue() : route.abort());
           await page.goto(origin + "/");
           const checks = await page.evaluate(async fixtures => {
-            const api = await import("/src/index.js");
+            const api = await import("/test/api.js");
             await import("/src/component.js");
             const checks = [];
             const require = (condition, label) => { if (!condition) throw Error(label); checks.push(label); };

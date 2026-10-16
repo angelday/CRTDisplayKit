@@ -1,7 +1,7 @@
 /*
 Validates Palettes/known-palettes.json and generates the embedded runtime tables:
   Sources/C64DisplayKit/Import/C64KnownPaletteData.swift
-  JavaScript/src/import/known-palette-data.js
+  JavaScript/src/internal/import/known-palette-data.js
 
 Run from the repository root to overwrite both outputs:
   node Scripts/generate-known-palettes.mjs
@@ -12,7 +12,7 @@ Validate and fail on stale outputs without writing:
 
 import assert from "node:assert/strict";
 import {readFile, writeFile} from "node:fs/promises";
-import {CANONICAL_PALETTE, colorKey} from "../JavaScript/src/import/shared.js";
+import {CANONICAL_PALETTE, colorKey} from "../JavaScript/src/internal/import/shared.js";
 import {pathToFileURL} from "node:url";
 import {realpathSync} from "node:fs";
 
@@ -107,7 +107,7 @@ async function generateKnownPalettes() {
     (p.allowsAmbiguousColors ? `, ambiguousColors: [${[...grouped(p).values()].filter(rows => rows.length > 1).map(([m]) => `C64RGBColor(r: ${m.sourceColor.r}, g: ${m.sourceColor.g}, b: ${m.sourceColor.b})`).join(", ")}]` : "") + "),"
   ).join("\n") + "\n    ]\n}\n";
   for (const [path, content] of [
-    ["JavaScript/src/import/known-palette-data.js", js],
+    ["JavaScript/src/internal/import/known-palette-data.js", js],
     ["Sources/C64DisplayKit/Import/C64KnownPaletteData.swift", swift]
   ]) {
     const url = new URL(path, root);

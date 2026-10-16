@@ -1,5 +1,10 @@
+import {pixelPreview} from "./comparison-support.js";
+import {createOriginalOracle} from "./original-oracle.js";
+
 export async function runComponentChecks(api,component,fixtures,origin,corsOrigin,preUpgrade) {
-  const checks=[],frames=[],elements=[];
+  const paletteOracle=await createOriginalOracle({willReadFrequently:false});
+  const pixelExpected=(preview,scale,settings={},aspectCorrection=true)=>pixelPreview(preview,scale,paletteOracle.rgbPalette(api.normalizeSettings(settings)),aspectCorrection);
+  const checks=[],frames=[],elements=[],phaseSourceURLs=[];
   const check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const bytes=id=>Uint8Array.from(fixtures.find(f=>f.id===id).bytes);
@@ -8,9 +13,9 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   }).flat())});
   const accepted=input=>api.prepareImageImport(input).accept();
   const frameBytes=c=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data);
-  const expected=(image,settings={},output="presentation-3x")=>{
+  const expected=(image,settings={},output="3x",aspectCorrection=true)=>{
     const renderer=api.createColodoreRenderer();
-    try { renderer.render(image.indexedImage,{settings,output});return renderer.readback(); }
+    try { renderer.render(image.indexedImage,{settings,output,aspectCorrection});return renderer.readback(); }
     finally {renderer.dispose();}
   };
   function expectFrame(element,wanted,label) {
@@ -21,7 +26,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   }
   async function reject(promise,domain,code,label) {
     let error;try{await promise;}catch(value){error=value;}
-    check(error instanceof api.C64ImportError&&error.domain===domain&&error.code===code,`${label}: ${error?.domain}/${error?.code}`);
+    check(error instanceof Error&&error.domain===domain&&error.code===code,`${label}: ${error?.domain}/${error?.code}`);
     return error;
   }
   function create(attributes={}) {
@@ -46,12 +51,13 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const early=e.ready;e.image=raw();await early;
     check(e.state.status==="ready"&&e.getAttribute("aria-busy")==="false","first readiness and busy state");
     check(events.some(x=>x.type==="loading")&&events.some(x=>x.type==="ready")&&events.some(x=>x.type==="render"&&x.reason==="source"),"source lifecycle events");
+    check(events.filter(x=>x.type==="ready"||x.type==="render").every(x=>x.state.output==="3x"),"ready and render events expose the short default output name");
     check(e.canvas.getAttribute("aria-label")==="Spectrum through Colodore"&&e.canvas.getAttribute("role")==="img","accessible canvas alt label");
     check(e.id==="display-one"&&e.className==="artwork"&&e.shadowRoot.querySelector('[part="status"]').hidden,"ordinary host attributes and status parts");
     expectFrame(e,expected(accepted(raw())),"default component/core parity");
     const config={brightness:64,contrast:86,saturation:73,scanLines:false,hanoverBars:true,chromaSubsampling:false,delayLine:false,delayType:"u-only-1084",chipRevision:"vicii-first"};
-    e.settings=config;e.output="presentation-2x";
-    expectFrame(e,expected(accepted(raw()),config,"presentation-2x"),"full settings property and output parity");
+    e.settings=config;e.output="2x";
+    expectFrame(e,expected(accepted(raw()),config,"2x"),"full settings property and output parity");
     check(e.getAttribute("scanlines")==="false"&&e.getAttribute("chip-revision")==="vicii-first","settings reflect documented attributes");
     e.setAttribute("scanlines","");check(e.scanLines===true,"bare boolean attribute enables setting");
     e.setAttribute("scanlines","false");check(e.scanLines===false,"false boolean attribute disables setting");
@@ -69,9 +75,81 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     e.alt="Restored label";
     const nativePNG=await api.preparePNG(bytes("canonical-indexed"));
     const srcOnly=create({src:"/fixtures/canonical-indexed.png"});await srcOnly.ready;
-    check(equal(srcOnly.settings,api.DEFAULT_SETTINGS)&&srcOnly.output==="presentation-3x"&&srcOnly.mode==="display"&&srcOnly.playing===true,
+    check(equal(srcOnly.settings,api.DEFAULT_SETTINGS)&&srcOnly.output==="3x"&&srcOnly.mode==="display"&&srcOnly.aspectCorrection===true&&srcOnly.playing===true,
       "src-only markup uses all public display defaults");
     expectFrame(srcOnly,expected(nativePNG.accept()),"src-only markup renders with default parameters");
+    const outputEvents=[];srcOnly.addEventListener("render",event=>outputEvents.push(event.detail));
+    srcOnly.output="2x";
+    check(srcOnly.output==="2x"&&srcOnly.getAttribute("output")==="2x"&&srcOnly.state.display.output==="2x"&&outputEvents.at(-1).state.output==="2x","2x property reflects into markup, state, and render events");
+    expectFrame(srcOnly,expected(nativePNG.accept(),{},"2x"),"2x property retains corrected rendering");
+    srcOnly.setAttribute("output","3x");
+    check(srcOnly.output==="3x"&&srcOnly.state.display.output==="3x"&&outputEvents.at(-1).state.output==="3x","3x markup updates property, state, and render events");
+    expectFrame(srcOnly,expected(nativePNG.accept()),"3x attribute retains corrected rendering");
+    srcOnly.output="2x";srcOnly.removeAttribute("output");
+    check(srcOnly.output==="3x"&&srcOnly.state.display.output==="3x","removing output restores the 3x default");
+    expectFrame(srcOnly,expected(nativePNG.accept()),"removed output restores default rendering");
+    const pixelView=create({mode:"pixels"});pixelView.image=raw();await pixelView.ready;
+    const canonicalPixels=accepted(raw()).canonicalPreview();
+    check(pixelView.output==="3x"&&pixelView.state.display.output==="3x","Pixels markup uses the shared 3x default");
+    expectFrame(pixelView,pixelPreview(canonicalPixels,3),"Pixels default readback and canvas are exact corrected 3x");
+    pixelView.output="2x";
+    expectFrame(pixelView,pixelPreview(canonicalPixels,2),"Pixels output property selects exact corrected 2x");
+    pixelView.setAttribute("output","3x");
+    expectFrame(pixelView,pixelPreview(canonicalPixels,3),"Pixels output attribute selects exact corrected 3x");
+    pixelView.output="2x";pixelView.removeAttribute("output");
+    expectFrame(pixelView,pixelPreview(canonicalPixels,3),"Pixels removed output restores 3x");
+    pixelView.output="2x";
+    for(const settings of [{brightness:67},{contrast:73},{saturation:25},{chipRevision:"vicii-first"}]){
+      pixelView.settings=settings;
+      expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),`Pixels palette control ${Object.keys(settings)[0]} matches original generator`);
+      check(!equal(Array.from(pixelView.readback().rgba),Array.from(pixelPreview(canonicalPixels,2).rgba)),"palette control changes visible Pixels colors");
+    }
+    pixelView.settings={brightness:64,contrast:87,saturation:32,hanoverBars:true,chipRevision:"vicii-first"};
+    expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),"Pixels uses adjusted palette colors at corrected 2x");
+    const adjustedPixels=pixelView.readback();
+    pixelView.scanLines=false;pixelView.chromaSubsampling=false;pixelView.delayLine=false;pixelView.hanoverBars=false;pixelView.delayType="u-only-1084";
+    expectFrame(pixelView,adjustedPixels,"Pixels ignores spatial CRT controls while keeping palette adjustments");
+    const pixelPNG=(await api.decodePNG(await pixelView.exportRenderedPNG())).image;
+    check(pixelPNG.width===13&&pixelPNG.height===9&&equal(Array.from(pixelPNG.rgba),Array.from(pixelView.readback().rgba)),"Pixels rendered PNG has the selected scale and exact pixels");
+    const indexedPixels=(await api.decodePNG(await pixelView.exportIndexedPNG())).image;
+    check(indexedPixels.width===7&&indexedPixels.height===5&&equal(Array.from(indexedPixels.rgba),Array.from(canonicalPixels.rgba)),"Pixels indexed PNG retains source dimensions and canonical colors");
+    pixelView.remove();document.body.append(pixelView);await pixelView.ready;
+    expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),"Pixels reconnect retains scale and palette adjustments");
+    pixelView.mode="display";
+    expectFrame(pixelView,expected(accepted(raw()),pixelView.settings,"2x"),"Display restores corrected 2x geometry and picture controls");
+    pixelView.mode="pixels";
+    expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),"Pixels restores corrected 2x geometry with retained palette adjustments");
+    pixelView.settings={};expectFrame(pixelView,pixelPreview(canonicalPixels,2),"Pixels reset restores canonical palette without changing scale");
+    const aspectEvents=[],aspectDecodeStart=decodes;
+    pixelView.addEventListener("render",event=>aspectEvents.push(event.detail));
+    pixelView.settings={brightness:64,contrast:87,saturation:32};
+    for(const aspectCorrection of [false,true]) for(const [output,scale] of [["2x",2],["3x",3],["signal-rgb",1]]) {
+      pixelView.output=output;pixelView.aspectCorrection=aspectCorrection;
+      check(pixelView.getAttribute("aspect-correction")===String(aspectCorrection)&&pixelView.state.display.aspectCorrection===aspectCorrection,"aspect property reflects into markup and state");
+      expectFrame(pixelView,pixelExpected(canonicalPixels,scale,pixelView.settings,aspectCorrection),`Pixels property aspect=${aspectCorrection} ${output}`);
+      const size=[pixelView.canvas.width,pixelView.canvas.height],paletteSettings=pixelView.settings;
+      pixelView.mode="display";
+      expectFrame(pixelView,expected(accepted(raw()),paletteSettings,output,aspectCorrection),`Display property aspect=${aspectCorrection} ${output}`);
+      check(equal(size,[pixelView.canvas.width,pixelView.canvas.height])&&equal(pixelView.settings,paletteSettings),"switching modes preserves dimensions and palette controls");
+      pixelView.mode="pixels";
+    }
+    check(aspectEvents.some(event=>event.reason==="aspectCorrection"&&event.state.aspectCorrection===false),"aspect changes emit render events with the current setting");
+    pixelView.output="2x";pixelView.setAttribute("aspect-correction","false");
+    expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings,false),"false aspect attribute selects square geometry");
+    pixelView.remove();document.body.append(pixelView);await pixelView.ready;
+    expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings,false),"reconnection retains square geometry and palette settings");
+    pixelView.setAttribute("aspect-correction","");check(pixelView.aspectCorrection===true,"bare aspect attribute enables correction");
+    pixelView.aspectCorrection=false;pixelView.removeAttribute("aspect-correction");
+    expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),"removed aspect attribute restores corrected geometry");
+    const validAspect=pixelView.readback();
+    await reject((async()=>{pixelView.aspectCorrection="false";})(),"component","invalidAttribute","aspect property requires a typed Boolean");
+    expectFrame(pixelView,validAspect,"invalid aspect property preserves output");
+    pixelView.setAttribute("aspect-correction","invalid");
+    check(pixelView.aspectCorrection===true&&pixelView.state.error.code==="invalidAttribute","invalid aspect markup retains valid configuration");
+    expectFrame(pixelView,validAspect,"invalid aspect attribute preserves output");
+    pixelView.aspectCorrection=false;pixelView.aspectCorrection=null;
+    check(pixelView.aspectCorrection===true&&!pixelView.hasAttribute("aspect-correction"),"null aspect property restores the default");
+    check(decodes===aspectDecodeStart,"aspect and mode changes reuse prepared image data");
     const sourceDecodeStart=decodes;e.image=new File([bytes("canonical-indexed")],"c64.png");await e.ready;
     check(decodes===sourceDecodeStart+1,"File source decodes once");
     e.brightness=62;e.output="signal-rgb";e.chipRevision="vicii-first";
@@ -102,7 +180,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     url.src="/fixtures/seventeen-colors.png";await reject(url.ready,"preparation","tooManyColors","excess palette failure readiness");expectFrame(url,urlFrame,"mapping failure keeps previous picture");
     url.src=corsOrigin+"/fixtures/canonical-indexed.png";await reject(url.ready,"component","sourceLoadFailed","normal cross-origin CORS failure");
     url.src="/fixtures/slow.png?latest-parameters";const slowReady=url.ready;check(url.getAttribute("aria-busy")==="true","URL loading exposes busy state");
-    url.settings={brightness:67,scanLines:false};url.output="presentation-2x";await slowReady;
+    url.settings={brightness:67,scanLines:false};url.output="2x";await slowReady;
     expectFrame(url,expected(nativePNG.accept(),url.settings,url.output),"latest parameters apply during URL fetch");
     url.src="/fixtures/slow.png?supersede";const older=url.ready;url.image=raw(3);
     await reject(older,"component","superseded","new image supersedes pending fetch");await url.ready;
@@ -125,36 +203,70 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const owned=document.createElement("c64-display");elements.push(owned);const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
     const getterBytes=owned.image;getterBytes.fill(0);document.body.append(owned);await owned.ready;
     expectFrame(owned,expected(nativePNG.accept()),"disconnected assignment snapshots source and getter bytes");
-    const a=raw(),b=raw(1),pair=api.prepareRelatedPhases({phaseA:api.prepareImageImport(a),phaseB:api.prepareImageImport(b)});
-    const mapping=pair.intent.makeMappingState();mapping.assign(pair.intent.sourceColors[0],7);const reviewed=pair.accept(mapping);
-    const lace=create({playing:"false",output:"signal-rgb","phase-duration":"20"});lace.image=reviewed;await lace.ready;
-    expectFrame(lace,expected(reviewed.phaseA,{},"signal-rgb"),"accepted laced phase A mapping");
-    lace.mode="pixels";const intent=reviewed.intent.canonicalPreview();
-    expectFrame(lace,{width:intent.width,height:intent.height,rgba:intent.rgba},"laced Pixels intent");
-    lace.mode="display";lace.settings={brightness:64};
-    expectFrame(lace,expected(reviewed.phaseA,lace.settings,"signal-rgb"),"paused laced settings update");
-    let phaseEvent;const nextPhase=new Promise(resolve=>{phaseEvent=event=>{if(event.detail.reason==="phase")resolve(event.detail);};lace.addEventListener("render",phaseEvent);});
-    lace.play();let timeout;
-    try {await Promise.race([nextPhase,new Promise((_,reject)=>timeout=setTimeout(()=>reject(Error("component laced clock did not advance")),2000))]);}
-    finally {clearTimeout(timeout);lace.removeEventListener("render",phaseEvent);}
-    lace.pause();const current=lace.state.display.phase;
-    expectFrame(lace,expected(reviewed[current],lace.settings,"signal-rgb"),"component delegates actual phase playback");
-    check(!lace.state.display.animating&&lace.getAttribute("playing")==="false","pause reflects and stops scheduling");
-    lace.play();lace.remove();check(lace.state.status==="disconnected"&&lace.state.display===null,"disconnect releases laced controller");
-    document.body.append(lace);await lace.ready;lace.pause();
-    expectFrame(lace,expected(reviewed.phaseA,lace.settings,"signal-rgb"),"laced reconnection starts from prepared phase A");
-    const preparedLace=create({playing:"false",output:"signal-rgb"});preparedLace.image=pair;await preparedLace.ready;
-    const autoPair=pair.accept();expectFrame(preparedLace,expected(autoPair.phaseA,{},"signal-rgb"),"prepared laced pair autoacceptance");
-    let duringLoading;const loadingPhase=new Promise(resolve=>{duringLoading=event=>{if(event.detail.reason==="phase")resolve();};preparedLace.addEventListener("render",duringLoading);});
-    preparedLace.play();preparedLace.src="/fixtures/slow.png?while-playing";const replacedPlaying=preparedLace.ready;
-    let loadingTimeout;
-    try{await Promise.race([loadingPhase,new Promise((_,reject)=>loadingTimeout=setTimeout(()=>reject(Error("previous laced source stopped during fetch")),2000))]);}
-    finally{clearTimeout(loadingTimeout);preparedLace.removeEventListener("render",duringLoading);}
-    check(preparedLace.state.display.animating&&preparedLace.state.status==="loading","previous laced source continues during replacement fetch");
-    preparedLace.image={width:1,height:1,rgba:Uint8Array.of(1,1,1,128)};
-    await reject(preparedLace.ready,"preparation","partiallyTransparentPixel","failed latest source while playing");
-    await reject(replacedPlaying,"component","superseded","failed latest request supersedes fetch");
-    check(preparedLace.state.display.sourceKind==="related"&&preparedLace.state.display.animating,"failed replacement preserves previous laced playback");preparedLace.pause();
+    const phaseRaw=shift=>({width:8,height:4,rgba:Uint8Array.from(Array.from({length:32},(_,i)=>{
+      const c=api.CANONICAL_PALETTE[Math.floor(((i%8)+shift)/2)+Math.floor(i/8)*3];return[c.r,c.g,c.b,255];
+    }).flat())});
+    for (const shift of [0,1]) phaseSourceURLs.push(makeURL(await api.encodeIndexedPNG(accepted(phaseRaw(shift)))));
+    const [pngA,pngB]=await Promise.all(phaseSourceURLs.map(async url=>api.preparePNG(await (await fetch(url)).blob())));
+    const declarativePair=api.prepareRelatedPhases({phaseA:pngA,phaseB:pngB,evenColumnPhase:"phaseA"}).accept();
+    const declarative=create({"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],playing:"false",output:"signal-rgb"});
+    await declarative.ready;
+    check(declarative.srcA===phaseSourceURLs[0]&&declarative.srcB===phaseSourceURLs[1]&&declarative.evenColumnPhase==="auto","phase URL properties reflect declarative attributes");
+    expectFrame(declarative,expected(declarativePair.phaseA,{},"signal-rgb"),"declarative pair automatic alignment and phase A");
+    declarative.mode="pixels";const declarativeIntent=declarativePair.intent.canonicalPreview();
+    expectFrame(declarative,declarativeIntent,"declarative pair reconstructs detected intent");
+    for(const [output,scale] of [["2x",2],["3x",3]]){
+      declarative.output=output;expectFrame(declarative,pixelPreview(declarativeIntent,scale),`declarative reconstructed intent ${output}`);
+      check(!declarative.state.display.animating&&declarative.state.display.output===output,"scaled reconstructed component stays static with selected output");
+      for(const aspectCorrection of [false,true]) {
+        declarative.aspectCorrection=aspectCorrection;
+        expectFrame(declarative,pixelExpected(declarativeIntent,scale,{},aspectCorrection),`laced intent aspect=${aspectCorrection} ${output}`);
+        const size=[declarative.canvas.width,declarative.canvas.height];
+        declarative.mode="display";
+        expectFrame(declarative,expected(declarativePair.phaseA,{},output,aspectCorrection),`laced phase aspect=${aspectCorrection} ${output}`);
+        check(equal(size,[declarative.canvas.width,declarative.canvas.height]),"laced mode switch preserves the selected aspect geometry");
+        declarative.mode="pixels";
+      }
+    }
+    declarative.output="signal-rgb";
+    const pairDecodeCount=decodes;declarative.brightness=63;declarative.mode="display";
+    check(decodes===pairDecodeCount,"pair settings do not decode either phase again");
+    declarative.remove();document.body.append(declarative);await declarative.ready;
+    check(decodes===pairDecodeCount,"pair reconnect reuses both prepared phases");
+    expectFrame(declarative,expected(declarativePair.phaseA,{brightness:63},"signal-rgb"),"declarative pair reconnect parity");
+    declarative.evenColumnPhase="phaseB";await declarative.ready;declarative.mode="pixels";
+    const reversedPair=api.prepareRelatedPhases({phaseA:pngA,phaseB:pngB,evenColumnPhase:"phaseB"}).accept();
+    expectFrame(declarative,pixelExpected(reversedPair.intent.canonicalPreview(),1,declarative.settings),"explicit phase role replaces automatic alignment and retains palette controls");
+    await reject((async()=>{declarative.evenColumnPhase="invalid";})(),"component","invalidAttribute","invalid role property rejects");
+    check(declarative.evenColumnPhase==="phaseB","invalid role preserves last valid role");
+    declarative.evenColumnPhase=null;await declarative.ready;declarative.mode="display";
+    const heldPair=declarative.readback();declarative.srcB=null;
+    await reject(declarative.ready,"component","incompletePhasePair","missing phase URL rejects");
+    expectFrame(declarative,heldPair,"incomplete pair preserves previous output");
+    declarative.srcB=phaseSourceURLs[0];
+    await reject(declarative.ready,"component","inconclusivePhaseAlignment","identical phases require explicit alignment");
+    declarative.evenColumnPhase="phaseA";await declarative.ready;
+    check(declarative.state.display.sourceKind==="related","explicit alignment permits inconclusive source pair");
+    declarative.srcB="/fixtures/missing.png";
+    await reject(declarative.ready,"component","httpError","phase HTTP failure rejects whole pair");
+    declarative.src="/fixtures/canonical-indexed.png";await declarative.ready;
+    check(!declarative.hasAttribute("src-a")&&!declarative.hasAttribute("src-b")&&declarative.state.display.sourceKind==="still","src replaces pair URL attributes");
+    declarative.srcA="/fixtures/slow.png?pair-supersede";declarative.srcB="/fixtures/slow.png?pair-supersede-b";
+    const pendingPair=declarative.ready;declarative.image=raw();
+    await reject(pendingPair,"component","superseded","image supersedes both pending phase loads");await declarative.ready;
+    check(!["src","src-a","src-b"].some(name=>declarative.hasAttribute(name)),"image clears all URL attributes");
+    expectFrame(declarative,expected(accepted(raw()),{brightness:63},"signal-rgb"),"superseded pair cannot publish over image");
+    const heldDecode=create({playing:"false","even-column-phase":"phaseA"});heldDecode.image=raw();await heldDecode.ready;
+    let pairStarted,heldDecodes=0;const bothDecoding=new Promise(resolve=>pairStarted=resolve);
+    Image.prototype.decode=function(){if(++heldDecodes===2)pairStarted();return new Promise(()=>{});};
+    heldDecode.srcA=phaseSourceURLs[0];heldDecode.srcB=phaseSourceURLs[1];const pairLoading=heldDecode.ready;
+    await bothDecoding;heldDecode.remove();
+    await reject(pairLoading,"component","disconnected","disconnect rejects pending declarative pair");
+    await new Promise(resolve=>setTimeout(resolve,0));
+    check(activeURLs.size===0,"disconnect releases both phase decoder URLs");
+    Image.prototype.decode=function(){decodes++;return originalDecode.call(this);};
+    document.body.append(heldDecode);await heldDecode.ready;
+    check(heldDecode.state.display.sourceKind==="related","disconnected phase pair can reconnect and load");
     const iframe=document.createElement("iframe");document.body.append(iframe);
     try {
       const adopted=iframe.contentDocument.adoptNode(detachable);iframe.contentDocument.body.append(adopted);await adopted.ready;
@@ -165,6 +277,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       iframe.contentDocument.body.append(iframe.contentDocument.adoptNode(relative));await relative.ready;
       const alternate=(await api.preparePNG(bytes("canonical-truecolor"))).accept();
       expectFrame(relative,expected(alternate,{},"signal-rgb"),"adopted relative URL resolves against new document base");relative.remove();
+      const relativePair=create({"src-a":"../../fixtures/canonical-indexed.png","src-b":"../../fixtures/canonical-indexed.png",
+        "even-column-phase":"phaseA",playing:"false",output:"signal-rgb"});await relativePair.ready;
+      iframe.contentDocument.body.append(iframe.contentDocument.adoptNode(relativePair));await relativePair.ready;
+      expectFrame(relativePair,expected(alternate,{},"signal-rgb"),"adopted phase URLs resolve against new document base");relativePair.remove();
       document.body.append(document.adoptNode(adopted));await adopted.ready;
       check(adopted.canvas instanceof HTMLCanvasElement,"readoption restores parent realm");
     } finally {iframe.remove();}
@@ -175,6 +291,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(activeURLs.size===0,"all completed sources release temporary decoder URLs");
   } finally {
     for(const element of elements)element.remove();
+    paletteOracle.dispose();
+    for(const url of phaseSourceURLs)revokeURL(url);
     Image.prototype.decode=originalDecode;URL.createObjectURL=makeURL;URL.revokeObjectURL=revokeURL;
   }
   return {checks,comparisons:await Promise.all(frames.map(async({rgba,...facts})=>({...facts,

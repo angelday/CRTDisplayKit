@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 
-test("the package entry exports the renderer and data contract without a DOM", async () => {
+test("the package exposes only the SSR-safe web component entry", async () => {
   assert.equal(typeof document, "undefined");
   const api = await import("@c64displaykit/canvas");
-  const contract = await import("@c64displaykit/canvas/contract");
-  assert.equal(typeof api.createColodoreRenderer, "function");
-  assert.equal(api.createIndexedImage, contract.createIndexedImage);
-  assert.deepEqual(api.configurationFromSettings(), contract.configurationFromSettings());
-  assert.throws(() => api.createColodoreRenderer(), /requires a browser document/);
+  assert.deepEqual(Object.keys(api), ["C64DisplayElement", "registerC64Display"]);
+  assert.equal(api.C64DisplayElement, null);
+  assert.throws(api.registerC64Display, error => error.domain === "component" && error.code === "browserUnavailable");
+  for (const entry of ["component", "contract", "import", "png", "convenience", "controller", "src/internal/renderer.js", "dist/c64-display.js"]) {
+    await assert.rejects(import("@c64displaykit/canvas/" + entry), {code: "ERR_PACKAGE_PATH_NOT_EXPORTED"});
+  }
 });
 
-test("renderer construction rejects malformed options and fake canvas objects", async () => {
-  const {createColodoreRenderer} = await import("@c64displaykit/canvas");
+test("internal renderer rejects malformed options and fake canvas objects", async () => {
+  const {createColodoreRenderer} = await import("../src/internal/renderer.js");
   for (const options of [null, [], "canvas", {settings: {}}, {willReadFrequently: true}]) {
     assert.throws(() => createColodoreRenderer(options), TypeError);
   }

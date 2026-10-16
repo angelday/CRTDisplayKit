@@ -17,7 +17,7 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
     const page=await browser.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e)));
     await page.route("**/*",r=>(r.request().url().startsWith(origin+"/")||r.request().url().startsWith("blob:"))?r.continue():r.abort());await page.goto(origin+"/Verification/Browser/png-adapters.html");
     Object.assign(run,await page.evaluate(async fixtures=>{
-      const api=await import("/JavaScript/src/index.js"),checks=[],observations=[],nativeDifferences=[];
+      const api=await import("/JavaScript/test/api.js"),checks=[],observations=[],nativeDifferences=[];
       const require=(ok,message)=>{if(!ok)throw Error(message);checks.push(message);};
       const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
       const active=new Set(),create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);

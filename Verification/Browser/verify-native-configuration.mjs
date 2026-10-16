@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {configurationFromSettings, settingsFromConfiguration, DEFAULT_SETTINGS} from "../../JavaScript/src/contract.js";
+import {configurationFromSettings, settingsFromConfiguration, DEFAULT_SETTINGS} from "../../JavaScript/src/internal/contract.js";
 
 const path = process.argv[2];
 if (!path) throw new Error("usage: node Verification/Browser/verify-native-configuration.mjs native-config.json");

@@ -30,7 +30,7 @@ Total: 32 distinct tables and 33 IDs including the alias. The three VICE monochr
 
 Indexed PNGs may use original PLTE RGBs when each visible decoded color associates uniquely within squared RGB distance 48. Ties, collisions, or out-of-bound colors reject this route. Identical PLTE entries coalesce; unused entries do not add visible colors. Truecolor/raw input compares decoded RGB directly. Ordering alone retains encounter-order ties; recognition requires uniqueness.
 
-Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecognition` reports canonical/known/inferred and agreeing IDs. Accepted `preparedImport`, current mappings, and `usesProposedMapping` support review without decoding. Phase-only recognized targets must remain available after reserving intent assignments. See [Swift review](../USAGE.md#recognition-and-reopening-review) and [browser review](../JavaScript/README.md#source-recognition-and-retained-review).
+Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecognition` reports canonical/known/inferred and agreeing IDs. Accepted `preparedImport`, current mappings, and `usesProposedMapping` support review without decoding. Phase-only recognized targets must remain available after reserving intent assignments. See [Swift review](../USAGE.md#recognition-and-reopening-review). Browser mapping review remains internal; the web component accepts the proposed mapping automatically.
 
 ## Fixture Evidence
 

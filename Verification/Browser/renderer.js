@@ -1,5 +1,5 @@
 import {createColodoreRenderer, normalizeSettings,
-  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "/JavaScript/src/index.js";
+  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "/JavaScript/test/api.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, imageFromPattern, png, canonicalIndices} from "./comparison-support.js";
 import {patterns, outputs, settingProfiles, sequence} from "./comparison-cases.js";
@@ -47,7 +47,7 @@ function renderer(options) {
   return instance;
 }
 function renderExact(name, instance, original, image, options = {}, collection) {
-  const output = options.output ?? "presentation-3x";
+  const output = options.output ?? "3x";
   const expected = original.render(image, normalizeSettings(options.settings), output);
   const canvas = instance.render(image, options);
   const actual = instance.readback();
@@ -108,7 +108,7 @@ try {
     const image = imageFromPattern("edges");
     renderExact("defaults/initial", instance, original, image);
     renderExact("defaults/custom", instance, original, image,
-      {settings: {brightness: 0, saturation: 0, scanLines: false}, output: "presentation-2x"});
+      {settings: {brightness: 0, saturation: 0, scanLines: false}, output: "2x"});
     renderExact("defaults/partial", instance, original, image, {settings: {brightness: 55}});
     renderExact("defaults/restored", instance, original, image);
     require(instance.readback().width === 900 && instance.readback().height === 598, "default output is not 3x");
@@ -140,11 +140,11 @@ try {
     require(context.globalAlpha === 0.25 && context.globalCompositeOperation === "xor", "invalid render changed context state");
     require(context.getTransform().e === 3 && context.getTransform().f === 2, "invalid render changed the transform");
     const original = await oracle();
-    renderExact("caller/valid-after-errors", instance, original, image, {output: "presentation-2x"});
+    renderExact("caller/valid-after-errors", instance, original, image, {output: "2x"});
     require(context.globalAlpha === 1 && context.globalCompositeOperation === "source-over", "valid render did not reset composition state");
     require(context.getTransform().isIdentity, "valid render did not reset transform");
     require(canvas.id === "caller-output" && canvas.dataset.owner === "caller" && canvas.style.width === "190px", "caller metadata changed");
-    exact("caller/visible-after-reset", readback(canvas), instance.readback(), "presentation-2x");
+    exact("caller/visible-after-reset", readback(canvas), instance.readback(), "2x");
     instance.dispose(); original.dispose();
     require(canvas.isConnected && canvas.width === 600 && canvas.height === 399, "dispose altered the caller's element");
     canvas.remove();
@@ -158,7 +158,7 @@ try {
     context.imageSmoothingEnabled = false; context.translate(50, 50);
     context.beginPath(); context.rect(0, 0, 1, 1); context.clip();
     renderExact("context/reset-same-size", instance, original, image);
-    exact("context/visible-reset", readback(canvas), instance.readback(), "presentation-3x");
+    exact("context/visible-reset", readback(canvas), instance.readback(), "3x");
     require(context.globalAlpha === 1 && context.globalCompositeOperation === "source-over" &&
       context.getTransform().isIdentity && context.imageSmoothingEnabled, "output context state was retained");
     instance.dispose(); original.dispose();
@@ -172,7 +172,7 @@ try {
     edited.rgba.fill(0); image.indices.fill(1);
     require(difference(instance.readback(), held).differingPixels === 0, "caller mutation changed the generated frame");
     exact("snapshot/visible-unaffected", readback(canvas), actual, "signal-rgb");
-    renderExact("snapshot/next-input", instance, original, image, {output: "presentation-2x"});
+    renderExact("snapshot/next-input", instance, original, image, {output: "2x"});
     exact("snapshot/held-after-next-render", held, actual, "signal-rgb");
     instance.dispose(); original.dispose();
   });
@@ -190,7 +190,7 @@ try {
     const frameA = renderExact("instances/a", a, originalA, imageFromPattern("edges"), {settings: {brightness: 75}});
     const frameB = renderExact("instances/b", b, originalB, imageFromPattern("impulses"), {settings: {saturation: 0}, output: "signal-rgb"});
     require(frameA.canvas !== frameB.canvas, "instances share an output canvas");
-    renderExact("instances/a-update", a, originalA, imageFromPattern("alternating-chroma"), {output: "presentation-2x"});
+    renderExact("instances/a-update", a, originalA, imageFromPattern("alternating-chroma"), {output: "2x"});
     exact("instances/b-after-a-update", b.readback(), frameB.actual, "signal-rgb");
     a.dispose();
     renderExact("instances/b-after-a-dispose", b, originalB, imageFromPattern("all-color-bands"));
@@ -234,9 +234,9 @@ try {
     const frame = document.createElement("iframe"); frame.hidden = true; document.body.appendChild(frame);
     const canvas = frame.contentDocument.createElement("canvas"); frame.contentDocument.body.appendChild(canvas);
     const instance = renderer({canvas}); const original = await oracle();
-    const rendered = renderExact("iframe/output", instance, original, imageFromPattern("edges"), {output: "presentation-2x"});
+    const rendered = renderExact("iframe/output", instance, original, imageFromPattern("edges"), {output: "2x"});
     require(rendered.canvas === canvas, "iframe output identity changed");
-    exact("iframe/visible", readback(canvas), rendered.actual, "presentation-2x");
+    exact("iframe/visible", readback(canvas), rendered.actual, "2x");
     instance.dispose(); original.dispose(); require(canvas.isConnected, "dispose removed the iframe canvas");
     frame.remove();
   });

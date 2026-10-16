@@ -50,13 +50,15 @@ node Verification/BrowserImportParity/check.mjs /tmp/c64displaykit-browser-impor
 ## Browser Data Tests And Setup
 
 ```sh
-node --test JavaScript/test/*.test.js
+npm ci --prefix JavaScript
+npm run build --prefix JavaScript
+npm test --prefix JavaScript
 npm ci --prefix Verification/Browser/Runner --ignore-scripts
 export PLAYWRIGHT_BROWSERS_PATH=/tmp/c64displaykit-playwright-browsers
 node Verification/Browser/Runner/node_modules/playwright/cli.js install chromium webkit
 ```
 
-Keep that browser-storage environment for all runners below. Playwright is pinned and test-only; runtime code has no npm dependencies. Checks use full headless Chromium and Playwright WebKit at device pixel ratios 1 and 2. WebKit automation does not establish shipping Safari behavior.
+Keep that browser-storage environment for all runners below. Playwright and esbuild are pinned development tools; runtime code has no npm dependencies. The Node suite builds the component and checks that former package subpaths are unavailable. Checks use full headless Chromium and Playwright WebKit at device pixel ratios 1 and 2. WebKit automation does not establish shipping Safari behavior.
 
 ## Canvas Source And Historical Checks
 
@@ -85,23 +87,21 @@ Historical limits remain max <= 4, mean <= 0.600, and exact alpha. Chroma Stress
 
 ## Browser Integration Runners
 
-Run `node Verification/Browser/Runner/<runner> /tmp/<report-directory>` with the configured browser-storage environment. Runners cover checkout/installed consumers where applicable and clean up servers/browsers.
+Run `node Verification/Browser/Runner/<runner> /tmp/<report-directory>` with the configured browser-storage environment. Component and palette runners compare source with the installed single-module package; the example runner compares the local build with the installed bundle and verifies that the page loads no source modules. All runners clean up their servers and browsers. Lower-layer runners exercise internal implementation code in the checkout; those modules are no longer public package entries.
 
 | Runner | Coverage |
 |---|---|
-| `verify-drop.mjs` | Single/pair drops, strict palettes, alignment, controls, downloads, responsive layout |
-| `verify-geometry.mjs` | Variable/odd/degenerate sizes and oversized-output preservation |
-| `verify-import-core.mjs` | Current native/browser data parity, ownership, mappings, errors |
+| `verify-geometry.mjs` | Corrected/square geometry against the original renderer, variable/odd/degenerate sizes, and oversized-output preservation |
+| `verify-import-core.mjs` | Internal native/browser data parity, ownership, mappings, errors |
 | `verify-png.mjs` | Preflight/actual decoding, alpha, export, cancellation cleanup |
-| `verify-convenience.mjs` | Image → Canvas, review, supplied output, cancellation, snapshots |
-| `verify-controller.mjs` | Settings/replacement, cached phases/timing, export, disposal |
-| `verify-component.mjs` | Registration/SSR, attributes/events, HTTP/CORS, accessibility, connection/adoption |
-| `verify-example.mjs` | Lab files/controls/errors/export and packed-consumer frames |
-| `verify-readiness.mjs` | Independent examples, defaults, package exports/license metadata, cross-layer equivalence |
-| `verify-known-palettes.mjs` | Confirmed PNG indices, round trips, convenience/component frames |
+| `verify-convenience.mjs` | Internal image → Canvas helper, supplied output, cancellation, snapshots |
+| `verify-controller.mjs` | Settings/replacement, cached phases/timing, Pixels palette controls against the original generator, shared aspect correction, nearest-neighbor previews, scaling/defaults, rendered/indexed export geometry, limit preservation, disposal |
+| `verify-component.mjs` | Registration/SSR, still/phase URLs, alignment, attributes/events, `2x`/`3x` scaling, shared aspect correction, mode-switch geometry, and default reset in both modes, PNG geometry, HTTP/CORS, accessibility, connection/adoption |
+| `verify-example.mjs` | Palette comparison rows with input/default CRT rendering and static palette swatches at 2x, inline RGB inputs, exact 2x/3x still and phase/intent outputs, three aligned sliders/glyphs/reset, checkout/installed parity, code aligned with each output image's top on the right on desktop and stacked on mobile |
+| `verify-known-palettes.mjs` | Confirmed PNG indices, round trips, internal reference/component frames |
 
 Palette data tests independently check upstream hashes/index order. Swift exhausts all nonempty subsets; Node checks full palettes, singletons, every pair, missing-color subsets, and reversed order. Monochrome subsets containing collided identities must reject recognition. PNG runners retain decoder differences; raw core parity uses identical bytes. Odd/one-column/one-row geometry is a project extension. The component CORS test permits only its scoped expected WebKit diagnostic; other page errors fail.
 
 ## Reference And Manual Checks
 
-The user tests browser interactions: chosen files, source/rendered comparison, calibration/revisions/geometry, laced pause/resume/replacement/order, error preservation, teardown, and opening exported PNG/settings files. Automated pixels/builds do not establish interaction quality, physical PAL refresh, or publication rights.
+The user verifies the example's RGB inputs, laced playback alongside static reconstructed intent, live controls/reset, input/output order, code placement beside images, mode switching with aspect correction enabled/disabled, and narrow-screen layout in shipping Safari. Automated browser checks do not establish physical PAL refresh.

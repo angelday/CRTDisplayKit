@@ -1,5 +1,5 @@
 import {createCanvasCore} from "/JavaScript/src/internal/colodore-canvas-core.js";
-import {normalizeSettings, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/contract.js";
+import {normalizeSettings, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/internal/contract.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, imageFromPattern, png, canonicalIndices} from "./comparison-support.js";
 import {patterns, outputs, settingProfiles, sequence} from "./comparison-cases.js";
@@ -36,7 +36,7 @@ try {
   for (const [name, input, signal, presentation] of fixtures) {
     const image = canonicalIndices(await png(input));
     goldenInputs.push({name, image});
-    for (const [output, filename] of [["signal-rgb", signal], ["presentation-3x", presentation]]) {
+    for (const [output, filename] of [["signal-rgb", signal], ["3x", presentation]]) {
       const original = oracle.render(image, COLODORE_REFERENCE_SETTINGS, output);
       const captured = await png(filename);
       const metrics = difference(original, captured);

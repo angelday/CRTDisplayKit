@@ -3,25 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "C64DisplayKit Colodore Canvas port",
+  "description": "Commodore 64 image display web component",
   "license": "SEE LICENSE IN README.md",
-  "exports": {
-    ".": "./src/index.js",
-    "./contract": "./src/contract.js",
-    "./import": "./src/import.js",
-    "./png": "./src/png.js",
-    "./convenience": "./src/convenience.js",
-    "./controller": "./src/controller.js",
-    "./component": "./src/component.js"
-  },
+  "exports": "./dist/c64-display.js",
   "files": [
-    "src",
+    "dist/c64-display.js",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.js",
+    "prepack": "npm run build"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

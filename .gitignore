@@ -6,3 +6,4 @@ xcuserdata/
 *.xcuserstate
 node_modules/
 *.tgz
+JavaScript/dist/

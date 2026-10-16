@@ -1,7 +1,41 @@
+const canonicalRGB = [0x000000, 0xffffff, 0x813338, 0x75cec8, 0x8e3c97, 0x56ac4d, 0x2e2c9b, 0xedf171,
+  0x8e5029, 0x553800, 0xc46c71, 0x4a4a4a, 0x7b7b7b, 0xa9ff9f, 0x706deb, 0xb2b2b2];
+
 export function require(condition, message) { if (!condition) throw new Error(message); }
 export function readback(canvas) {
   const {width, height} = canvas;
   return {width, height, rgba: new Uint8ClampedArray(canvas.getContext("2d").getImageData(0, 0, width, height).data)};
+}
+export function pixelPreview(preview, scale, palette, aspectCorrection = true) {
+  const source = document.createElement("canvas"), target = document.createElement("canvas");
+  try {
+    source.width = preview.width; source.height = preview.height;
+    const context = source.getContext("2d"), data = context.createImageData(preview.width, preview.height);
+    data.data.set(preview.rgba);
+    if (palette) {
+      for (let offset = 0; offset < data.data.length; offset += 4) {
+        if (data.data[offset + 3] === 0) continue;
+        const rgb = (data.data[offset] << 16) | (data.data[offset + 1] << 8) | data.data[offset + 2];
+        const index = canonicalRGB.indexOf(rgb); require(index >= 0, "pixel preview must use canonical indices");
+        data.data.set(palette[index], offset);
+      }
+    }
+    context.putImageData(data, 0, 0);
+    target.width = aspectCorrection && scale !== 1 ? Math.round(preview.width * scale * 15 / 16) : preview.width * scale;
+    target.height = aspectCorrection && scale !== 1 ? (preview.height - 1) * scale + 1 : preview.height * scale;
+    const output = target.getContext("2d"); output.imageSmoothingEnabled = false;
+    // Draw integer rectangles per source pixel. A single fractional drawImage
+    // can resolve exact sampling ties differently on different output rows.
+    const edge = (value, extent, count) => Math.ceil(value * extent / count - 0.5);
+    for (let y = 0; y < preview.height; y++) {
+      const top = edge(y, target.height, preview.height), bottom = edge(y + 1, target.height, preview.height);
+      for (let x = 0; x < preview.width; x++) {
+        const left = edge(x, target.width, preview.width), right = edge(x + 1, target.width, preview.width);
+        output.drawImage(source, x, y, 1, 1, left, top, right - left, bottom - top);
+      }
+    }
+    return readback(target);
+  } finally { source.width = source.height = target.width = target.height = 0; }
 }
 export function difference(actual, expected) {
   require(actual.width === expected.width && actual.height === expected.height, "output dimensions differ");
@@ -58,13 +92,11 @@ export async function png(filename) {
   return readback(canvas);
 }
 export function canonicalIndices(decoded) {
-  const palette = [0x000000, 0xffffff, 0x813338, 0x75cec8, 0x8e3c97, 0x56ac4d, 0x2e2c9b, 0xedf171,
-    0x8e5029, 0x553800, 0xc46c71, 0x4a4a4a, 0x7b7b7b, 0xa9ff9f, 0x706deb, 0xb2b2b2];
   require(decoded.width === 320 && decoded.height === 200, "golden input must be expanded 320x200");
   const indices = new Uint8Array(320 * 200);
   for (let offset = 0; offset < decoded.rgba.length; offset += 4) {
     const color = (decoded.rgba[offset] << 16) | (decoded.rgba[offset + 1] << 8) | decoded.rgba[offset + 2];
-    const index = palette.indexOf(color);
+    const index = canonicalRGB.indexOf(color);
     require(index >= 0 && decoded.rgba[offset + 3] === 255, `noncanonical golden input at ${offset / 4}`);
     indices[offset / 4] = index;
   }

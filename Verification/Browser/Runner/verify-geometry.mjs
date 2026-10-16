@@ -25,11 +25,11 @@ try {
         try {
           await page.goto(origin + "/Verification/Browser/geometry.html");
           Object.assign(run, await page.evaluate(async () => {
-            const {createColodoreRenderer, normalizeSettings, outputDimensions} = await import("/JavaScript/src/index.js");
+            const {createColodoreRenderer, normalizeSettings, outputDimensions} = await import("/JavaScript/test/api.js");
             const {createOriginalOracle} = await import("/Verification/Browser/original-oracle.js");
             const {difference, require} = await import("/Verification/Browser/comparison-support.js");
             const renderer = createColodoreRenderer();
-            const outputs = ["signal-rgb", "presentation-2x", "presentation-3x"];
+            const outputs = ["signal-rgb", "2x", "3x"];
             const profiles = [{}, {hanoverBars: true, delayType: "u-only-1084"}, {scanLines: false, chromaSubsampling: false, delayLine: false},
               {brightness: 63.5, contrast: 74, saturation: 100, chipRevision: "vicii-first"}];
             let sourceComparisons = 0, resizeComparisons = 0, degenerateChecks = 0;
@@ -45,11 +45,11 @@ try {
                 const image = pattern(width, height);
                 const original = await createOriginalOracle({willReadFrequently: false, dimensions: {width, height}});
                 try {
-                  for (const profile of profiles) for (const output of outputs) {
+                  for (const profile of profiles) for (const output of outputs) for (const aspectCorrection of [true, false]) {
                     const settings = normalizeSettings(profile);
-                    renderer.render(image, {settings, output});
-                    const delta = difference(renderer.readback(), original.render(image, settings, output));
-                    require(delta.differingPixels === 0, `original parity failed for ${width}x${height}/${output}: ${JSON.stringify(delta)}`);
+                    renderer.render(image, {settings, output, aspectCorrection});
+                    const delta = difference(renderer.readback(), original.render(image, settings, output, aspectCorrection));
+                    require(delta.differingPixels === 0, `original parity failed for ${width}x${height}/${output}/aspect=${aspectCorrection}: ${JSON.stringify(delta)}`);
                     sourceComparisons++;
                   }
                 } finally { original.dispose(); }
@@ -59,11 +59,11 @@ try {
               for (const [width, height] of [[101, 57], [1, 5], [1, 1], [3, 1], [384, 272], [320, 200]]) {
                 const image = pattern(width, height), fresh = createColodoreRenderer();
                 try {
-                  for (const profile of profiles) for (const output of outputs) {
-                    renderer.render(image, {settings: profile, output}); fresh.render(image, {settings: profile, output});
+                  for (const profile of profiles) for (const output of outputs) for (const aspectCorrection of [true, false]) {
+                    renderer.render(image, {settings: profile, output, aspectCorrection}); fresh.render(image, {settings: profile, output, aspectCorrection});
                     const frame = renderer.readback();
                     require(difference(frame, fresh.readback()).differingPixels === 0, "resized renderer differs from fresh renderer");
-                    const size = outputDimensions(output, image);
+                    const size = outputDimensions(output, image, aspectCorrection);
                     require(frame.width === size.width && frame.height === size.height, "geometry mismatch");
                     require(frame.rgba.every((byte, i) => i % 4 !== 3 || byte === 255), "nonopaque output");
                     resizeComparisons++;
@@ -83,9 +83,9 @@ try {
               return {sourceComparisons, resizeComparisons, degenerateChecks, rejectedGeometryPreserved: true};
             } finally { renderer.dispose(); }
           }));
-          assert.deepEqual(errors, []); assert.equal(run.sourceComparisons, 60); assert.equal(run.resizeComparisons, 72); assert.equal(run.degenerateChecks, 4);
+          assert.deepEqual(errors, []); assert.equal(run.sourceComparisons, 120); assert.equal(run.resizeComparisons, 144); assert.equal(run.degenerateChecks, 4);
           run.status = "passed";
-          console.log(`${engine} dpr${deviceScaleFactor}: 60 original-source comparisons, 72 resize comparisons, and edge/limit checks passed.`);
+          console.log(`${engine} dpr${deviceScaleFactor}: ${run.sourceComparisons} original-source comparisons, ${run.resizeComparisons} resize comparisons, and edge/limit checks passed.`);
         } catch (error) { failed = true; run.status = "failed"; run.error = String(error.stack ?? error); console.log(`${engine} dpr${deviceScaleFactor}: ${error.message}`); }
         finally { await context.close(); }
       }

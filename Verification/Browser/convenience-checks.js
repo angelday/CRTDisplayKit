@@ -20,7 +20,7 @@ export async function runConvenienceChecks(api, fixtures) {
     const c = api.CANONICAL_PALETTE[(i*7)%16]; return [c.r,c.g,c.b,255];
   }).flat());
   const raw = {width:7,height:5,rgba}, owned = api.createDecodedRGBAImage(raw), prepared = api.prepareImageImport(owned), accepted = prepared.accept();
-  for (const output of ["signal-rgb","presentation-2x","presentation-3x"]) {
+  for (const output of ["signal-rgb","2x","3x"]) {
     for (const chipRevision of ["vicii-normal","vicii-first"]) {
       for (const effects of [{},{brightness:62,contrast:85,saturation:72,scanLines:false,hanoverBars:true,delayType:"u-only-1084"},
         {scanLines:true,chromaSubsampling:false,delayLine:false}]) {

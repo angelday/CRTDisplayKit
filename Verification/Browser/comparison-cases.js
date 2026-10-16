@@ -1,7 +1,7 @@
-import {normalizeSettings, DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/contract.js";
+import {normalizeSettings, DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/internal/contract.js";
 
 export const patterns = ["all-color-bands", "alternating-chroma", "edges", "impulses"];
-export const outputs = ["signal-rgb", "presentation-2x", "presentation-3x"];
+export const outputs = ["signal-rgb", "2x", "3x"];
 
 export function settingProfiles() {
   const profiles = [
@@ -32,16 +32,16 @@ export function settingProfiles() {
 }
 
 export const sequence = [
-    ["all-color-bands", {scanLines: true}, "presentation-2x"],
-    ["impulses", {scanLines: false}, "presentation-2x"],
-    ["alternating-chroma", {scanLines: true, delayLine: false}, "presentation-2x"],
-    ["edges", {scanLines: false, chromaSubsampling: false}, "presentation-2x"],
-    ["impulses", {scanLines: true, hanoverBars: true}, "presentation-3x"],
-    ["all-color-bands", {scanLines: false, delayType: "u-only-1084"}, "presentation-3x"],
-    ["alternating-chroma", {chipRevision: "vicii-first", scanLines: true}, "presentation-3x"],
-    ["edges", {scanLines: false, saturation: 0}, "presentation-3x"],
+    ["all-color-bands", {scanLines: true}, "2x"],
+    ["impulses", {scanLines: false}, "2x"],
+    ["alternating-chroma", {scanLines: true, delayLine: false}, "2x"],
+    ["edges", {scanLines: false, chromaSubsampling: false}, "2x"],
+    ["impulses", {scanLines: true, hanoverBars: true}, "3x"],
+    ["all-color-bands", {scanLines: false, delayType: "u-only-1084"}, "3x"],
+    ["alternating-chroma", {chipRevision: "vicii-first", scanLines: true}, "3x"],
+    ["edges", {scanLines: false, saturation: 0}, "3x"],
     ["impulses", {brightness: 0, contrast: 0}, "signal-rgb"],
-    ["all-color-bands", {}, "presentation-3x"],
+    ["all-color-bands", {}, "3x"],
     ["edges", {scanLines: false}, "signal-rgb"],
-    ["alternating-chroma", COLODORE_REFERENCE_SETTINGS, "presentation-2x"],
+    ["alternating-chroma", COLODORE_REFERENCE_SETTINGS, "2x"],
   ];

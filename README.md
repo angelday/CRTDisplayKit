@@ -6,7 +6,7 @@ Import and display Commodore 64 artwork using Pepto's [Colodore](https://www.col
 PNG or RGBA → proposed or edited mapping → C64 indices → rendered output
 ```
 
-The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript Canvas library with managed playback and an optional `<c64-display>` component. It supports single images, related laced phases, canonical indexed PNG export, and rendered output. Applications and pages supply their own controls and review UI.
+The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, and rendered output. Applications and pages supply their own controls and review UI.
 
 ## Swift Quick Start
 
@@ -27,22 +27,24 @@ let indexedPNG = try accepted.indexedPNGData()
 
 ## Browser Quick Start
 
-Serve the repository over HTTP and import the component:
+Build the component, then serve the repository over HTTP:
 
 ```html
 <c64-display src="./artwork.png" alt="C64 artwork"></c64-display>
 <script type="module">
-  import "./JavaScript/src/component.js";
+  import "./JavaScript/dist/c64-display.js";
 </script>
 ```
 
-For included examples, use Node.js 22+:
+To build and run the example, run from the repository root:
 
 ```sh
-node Examples/Browser/serve.mjs
+npm ci --prefix JavaScript
+npm run build --prefix JavaScript
+python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-Open the [drop viewer](http://127.0.0.1:8765/Examples/Browser/Drop/) for one PNG or two matching phases. Examples need no dependency installation or build. [The JavaScript guide](JavaScript/README.md) covers the public APIs; the private local package is named `@c64displaykit/canvas` and is not published to a registry.
+The [example](http://127.0.0.1:8765/Examples/) shows still images at 2x and 3x, laced playback, and live picture controls with reset. It ends with a source-palette comparison showing input RGB and normalized CRT rendering at 2x. Each output image appears on the left with its code aligned at the top on the right; narrow screens stack the code below the images. The laced example also shows reconstructed intent with its code. The example uses the same single bundled module as the distributable; see the [build instructions](docs/TESTING.md#browser-data-tests-and-setup). [The JavaScript guide](JavaScript/README.md) covers the component; the private local package is named `@c64displaykit/canvas` and is not published to a registry.
 
 ## Input And Output
 
@@ -56,19 +58,19 @@ Renderers consume indices `0...15` and produce opaque output. A separate mask pr
 | 2x presentation | 600x399 |
 | 3x presentation | 900x598 |
 
-Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. Browser Pixels mode retains the original dimensions. WebGPU, VICE rendering, other video chips, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, VICE rendering, other video chips, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Documentation
 
 | Guide | Contents |
 |---|---|
 | [Swift API and CLI](USAGE.md) | Native integration and examples |
-| [JavaScript API](JavaScript/README.md) | Component, controller, Canvas, import, and PNG APIs |
-| [Browser examples](Examples/Browser/README.md) | Runnable viewers and mapping tools |
+| [JavaScript API](JavaScript/README.md) | Web component attributes, methods, events, and packaging |
+| [Example](Examples/index.html) | Declarative displays, reconstructed intent, live controls, and palette comparison |
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). Third-party code and artwork retain separate terms. Original-derived browser code and some fixture permissions remain unresolved; see [JavaScript license notes](JavaScript/README.md#license). [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). Third-party code and artwork retain separate terms. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. Original-derived browser code and some fixture permissions remain unresolved; see [JavaScript license notes](JavaScript/README.md#license). [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.

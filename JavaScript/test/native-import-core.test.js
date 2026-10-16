@@ -2,16 +2,16 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import * as api from "@c64displaykit/canvas/import";
-import * as main from "@c64displaykit/canvas";
+import * as api from "../src/internal/import.js";
+import * as main from "./api.js";
 import {runCases, compareReports} from "../../Verification/BrowserImportParity/protocol.js";
-import {hungarianAssignment} from "../src/import/math.js";
+import {hungarianAssignment} from "../src/internal/import/math.js";
 const input=JSON.parse(readFileSync(new URL("../../Verification/BrowserImportParity/Fixtures/v1/input.json",import.meta.url)));
 const expected=JSON.parse(readFileSync(new URL("../../Verification/BrowserImportParity/Fixtures/v1/native-output.json",import.meta.url)));
 const rgba=()=>new Uint8Array([124,45,52,255,255,0,12,0,248,248,248,255,124,45,52,255]);
 const prepare=()=>api.prepareImageImport({width:4,height:1,rgba:rgba()});
 
-test("public DOM-free core exactly matches all current Swift observations",()=>{
+test("internal DOM-free core exactly matches all current Swift observations",()=>{
   assert.equal(typeof document,"undefined");
   assert.equal(main.prepareImageImport,api.prepareImageImport);
   assert.deepEqual(compareReports(runCases(api,input),expected),[]);

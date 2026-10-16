@@ -65,19 +65,35 @@ export async function createOriginalOracle({willReadFrequently = null, dimension
   world.currentChip = "vic2";
   world.currentImage = "fixture";
 
-  function render(image, settings, output) {
-    world.currentImageData = Array.from({length: height}, (_, row) => {
-      let line = "";
-      for (let column = 0; column < width; column++) line += image.indices[row * width + column].toString(16);
-      return line;
-    });
+  function applySettings(settings) {
     for (const key of ["brightness", "contrast", "saturation", "scanLines", "hanoverBars", "chromaSubsampling", "delayLine"]) {
       world[key] = settings[key];
     }
     world.earlyLuma = settings.chipRevision === "vicii-first";
     world.delay1084 = settings.delayType === "u-only-1084";
-    const currentSize = output === "presentation-2x" ? "double" : "triple";
-    if (world.currentSize !== currentSize) {
+  }
+  function rgbPalette(settings) {
+    applySettings(settings); world.renderPalette();
+    return Array.from(world.resultrgb, rgb => Array.from(rgb, value => Math.round(value)));
+  }
+  let currentAspectCorrection = true;
+  function render(image, settings, output, aspectCorrection = true) {
+    world.currentImageData = Array.from({length: height}, (_, row) => {
+      let line = "";
+      for (let column = 0; column < width; column++) line += image.indices[row * width + column].toString(16);
+      return line;
+    });
+    applySettings(settings);
+    const currentSize = output === "2x" ? "double" : "triple";
+    const changedAspect = currentAspectCorrection !== aspectCorrection;
+    if (changedAspect) {
+      for (const [mode, scale] of [["double", 2], ["triple", 3]]) {
+        world.canvasSize[mode].width = aspectCorrection ? Math.round(width * scale * 15 / 16) : width * scale;
+        world.canvasSize[mode].height = aspectCorrection ? (height - 1) * scale + 1 : height * scale;
+      }
+      currentAspectCorrection = aspectCorrection;
+    }
+    if (world.currentSize !== currentSize || changedAspect) {
       world.currentSize = currentSize;
       world.setCurrentSize();
     }
@@ -88,5 +104,5 @@ export async function createOriginalOracle({willReadFrequently = null, dimension
     const rgba = new Uint8ClampedArray(context.getImageData(0, 0, outputWidth, outputHeight).data);
     return {width: outputWidth, height: outputHeight, rgba};
   }
-  return {render, sourceSHA256: digest, dispose() { frame.remove(); }};
+  return {render, rgbPalette, sourceSHA256: digest, dispose() { frame.remove(); }};
 }

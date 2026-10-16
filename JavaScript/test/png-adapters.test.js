@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {inflateSync} from "node:zlib";
-import {prepareImageImport,readPNGMetadata,CANONICAL_PALETTE} from "@c64displaykit/canvas/import";
-import {readPNGSource,preparePNG,encodeIndexedPNGBytes,encodeIndexedPNG,encodeRenderedPNG} from "@c64displaykit/canvas/png";
+import {prepareImageImport,readPNGMetadata,CANONICAL_PALETTE} from "../src/internal/import.js";
+import {readPNGSource,preparePNG,encodeIndexedPNGBytes,encodeIndexedPNG,encodeRenderedPNG} from "../src/internal/png.js";
 import {readFileSync} from "node:fs";
 function samples(bytes){
   const metadata=readPNGMetadata(bytes),parts=[];let offset=8;

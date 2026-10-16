@@ -5,9 +5,9 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
-import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetadata, CANONICAL_PALETTE} from "../src/import.js";
-import {recognizeKnownPalette, recognizeDeclaredPalette, associateDeclaredColors} from "../src/import/known-palettes.js";
-import {KNOWN_PALETTE_DATA} from "../src/import/known-palette-data.js";
+import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetadata, CANONICAL_PALETTE} from "../src/internal/import.js";
+import {recognizeKnownPalette, recognizeDeclaredPalette, associateDeclaredColors} from "../src/internal/import/known-palettes.js";
+import {KNOWN_PALETTE_DATA} from "../src/internal/import/known-palette-data.js";
 import {paletteFixtures, paletteFixture} from "../../Verification/palette-fixtures.mjs";
 import {expandKnownPaletteCatalog} from "../../Scripts/generate-known-palettes.mjs";
 
@@ -164,10 +164,10 @@ test("catalog generation rejects redundant profiles, undeclared collisions, and 
   try {
     mkdirSync(join(directory, "Scripts"));
     mkdirSync(join(directory, "Palettes"));
-    mkdirSync(join(directory, "JavaScript/src/import"), {recursive: true});
+    mkdirSync(join(directory, "JavaScript/src/internal/import"), {recursive: true});
     writeFileSync(join(directory, "package.json"), JSON.stringify({private: true, type: "module"}));
     copyFileSync(new URL("Scripts/generate-known-palettes.mjs", root), join(directory, "Scripts/generate-known-palettes.mjs"));
-    copyFileSync(new URL("JavaScript/src/import/shared.js", root), join(directory, "JavaScript/src/import/shared.js"));
+    copyFileSync(new URL("JavaScript/src/internal/import/shared.js", root), join(directory, "JavaScript/src/internal/import/shared.js"));
     const catalog = JSON.parse(readFileSync(new URL("Palettes/known-palettes.json", root)));
     const duplicate = structuredClone(catalog.palettes[0]);
     duplicate.id = "hawkeye-copy";

@@ -15,6 +15,7 @@ function command(name,args,cwd) {
   return result.stdout;
 }
 const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"JavaScript")))[0];
+assert.deepEqual(archive.files.map(file=>file.path).sort(),["LICENSE","README.md","dist/c64-display.js","package.json"]);
 const consumer=resolve(output,"consumer-"+archive.shasum.slice(0,12));
 await mkdir(consumer,{recursive:true});
 await writeFile(resolve(consumer,"package.json"),JSON.stringify({name:"component-consumer",private:true,type:"module",
@@ -23,12 +24,14 @@ command("npm",["install","--offline","--ignore-scripts","--no-audit","--no-fund"
 const packed=resolve(consumer,"node_modules/@c64displaykit/canvas");
 const nodeImport=command(process.execPath,["--input-type=module","-e",`
   import assert from 'node:assert/strict';
-  import * as core from '@c64displaykit/canvas';
-  import {C64DisplayElement,registerC64Display} from '@c64displaykit/canvas/component';
-  assert.equal(typeof document,'undefined');assert.equal(C64DisplayElement,null);
-  assert.equal(typeof core.renderColodore,'function');
-  assert.throws(registerC64Display,e=>e.domain==='component'&&e.code==='browserUnavailable');
-  console.log('Installed default/component entries are DOM-free in Node');
+  import * as component from '@c64displaykit/canvas';
+  assert.equal(typeof document,'undefined');assert.equal(component.C64DisplayElement,null);
+  assert.deepEqual(Object.keys(component),['C64DisplayElement','registerC64Display']);
+  assert.throws(component.registerC64Display,e=>e.domain==='component'&&e.code==='browserUnavailable');
+  for (const entry of ['component','contract','import','png','convenience','controller','src/internal/controller.js']) {
+    await assert.rejects(import('@c64displaykit/canvas/'+entry),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
+  }
+  console.log('Installed component imports without DOM; internal package paths are closed');
 `],consumer).trim();
 const base=resolve(root,"Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1");
 const cases=JSON.parse(await readFile(resolve(base,"cases.json")));
@@ -46,10 +49,12 @@ function serverFor(library) {
         if(name==="slow")await new Promise(resolve=>setTimeout(resolve,150));
         if(response.destroyed)return;
         body=Uint8Array.from(fixture.bytes);type="image/png";
-      } else if(path.startsWith("/JavaScript/src/")) {
-        body=await readFile(resolve(library,path.slice("/JavaScript/".length)));type="text/javascript";
-      } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js"].includes(path)) {
-        body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":"text/javascript";
+      } else if(path === "/JavaScript/src/component.js") {
+        body=await readFile(resolve(library,library===resolve(root,"JavaScript")?"src/component.js":"dist/c64-display.js"));type="text/javascript";
+      } else if(path.startsWith("/JavaScript/src/internal/") || path === "/JavaScript/test/api.js") {
+        body=await readFile(resolve(root,path.slice(1)));type="text/javascript";
+      } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js","/Verification/Browser/comparison-support.js","/Verification/Browser/original-oracle.js","/Verification/Browser/reference.json","/ReferenceFixtures/Colodore/colodore.html"].includes(path)) {
+        body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":path.endsWith(".json")?"application/json":"text/javascript";
       } else throw Error("unavailable");
       response.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store"});response.end(body);
     } catch {response.writeHead(404);response.end("Not found");}
@@ -78,7 +83,7 @@ try {
             });
             await page.goto(origin+"/Verification/Browser/component.html");
             const result=await page.evaluate(async({fixtures,origin,corsOrigin})=>{
-              const api=await import("/JavaScript/src/index.js");
+              const api=await import("/JavaScript/test/api.js");
               if(customElements.get("c64-display"))throw Error("Default entry registered component");
               const preUpgrade=document.createElement("c64-display");
               preUpgrade.image={width:7,height:5,rgba:Uint8Array.from(Array.from({length:35},(_,i)=>{

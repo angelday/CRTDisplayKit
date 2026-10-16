@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {COLODORE_REFERENCE_SETTINGS} from "../src/contract.js";
+import {COLODORE_REFERENCE_SETTINGS} from "../src/internal/contract.js";
 
 const root = new URL("../../", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("Verification/Browser/golden-fixtures.json", root)));

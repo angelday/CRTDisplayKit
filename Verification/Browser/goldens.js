@@ -1,4 +1,4 @@
-import {createColodoreRenderer} from "/JavaScript/src/index.js";
+import {createColodoreRenderer} from "/JavaScript/test/api.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, canonicalIndices} from "./comparison-support.js";
 
@@ -49,7 +49,8 @@ try {
     for (const [output, capture] of Object.entries(fixture.captures)) {
       const reference = await pinnedPNG(capture);
       const expected = original.render(image, manifest.referenceSettings, output);
-      api.render(image, {settings: manifest.referenceSettings, output});
+      // Frozen capture keys retain their historical names.
+      api.render(image, {settings: manifest.referenceSettings, output: output === "presentation-3x" ? "3x" : output});
       const actual = api.readback();
       const metrics = difference(actual, expected);
       report.comparisons.push({name: fixture.name, output, ...metrics});

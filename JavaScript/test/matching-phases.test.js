@@ -5,7 +5,7 @@ import {
   prepareImageImport,
   prepareRelatedPhases,
   prepareMatchingRelatedPhases,
-} from "../src/import.js";
+} from "../src/internal/import.js";
 
 const pixel = color => [color.r, color.g, color.b, 255];
 const prepare = rgba => prepareImageImport({ width: rgba.length / 4, height: 1, rgba: Uint8Array.from(rgba) });
@@ -79,9 +79,9 @@ test("matching phase errors preserve geometry, format, limits, and empty-intent 
   assert.throws(() => prepareMatchingRelatedPhases({ phaseA: prepare([...red, ...clear]), phaseB: prepare([...clear, ...red]) }), { code: "noVisiblePixels" });
 });
 
-test("the matching helper is exported without DOM or scheduling", async () => {
+test("the internal matching helper imports without DOM or scheduling", async () => {
   assert.equal(typeof document, "undefined");
-  const api = await import("@c64displaykit/canvas");
+  const api = await import("./api.js");
   assert.equal(api.prepareMatchingRelatedPhases, prepareMatchingRelatedPhases);
   assert.throws(() => api.prepareMatchingRelatedPhases({ phaseA: {}, phaseB: {} }), { code: "invalidPreparedImport" });
 });

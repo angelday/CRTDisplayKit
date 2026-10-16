@@ -6,7 +6,7 @@
 PNG/RGBA → preparation → proposed/edited mapping → accepted indices/mask → renderer
 ```
 
-Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; convenience rendering commits one frame; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, and connection cleanup. Pages own controls and downloads. See [Swift](../USAGE.md) and [JavaScript](../JavaScript/README.md) APIs.
+The JavaScript package exposes only the web component; its renderer, controller, import, PNG, and configuration modules are internal. Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; convenience rendering commits one frame; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, and connection cleanup. Pages own controls and downloads. See [Swift](../USAGE.md) and [JavaScript](../JavaScript/README.md) APIs.
 
 ## Display Pipeline
 
@@ -23,6 +23,8 @@ Numerical invariants:
 - Presentation at scale `s` is `round(width * s * 15 / 16)` by `(height - 1) * s + 1`, including the original crop/stretch. Odd-width chroma uses `max(1, floor(width / 2))`.
 
 The browser adapts only the VIC-II pipeline from the pinned original HTML, excluding page/gallery/UI dependencies and other-chip branches. Variable geometry is a project extension.
+
+Both browser modes use the same output choices, `3x` default, and independent `aspectCorrection` control (default `true`). Geometry is shared so switching between laced playback and reconstructed intent preserves dimensions. Disabling correction uses source dimensions multiplied by the scale in either mode. Brightness, contrast, saturation, and VIC-II revision share the Colodore palette calculation. Pixels converts indices directly through that RGB palette and samples at output-pixel centers with nearest-neighbor scaling, preserving binary transparency and bypassing spatial CRT processing. Display retains its existing filtering and scanline order at the selected geometry. Default settings reproduce the canonical palette. `signal-rgb` retains source dimensions in either mode. Canvas dimensions, readback, and rendered PNG export follow the selected scale and palette settings; indexed PNG export retains source dimensions and canonical colors. Both modes validate corrected or square output limits before committing a frame.
 
 ## Canvas Allocation And Readback
 
@@ -48,8 +50,8 @@ General preparation permits different palettes within sixteen combined visible R
 
 Native `prepareMatchingPalettes` and browser `prepareMatchingRelatedPhases` additionally require exactly equal visible decoded RGB sets, ignoring order, counts, and clear pixels. A missing color or one-level difference fails. A full common-palette proposal seeds all mappings; intent edits can displace phase-only colors into remaining slots.
 
-Native consumers own roles, composition, and timing. Browser Pixels shows intent; Display alternates phases. [The controller contract](../JavaScript/README.md#managed-colodore-display) defines pause/resume, missed slots, and cleanup.
+Native consumers own roles, composition, and timing. The browser component accepts phase URLs, detects column roles unless explicitly supplied, and prepares one shared mapping. Inconclusive automatic alignment requires an explicit role. Browser Pixels shows intent; Display alternates phases. The internal controller uses elapsed animation-frame time to skip missed slots by parity. Only playing pairs in Display mode schedule callbacks; Pixels cancels playback while retaining the play preference. Removing the component releases playback resources.
 
 ## Resources And Distribution
 
-Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. Browser archives contain intended source, README with license notes, and license text; generated palette tables require no runtime JSON, checkout, or fetch. Reference HTML, fixtures, examples, engines, and verification tools are excluded.
+Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. The JavaScript source entry is `JavaScript/src/component.js`; supporting modules live under `src/internal/`. The build bundles and minifies its dependency graph into `dist/c64-display.js`, preserving third-party notices. The package exports only that component entry and includes the bundle, package metadata, README, and license. Generated palette tables require no runtime JSON, checkout, or fetch. Source, tests, build tools, reference HTML, fixtures, examples, engines, and verification tools are excluded from the runtime archive.

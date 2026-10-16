@@ -4,7 +4,7 @@
 // Project-owned integration scaffolding is GPL-2.0-or-later.
 // See JavaScript/README.md#license.
 
-import {createIndexedImage, normalizeSettings, outputDimensions} from "../contract.js";
+import {createIndexedImage, normalizeSettings, outputDimensions} from "./contract.js";
 
 // The fixed expert defaults and operation order are retained from the source.
 const GAMMA_SOURCE = 2.8;
@@ -67,6 +67,11 @@ function palettes(settings) {
   return {plain, even, odd};
 }
 
+export function createRGBPalette(settings = {}) {
+  return palettes(normalizeSettings(settings)).plain.map(([y, u, v]) => Uint8ClampedArray.of(
+    Math.round(gamma(red(y, v))), Math.round(gamma(green(y, u, v))), Math.round(gamma(blue(y, u)))));
+}
+
 // The public wrapper owns its output; this core owns only scratch canvases.
 export function createCanvasCore({willReadFrequently = null} = {}) {
   function buffer(width, height) {
@@ -90,13 +95,13 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
 
   let disposed = false;
 
-  function render(input, settingsInput, output) {
+  function render(input, settingsInput, output, aspectCorrection = true) {
     if (disposed) throw new Error("Colodore Canvas core is disposed");
     // Invalid input cannot partially overwrite an earlier render.
     const image = createIndexedImage(input);
     const settings = normalizeSettings(settingsInput);
     const {width, height} = image;
-    const size = outputDimensions(output === "signal-rgb" ? "presentation-3x" : output, image);
+    const size = outputDimensions(output === "signal-rgb" ? "3x" : output, image, aspectCorrection);
     // Resize only when geometry changes, preserving the original 320x200
     // context history. Every new raster fully replaces the previous buffers.
     for (const context of [yContext, uContext, vContext, rgbContext, maskContext]) {
@@ -169,7 +174,7 @@ export function createCanvasCore({willReadFrequently = null} = {}) {
 
     if (display.canvas.width !== size.width) display.canvas.width = size.width;
     if (display.canvas.height !== size.height) display.canvas.height = size.height;
-    const shift = output === "presentation-2x" ? 0 : 1;
+    const shift = output === "2x" ? 0 : 1;
     display.drawImage(rgbContext.canvas, 0, (shift + 1) / -2,
       size.width, size.height + shift + 1);
     if (settings.scanLines) {

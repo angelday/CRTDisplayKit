@@ -1,4 +1,10 @@
+import {pixelPreview} from "./comparison-support.js";
+import {createOriginalOracle} from "./original-oracle.js";
+import {settingProfiles} from "./comparison-cases.js";
+import {createRGBPalette} from "/JavaScript/src/internal/colodore-canvas-core.js";
+
 export async function runControllerChecks(api, fixtures) {
+  const paletteOracle=await createOriginalOracle({willReadFrequently:false});
   const checks=[],frames=[],displays=[];
   const require=(value,label)=>{if(!value)throw Error(label);checks.push(label);};
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -6,19 +12,21 @@ export async function runControllerChecks(api, fixtures) {
   const held=d=>{const f=d.readback();return {...f,rgba:Array.from(f.rgba)};};
   const display=options=>{const d=api.createColodoreDisplay(options);displays.push(d);return d;};
   const expected=(accepted,options={})=>{const r=api.createColodoreRenderer();try{r.render(accepted.indexedImage,options);const f=r.readback();return {...f,rgba:Array.from(f.rgba)};}finally{r.dispose();}};
-  const frame=(d,e,label)=>{const actual=held(d);require(equal(actual,e),label+" maxDiff="+actual.rgba.reduce((max,v,i)=>Math.max(max,Math.abs(v-e.rgba[i])),0));require(equal(pixels(d.canvas),e),label+" canvas");frames.push({label,...actual});};
+  const pixelExpected=(preview,scale=3,settings={},aspectCorrection=true)=>{const f=pixelPreview(preview,scale,paletteOracle.rgbPalette(api.normalizeSettings(settings)),aspectCorrection);return {...f,rgba:Array.from(f.rgba)};};
+  const frame=(d,e,label)=>{const actual=held(d);require(equal(actual,e),label+" dimensions="+[actual.width,actual.height]+" expected="+[e.width,e.height]+" firstMismatch="+actual.rgba.findIndex((v,i)=>v!==e.rgba[i])+" maxDiff="+actual.rgba.reduce((max,v,i)=>Math.max(max,Math.abs(v-e.rgba[i])),0));require(equal(pixels(d.canvas),e),label+" canvas");frames.push({label,...actual});};
   const reject=async(operation,domain,code,label)=>{let e;try{await operation();}catch(error){e=error;}require(e instanceof api.C64ImportError&&e.domain===domain&&e.code===code,`${label}: ${e?.domain}/${e?.code}`);};
   const prep=raw=>api.prepareImageImport(raw);
   const raster=(width,height,offset=0)=>({width,height,rgba:Uint8Array.from(Array.from({length:width*height},(_,i)=>{const c=api.CANONICAL_PALETTE[(i*7+offset)%16];return [c.r,c.g,c.b,255];}).flat())});
   const raw=raster(7,5),accepted=prep(raw).accept();
   const reused=api.createColodoreRenderer(),fresh=api.createColodoreRenderer();let historyDiagnostic;
   try {
+    for(const {name,settings} of settingProfiles())require(equal(createRGBPalette(settings).map(rgb=>Array.from(rgb)),paletteOracle.rgbPalette(settings)),`16 palette colors match original generator: ${name}`);
     const first={brightness:55,saturation:72},second={...first,brightness:63};
-    reused.render(accepted.indexedImage,{settings:first,output:"presentation-2x"});
-    reused.render(accepted.indexedImage,{settings:second,output:"presentation-2x"});
-    for(const output of ["signal-rgb","presentation-3x","presentation-2x"])reused.render(accepted.indexedImage,{settings:second,output});
+    reused.render(accepted.indexedImage,{settings:first,output:"2x"});
+    reused.render(accepted.indexedImage,{settings:second,output:"2x"});
+    for(const output of ["signal-rgb","3x","2x"])reused.render(accepted.indexedImage,{settings:second,output});
     const final={...second,chipRevision:"vicii-first",hanoverBars:true,delayType:"u-only-1084"};
-    reused.render(accepted.indexedImage,{settings:final,output:"presentation-2x"});fresh.render(accepted.indexedImage,{settings:final,output:"presentation-2x"});
+    reused.render(accepted.indexedImage,{settings:final,output:"2x"});fresh.render(accepted.indexedImage,{settings:final,output:"2x"});
     const a=reused.readback(),b=fresh.readback();historyDiagnostic={reusedVersusFreshMaxDifference:Math.max(...a.rgba.map((v,i)=>Math.abs(v-b.rgba[i])))};
   } finally {reused.dispose();fresh.dispose();}
   const raf=window.requestAnimationFrame,caf=window.cancelAnimationFrame,now=performance.now.bind(performance);
@@ -31,7 +39,7 @@ export async function runControllerChecks(api, fixtures) {
     const target=document.createElement("canvas");target.width=4;target.height=3;target.id="controller-owned";target.style.width="12px";document.body.append(target);
     const ctx=target.getContext("2d");ctx.fillStyle="rgb(30,60,90)";ctx.fillRect(0,0,4,3);ctx.translate(1,2);ctx.globalAlpha=.4;
     const initial=pixels(target),transform=ctx.getTransform().toString();
-    const d=display({canvas:target,settings:{brightness:55},output:"presentation-2x"});
+    const d=display({canvas:target,settings:{brightness:55},output:"2x"});
     for(const type of Object.keys(eventCounts))d.addEventListener(type,event=>{eventCounts[type]++;if(type==="render"&&event.detail.reason==="phase")eventCounts.phase++;require(Object.isFrozen(event.detail.state),"event state snapshot frozen");});
     require(equal(pixels(target),initial)&&ctx.getTransform().toString()===transform&&ctx.globalAlpha===.4,"construction preserves supplied canvas");
     require(!d.state.hasImage&&!d.state.loading&&!d.state.animating,"initial controller state");
@@ -43,7 +51,7 @@ export async function runControllerChecks(api, fixtures) {
     d.updateSettings({brightness:63});require(d.state.settings.saturation===72&&d.state.settings.brightness===63,"settings patch retains other fields");
     frame(d,expected(accepted,{settings:d.state.settings,output:d.state.output}),"patched settings parity");
     d.updateSettings({});require(eventCounts.render===renders+1,"empty settings patch does not rerender");
-    for(const output of ["signal-rgb","presentation-3x","presentation-2x"]){d.setOutput(output);frame(d,expected(accepted,{settings:d.state.settings,output}),`output ${output}`);}
+    for(const output of ["signal-rgb","3x","2x"]){d.setOutput(output);frame(d,expected(accepted,{settings:d.state.settings,output}),`output ${output}`);}
     for(const chipRevision of ["vicii-first","vicii-normal"]){d.updateSettings({chipRevision,hanoverBars:true,delayType:"u-only-1084"});frame(d,expected(accepted,{settings:d.state.settings,output:d.state.output}),`revision ${chipRevision}`);}
     d.resetSettings();frame(d,expected(accepted,{output:d.state.output}),"explicit reset restores defaults");
     const snapshot=d.readback(),snapshotBytes=Array.from(snapshot.rgba);snapshot.rgba.fill(0);require(!equal(Array.from(d.readback().rgba),Array.from(snapshot.rgba)),"readback owns bytes");
@@ -52,22 +60,62 @@ export async function runControllerChecks(api, fixtures) {
     const nextRaw=raster(8,3,2);await d.setImage(nextRaw);
     const decoded=(await api.decodePNG(await exported)).image;require(equal(Array.from(decoded.rgba),exportFrame.rgba),"rendered export snapshot survives replacement");
     const back=(await api.decodePNG(await indexed)).image;require(equal(Array.from(back.rgba),Array.from(exportPreview.rgba)),"indexed export snapshot survives replacement");
-    require(d.state.settings.contrast===88&&d.state.output==="presentation-2x","image replacement retains display parameters");
+    require(d.state.settings.contrast===88&&d.state.output==="2x","image replacement retains display parameters");
     frame(d,expected(prep(nextRaw).accept(),{settings:d.state.settings,output:d.state.output}),"replacement parity");
     const before=held(d),stateBefore=d.state;
-    for(const [operation,code] of [[()=>d.updateSettings({brightness:101}),"invalidSettings"],[()=>d.setOutput("bad"),"invalidOutput"],[()=>d.setMode("bad"),"invalidMode"],[()=>d.setPhaseDuration(0),"invalidPhaseDuration"]]){
+    for(const [operation,code] of [[()=>d.updateSettings({brightness:101}),"invalidSettings"],[()=>d.setOutput("bad"),"invalidOutput"],[()=>d.setMode("bad"),"invalidMode"],[()=>d.setAspectCorrection("false"),"invalidAspectCorrection"],[()=>d.setPhaseDuration(0),"invalidPhaseDuration"]]){
       await reject(operation,"controller",code,`invalid update ${code}`);require(equal(held(d),before)&&equal(d.state,stateBefore),`invalid update preserves state/frame ${code}`);
     }
     await reject(()=>d.setImage({width:1,height:1,rgba:Uint8Array.of(1,1,1,128)}),"preparation","partiallyTransparentPixel","partial alpha source");require(equal(held(d),before)&&!d.state.loading,"failed source preserves frame and clears loading");
     await reject(()=>d.setImage(Uint8Array.of(1,2,3)),"pngMetadata","invalidSignature","malformed PNG source");require(equal(held(d),before),"PNG failure preserves frame");
     const huge=prep({width:6000,height:1,rgba:new Uint8Array(6000*4).fill(255)}).accept();
-    d.setOutput("presentation-3x");const priorHuge=held(d);await reject(()=>d.setImage(huge),"controller","renderFailed","oversized source output");require(equal(held(d),priorHuge),"oversized replacement preserves frame");d.setOutput("presentation-2x");
-    const wide=display({mode:"pixels"});await wide.setImage(huge);const wideState=wide.state,widePixels=held(wide);
-    await reject(()=>wide.setMode("display"),"controller","renderFailed","failed Pixels-to-Display geometry");require(equal(wide.state,wideState)&&equal(held(wide),widePixels),"failed mode update preserves Pixels state/frame");wide.dispose();
+    d.setOutput("3x");const priorHuge=held(d);await reject(()=>d.setImage(huge),"controller","renderFailed","oversized source output");require(equal(held(d),priorHuge),"oversized replacement preserves frame");d.setOutput("2x");
+    const wide=display({mode:"pixels",output:"signal-rgb"});await wide.setImage(huge);const wideState=wide.state,widePixels=held(wide);
+    await reject(()=>wide.setMode("display"),"controller","renderFailed","failed Pixels-to-Display geometry");require(equal(wide.state,wideState)&&equal(held(wide),widePixels),"failed mode update preserves Pixels state/frame");
+    await reject(()=>wide.setOutput("3x"),"controller","renderFailed","oversized Pixels scale");require(equal(wide.state,wideState)&&equal(held(wide),widePixels),"failed Pixels scale preserves output/state/frame");wide.dispose();
     const immediately=new AbortController(),abortPromise=d.setImage(raw,{signal:immediately.signal});immediately.abort();
     await reject(()=>abortPromise,"controller","aborted","immediate RGBA abort");require(equal(held(d),before),"aborted raw source preserves frame");
     const rawCopy=raster(3,2),rawExpected=expected(prep(rawCopy).accept()),ownedInput=display();const owning=ownedInput.setImage(rawCopy);rawCopy.rgba.fill(255);await owning;frame(ownedInput,rawExpected,"source pixels snapshotted before asynchronous commit");ownedInput.dispose();
     const separate=display();await separate.setImage(raw);d.updateSettings({brightness:70});frame(separate,expected(accepted),"independent settings/output");
+    const pixelStill=display({mode:"pixels"});await pixelStill.setImage(accepted);
+    require(pixelStill.state.output==="3x","Pixels uses the shared 3x default");
+    const stillPreview=accepted.canonicalPreview();
+    for(const [output,scale] of [["3x",3],["2x",2],["signal-rgb",1]]){
+      pixelStill.setOutput(output);frame(pixelStill,pixelExpected(stillPreview,scale),`still Pixels ${output} exact corrected scaling`);
+    }
+    pixelStill.setOutput("2x");pixelStill.updateSettings({brightness:64,contrast:87,saturation:32,scanLines:true,hanoverBars:true,chipRevision:"vicii-first"});
+    frame(pixelStill,pixelExpected(stillPreview,2,pixelStill.state.settings),"Pixels uses adjusted palette colors at the selected scale");
+    const paletteFrame=held(pixelStill);pixelStill.updateSettings({scanLines:false,hanoverBars:false,chromaSubsampling:false,delayLine:false,delayType:"u-only-1084"});
+    require(equal(held(pixelStill),paletteFrame),"Pixels ignores spatial CRT effects while preserving adjusted palette colors");
+    const scaledExport=pixelStill.exportRenderedPNG(),canonicalExport=pixelStill.exportIndexedPNG(),heldExport=held(pixelStill);
+    pixelStill.setOutput("3x");
+    const scaledPNG=(await api.decodePNG(await scaledExport)).image,canonicalPNG=(await api.decodePNG(await canonicalExport)).image;
+    require(scaledPNG.width===13&&scaledPNG.height===9&&equal(Array.from(scaledPNG.rgba),heldExport.rgba),"Pixels rendered export owns the selected 2x frame");
+    require(canonicalPNG.width===7&&canonicalPNG.height===5&&equal(Array.from(canonicalPNG.rgba),Array.from(stillPreview.rgba)),"Pixels indexed export keeps unscaled canonical data");
+    pixelStill.setMode("display");frame(pixelStill,expected(accepted,{output:"3x",settings:pixelStill.state.settings}),"Pixels-to-Display retains scale and applies CRT controls");
+    pixelStill.setMode("pixels");frame(pixelStill,pixelExpected(stillPreview,3,pixelStill.state.settings),"Display-to-Pixels restores adjusted corrected 3x frame");
+    pixelStill.resetSettings();frame(pixelStill,pixelExpected(stillPreview),"Pixels reset restores canonical palette and retains scale");
+    pixelStill.updateSettings({brightness:64,contrast:87,saturation:32});
+    for(const aspectCorrection of [false,true]) for(const [output,scale] of [["2x",2],["3x",3],["signal-rgb",1]]) {
+      pixelStill.setOutput(output);pixelStill.setAspectCorrection(aspectCorrection);
+      const paletteSettings=pixelStill.state.settings;
+      frame(pixelStill,pixelExpected(stillPreview,scale,paletteSettings,aspectCorrection),`Pixels aspect=${aspectCorrection} ${output}`);
+      const pixelSize=[pixelStill.canvas.width,pixelStill.canvas.height];
+      const exported=(await api.decodePNG(await pixelStill.exportRenderedPNG())).image;
+      require(equal(Array.from(exported.rgba),held(pixelStill).rgba)&&equal([exported.width,exported.height],pixelSize),"Pixels export retains selected aspect correction");
+      pixelStill.setMode("display");
+      frame(pixelStill,expected(accepted,{output,settings:paletteSettings,aspectCorrection}),`Display aspect=${aspectCorrection} ${output}`);
+      require(equal([pixelStill.canvas.width,pixelStill.canvas.height],pixelSize)&&equal(pixelStill.state.settings,paletteSettings),"mode switch retains dimensions and palette controls");
+      pixelStill.setMode("pixels");
+    }
+    pixelStill.dispose();
+    for(const mode of ["pixels","display"]) {
+      const bounded=display({mode,output:"3x"});
+      await bounded.setImage({width:5700,height:1,rgba:new Uint8Array(5700*4).fill(255)});
+      const prior=held(bounded),priorState=bounded.state;
+      await reject(()=>bounded.setAspectCorrection(false),"controller","renderFailed",`oversized square geometry in ${mode}`);
+      require(equal(bounded.state,priorState)&&equal(held(bounded),prior),"failed aspect change preserves state and frame");bounded.dispose();
+    }
     // Count decoding across live updates using each pinned valid fixture.
     const originalDecode=Image.prototype.decode;let decodeCount=0;
     Image.prototype.decode=function(){decodeCount++;return originalDecode.call(this);};
@@ -86,9 +134,14 @@ export async function runControllerChecks(api, fixtures) {
     lace.pause();const paused=held(lace),phase=lace.state.phase;require(!lace.state.animating&&!lace.state.playing,"pause cancels clock");advance(100);require(equal(held(lace),paused)&&lace.state.phase===phase,"paused frame held");
     lace.updateSettings({brightness:66,hanoverBars:true});frame(lace,expected(acceptedPair[phase],{output:"signal-rgb",settings:lace.state.settings}),"paused phase setting update");
     lace.play();require(lace.state.animating&&lace.state.phase===phase,"resume holds phase and schedules");advance(20);require(lace.state.phase!==phase,"resume advances after a full interval");
-    lace.setMode("pixels");const preview=acceptedPair.intent.canonicalPreview();frame(lace,{width:preview.width,height:preview.height,rgba:Array.from(preview.rgba)},"Pixels mode reconstructs canonical intent");require(!lace.state.animating&&lace.state.playing&&lace.state.phase===null,"Pixels stops loop but retains play preference");
-    advance(200);frame(lace,{width:preview.width,height:preview.height,rgba:Array.from(preview.rgba)},"Pixels intent stays still");
+    lace.setMode("pixels");const preview=acceptedPair.intent.canonicalPreview();frame(lace,pixelExpected(preview,1,lace.state.settings),"Pixels mode reconstructs intent with retained palette settings");require(!lace.state.animating&&lace.state.playing&&lace.state.phase===null,"Pixels stops loop but retains play preference");
+    advance(200);frame(lace,pixelExpected(preview,1,lace.state.settings),"Pixels intent stays still");
     const intentExport=(await api.decodePNG(await lace.exportIndexedPNG())).image;require(equal(Array.from(intentExport.rgba),Array.from(preview.rgba)),"Pixels indexed export uses intent");
+    for(const [output,scale] of [["2x",2],["3x",3]]){
+      lace.setOutput(output);frame(lace,pixelExpected(preview,scale,lace.state.settings),`laced intent ${output} exact corrected scaling`);
+      require(!lace.state.animating&&lace.state.phase===null,"scaled reconstructed intent stays static");
+    }
+    lace.setOutput("signal-rgb");
     lace.setMode("display");require(lace.state.animating,"Display resumes retained playing state");frame(lace,expected(acceptedPair[lace.state.phase],{output:"signal-rgb",settings:lace.state.settings}),"Display returns to held phase");
     const currentPhase=lace.state.phase,phaseExport=(await api.decodePNG(await lace.exportIndexedPNG())).image;require(equal(Array.from(phaseExport.rgba),Array.from(acceptedPair[currentPhase].canonicalPreview().rgba)),"Display indexed export uses current phase");
     lace.setPhaseDuration(10);advance(9);require(lace.state.phase===currentPhase,"changed phase duration starts fresh interval");advance(1);require(lace.state.phase!==currentPhase,"changed phase duration advances correctly");
@@ -109,7 +162,7 @@ export async function runControllerChecks(api, fixtures) {
     const old=requests.setImage(Uint8Array.from(fixtures[0].bytes)).then(value=>({value}),error=>({error}));await gate;
     require(requests.state.loading,"PNG request publishes loading state");requests.updateSettings({brightness:68});requests.setMode("pixels");
     await requests.setImage(nextRaw);const oldResult=await old;require(oldResult.error?.code==="superseded","latest source aborts/rejects older decode");
-    const latestPreview=prep(nextRaw).accept().canonicalPreview();frame(requests,{width:8,height:3,rgba:Array.from(latestPreview.rgba)},"superseded completion cannot replace latest source");require(requests.state.settings.brightness===68&&requests.state.mode==="pixels"&&!requests.state.loading,"loading settings/mode retained by latest source");
+    const latestPreview=prep(nextRaw).accept().canonicalPreview();frame(requests,pixelExpected(latestPreview,3,requests.state.settings),"superseded completion cannot replace latest source");require(requests.state.settings.brightness===68&&requests.state.mode==="pixels"&&!requests.state.loading,"loading settings/mode retained by latest source");
     Image.prototype.decode=originalDecode;
     // Hold a real decode's publication while updating parameters.
     let release,entered;const enteredPromise=new Promise(r=>entered=r);Image.prototype.decode=async function(){await originalDecode.call(this);entered();await new Promise(r=>release=r);};
@@ -143,19 +196,25 @@ export async function runControllerChecks(api, fixtures) {
       cached.updateSettings({brightness:64});const changedReads=generated;advance(20);const secondPairReads=generated;
       require(secondPairReads>changedReads,"parameter changes regenerate the other phase once");
       advance(20);advance(20);require(generated===secondPairReads,"updated phases are cached for later playback");
-      cached.setOutput("presentation-2x");const outputReads=generated;advance(20);
+      cached.setOutput("2x");const outputReads=generated;advance(20);
       require(generated>outputReads,"output change invalidates both phase frames");
+      const priorPhase=cached.state.phase, priorTime=time;
+      cached.setAspectCorrection(false);const aspectReads=generated;
+      require(cached.state.animating&&cached.state.phase===priorPhase&&time===priorTime,"aspect changes retain phase and playback clock");
+      advance(20);require(generated>aspectReads,"aspect change invalidates the other cached phase");
+      frame(cached,expected(acceptedPair[cached.state.phase],{output:"2x",settings:cached.state.settings,aspectCorrection:false}),"cached laced phase uses square geometry after aspect change");
+      const aspectPairReads=generated;advance(20);advance(20);require(generated===aspectPairReads,"square phases remain cached after regeneration");
     } finally {CanvasRenderingContext2D.prototype.getImageData=canvasRead;cached.dispose();}
     const fullPair=api.prepareRelatedPhases({phaseA:prep(raster(320,200)),phaseB:prep(raster(320,200,1))}),fullAccepted=fullPair.accept(),full=display({playing:false});
     await full.setImage(fullPair);frame(full,expected(fullAccepted.phaseA),"320x200 laced phase A at 900x598");
     full.play();advance(20);frame(full,expected(fullAccepted.phaseB),"320x200 laced phase B at 900x598");
-    full.setMode("pixels");const fullIntent=fullAccepted.intent.canonicalPreview();frame(full,{width:320,height:200,rgba:Array.from(fullIntent.rgba)},"320x200 reconstructed Pixels intent");full.dispose();
-    const clear={width:3,height:1,rgba:Uint8Array.of(255,255,255,255,0,0,0,0,0,0,0,255)},transparent=display({mode:"pixels"});await transparent.setImage(clear);const canonical=prep(clear).accept().canonicalPreview();frame(transparent,{width:3,height:1,rgba:Array.from(canonical.rgba)},"Pixels mode retains binary transparency");
+    full.setMode("pixels");const fullIntent=fullAccepted.intent.canonicalPreview();frame(full,pixelExpected(fullIntent),"320x200 reconstructed Pixels intent at default 3x");full.dispose();
+    const clear={width:3,height:1,rgba:Uint8Array.of(255,255,255,255,0,0,0,0,0,0,0,255)},transparent=display({mode:"pixels"});await transparent.setImage(clear);const canonical=prep(clear).accept().canonicalPreview();frame(transparent,pixelExpected(canonical),"Pixels mode retains binary transparency at default 3x");
     await reject(()=>transparent.exportRenderedPNG(),"pngExport","nonOpaqueRenderedPixel","transparent Pixels rendered export retains encoder policy");
     const indexedClear=(await api.decodePNG(await transparent.exportIndexedPNG())).image;require(equal(Array.from(indexedClear.rgba),Array.from(canonical.rgba)),"transparent Pixels indexed export preserves mask");
     const iframe=document.createElement("iframe");document.body.append(iframe);try{const other=display({canvas:iframe.contentDocument.createElement("canvas"),playing:false});await other.setImage(acceptedPair);frame(other,expected(acceptedPair.phaseA),"iframe output exact pixels");other.dispose();}finally{iframe.remove();}
     d.dispose();target.remove();
-  } finally {for(const d of displays)d.dispose();window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;if(ownNow)Object.defineProperty(performance,"now",ownNow);else delete performance.now;}
+  } finally {for(const d of displays)d.dispose();paletteOracle.dispose();window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;if(ownNow)Object.defineProperty(performance,"now",ownNow);else delete performance.now;}
   require(scheduled.size===0,"all controller-owned animation requests canceled");
   // Exercise the real browser clock too; deterministic clock tests establish boundary behavior above.
   const live=api.createColodoreDisplay({output:"signal-rgb",phaseDurationMilliseconds:1});
