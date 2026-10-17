@@ -7,3 +7,6 @@ xcuserdata/
 node_modules/
 *.tgz
 JavaScript/dist/
+
+# Local VS Code settings managed externally
+/.vscode/
