@@ -136,6 +136,20 @@ The prepared pair retains inputs, `intent`, even-column role, and RGB-sorted `ph
 
 Accepted `intent`/`phaseA`/`phaseB` expose previews, indexed PNGs, and renderer input, with shared assignments and individual masks. `sharedMappings` and `phaseOnlyMappings` remain available. Native consumers own ordering, composition, and playback clocks. [Architecture](docs/ARCHITECTURE.md#related-phases) defines the shared policy; the browser controller owns its playback lifecycle.
 
+## Hardware Bitmap And Executable PRG Export
+
+```swift
+let bitmap = try C64BitmapEncoder.encode(
+    accepted.indexedImage, mode: .multicolor, pixelWidth: 1
+)
+let program = try C64PRGEncoder.encode(bitmap, borderColor: 6)
+try program.write(to: outputURL, options: .atomic)
+```
+
+`C64BitmapEncoder` consumes canonical indices before calibration or rendering. Hires requires 320x200 with `pixelWidth: 2` (the default) and at most two colors per native 8x8 cell. Multicolor requires 160x200 logical input with `pixelWidth: 1` or 320x200 paired input with `pixelWidth: 2`; the analyzer's inferred shared background, four-color limit, and intact pairs must all be valid. Invalid dimensions and cell clashes throw `C64BitmapEncodingError`, with source-coordinate cells and reason flags for clashes. No resizing, quantization, cropping, or transparency policy is applied: callers resolve transparency before supplying the opaque indexed image.
+
+`C64EncodedBitmap` contains 8000 bitmap bytes, 1000 screen bytes, 1000 Color RAM bytes, and the background index. Hires Color RAM and global background are zero placeholders. Cell colors are assigned deterministically in canonical-index order; unused slots are harmless duplicates. The PRG encoder accepts only an encoder-produced immutable bitmap and a border index in 0...15. It writes the $0801 load header, BASIC `10 SYS 2080` launcher, three parameter bytes at $0810, and a literal original 6510 viewer at $0820. Screen data resides at $0C00, Color RAM staging at $1000, and bitmap data at $2000; the viewer selects VIC bank 0 and copies Multicolor staging into $D800. No assembler, checkout-dependent resources, or raster timing assumptions are needed. Load and RUN; the viewer disables interrupts and holds the image until reset. Returning to BASIC, compression, animation, and CRT emulation are outside this format's current scope.
+
 ## Shared JSON Configuration
 
 `C64DisplayConfiguration` uses schema version 1. Decode with `JSONDecoder`, then call `displaySettings()` to validate; encode `C64DisplayConfiguration(settings:)` with `JSONEncoder`. `defaultJSON()` supplies defaults. Required fields/types, unknown keys, finite calibration values in `0...100`, version, delay, and chip values are checked; serialization alone does not validate external settings.
@@ -155,6 +169,9 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --render 3x input.png /tmp/display.png
 "$cli_bin" --render 3x --square-pixels input.png /tmp/square.png
 "$cli_bin" --palette /tmp/palette.png --brightness 55
+"$cli_bin" --check-prg hires input.png --prg-report /tmp/eligibility.json
+"$cli_bin" --export-prg hires input.png /tmp/picture.prg --border-color 6
+"$cli_bin" --export-prg multicolor logical.png /tmp/picture-mc.prg --bitmap-pixel-width 1
 "$cli_bin" config > /tmp/settings.json
 "$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
 "$cli_bin" --render 2x --multicolor-report /tmp/clashes.json --multicolor-pixel-width 1 input.png /tmp/display.png
@@ -165,6 +182,8 @@ Default operation exports canonical indexed PNG, including binary transparency. 
 `--bitmap-report FILE.json` adds a version-1 object containing `analysis`, the complete `C64BitmapAnalysis` in snake_case keys, to the render. It exposes per-cell color identities, pairing, region/layout, and background evidence so callers can apply hires or multicolor policy. `--bitmap-pixel-width 1|2` selects logical 4x8 or native 8x8 cells (default `2`); hires callers use `2` and ignore pair mismatches. It requires `--render` and a JSON path distinct from input and output. Choose one report format per invocation; report generation leaves rendered pixels unchanged.
 
 `--multicolor-report FILE.json` adds a version-1 JSON sidecar to a render using the same mapped canonical input. Keys use snake_case; `clashes` contains source-coordinate rectangles and reason flags. `--multicolor-pixel-width 1|2` selects logical or paired pixels (default `2`) and requires a report. The report requires `--render` and a JSON path distinct from input and output; it does not alter rendered pixels.
+
+`--check-prg hires|multicolor input.png --prg-report FILE.json` maps and validates an opaque source without writing a PRG. The version-1 snake_case report contains `mode`, `can_export`, `reason`, and `clash_count`. An incompatible source is a successful check with `can_export: false`; malformed command options or an unwritable report fail the command. `--export-prg hires|multicolor input.png output.prg` repeats mapping/validation and atomically writes the executable only on success, preserving an existing destination on validation failure. It optionally accepts the same report path. Both commands accept `--bitmap-pixel-width 1|2` (default `2`) and `--border-color 0...15` (default `0`), reject transparent input, and use no renderer settings. Report paths must be JSON and distinct from input/output; executable output must have a `.prg` extension and be distinct from input.
 
 Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
 

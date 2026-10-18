@@ -6,7 +6,7 @@ Import and display Commodore 64 artwork using Pepto's [Colodore](https://www.col
 PNG or RGBA → proposed or edited mapping → C64 indices → rendered output
 ```
 
-The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, rendered output, and bitmap cell analysis for hires and multicolor constraints. Applications and pages supply their own controls and review UI.
+The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, rendered output, and bitmap cell analysis for hires and multicolor constraints. The native library and CLI also encode hardware bitmaps and executable C64 PRGs. Applications and pages supply their own controls and review UI.
 
 ## Swift Quick Start
 

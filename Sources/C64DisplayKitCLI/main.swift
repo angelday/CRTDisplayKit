@@ -17,6 +17,8 @@ do {
         try run(command)
     case .palette(let command):
         try runPalette(command)
+    case .prg(let command):
+        try runPRG(command)
     }
 } catch CLIError.helpRequested {
     printUsage()
@@ -178,6 +180,7 @@ private enum CLIInvocation {
     case preview(URL)
     case render(RenderCommand)
     case palette(PaletteCommand)
+    case prg(PRGCommand)
 
     init(arguments: [String]) throws {
         if arguments.first == "config" {
@@ -193,12 +196,129 @@ private enum CLIInvocation {
                 throw CLIError.previewDoesNotAcceptOptions
             }
             self = .preview(resolvedURL(for: arguments[1]))
+        } else if arguments.first == "--export-prg" || arguments.first == "--check-prg" {
+            self = .prg(try PRGCommand(arguments: Array(arguments.dropFirst()), checkOnly: arguments.first == "--check-prg"))
         } else if arguments.first == "--palette" {
             self = .palette(try PaletteCommand(arguments: Array(arguments.dropFirst())))
         } else {
             self = .render(try RenderCommand(arguments: arguments))
         }
     }
+}
+
+private struct PRGCommandError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}
+
+private struct PRGReport: Encodable {
+    let version = 1
+    let mode: C64BitmapMode
+    let canExport: Bool
+    let reason: String
+    let clashCount: Int
+}
+
+private struct PRGCommand {
+    let mode: C64BitmapMode
+    let pixelWidth: Int
+    let borderColor: UInt8
+    let inputURL: URL
+    let outputURL: URL?
+    let reportURL: URL?
+
+    init(arguments: [String], checkOnly: Bool) throws {
+        guard let first = arguments.first, let mode = C64BitmapMode(rawValue: first) else {
+            throw PRGCommandError("--check-prg and --export-prg require hires or multicolor")
+        }
+        var pixelWidth = 2, border = 0
+        var report: URL?
+        var positions: [String] = []
+        var seen: Set<String> = []
+        var index = 1
+        while index < arguments.count {
+            let option = arguments[index]
+            if option == "--help" || option == "-h" { throw CLIError.helpRequested }
+            if option.hasPrefix("-") {
+                guard ["--bitmap-pixel-width", "--border-color", "--prg-report"].contains(option),
+                      seen.insert(option).inserted, index + 1 < arguments.count else {
+                    throw PRGCommandError("unknown, repeated, or incomplete PRG option: \(option)")
+                }
+                index += 1
+                let value = arguments[index]
+                switch option {
+                case "--bitmap-pixel-width":
+                    guard let number = Int(value), number == 1 || number == 2 else {
+                        throw PRGCommandError("--bitmap-pixel-width must be 1 or 2")
+                    }
+                    pixelWidth = number
+                case "--border-color":
+                    guard let number = Int(value), (0...15).contains(number) else {
+                        throw PRGCommandError("--border-color must be a C64 index from 0 to 15")
+                    }
+                    border = number
+                default:
+                    report = resolvedURL(for: value)
+                }
+            } else {
+                positions.append(option)
+            }
+            index += 1
+        }
+        guard positions.count == (checkOnly ? 1 : 2) else {
+            throw PRGCommandError(checkOnly ? "--check-prg requires input.png and --prg-report output.json"
+                                  : "--export-prg requires input.png and output.prg")
+        }
+        let input = resolvedURL(for: positions[0])
+        let output = checkOnly ? nil : resolvedURL(for: positions[1])
+        guard output == nil || (output != input && output!.pathExtension.lowercased() == "prg") else {
+            throw PRGCommandError("PRG output must use a .prg path distinct from input")
+        }
+        guard !checkOnly || report != nil else { throw PRGCommandError("--check-prg requires --prg-report output.json") }
+        guard report == nil || (report != input && report != output && report!.pathExtension.lowercased() == "json") else {
+            throw PRGCommandError("PRG report must use a .json path distinct from input and output")
+        }
+        self.mode = mode
+        self.pixelWidth = pixelWidth
+        borderColor = UInt8(border)
+        inputURL = input
+        outputURL = output
+        reportURL = report
+    }
+}
+
+private func runPRG(_ command: PRGCommand) throws {
+    let picture: C64EncodedBitmap?
+    let report: PRGReport
+    do {
+        let source = try loadRGBAImage(at: command.inputURL)
+        guard !transparentPixelMask(from: source).contains(true) else {
+            throw PRGCommandError("PRG input must be opaque; resolve transparent pixels before export.")
+        }
+        let image = try indexedImage(from: source).image
+        picture = try C64BitmapEncoder.encode(image, mode: command.mode, pixelWidth: command.pixelWidth)
+        report = PRGReport(mode: command.mode, canExport: true, reason: "Ready to export \(command.mode.rawValue).", clashCount: 0)
+    } catch {
+        picture = nil
+        let count: Int
+        if case C64BitmapEncodingError.clashes(_, let cells) = error { count = cells.count } else { count = 0 }
+        report = PRGReport(mode: command.mode, canExport: false, reason: String(describing: error), clashCount: count)
+    }
+    if let url = command.reportURL {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(report).write(to: url, options: .atomic)
+    }
+    if let output = command.outputURL {
+        guard let picture else { throw PRGCommandError(report.reason) }
+        let data = try C64PRGEncoder.encode(picture, borderColor: command.borderColor)
+        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: output, options: .atomic)
+        print("wrote: \(output.path) (\(data.count) bytes)")
+    }
+    print(report.reason)
 }
 
 private struct PaletteCommand {
@@ -664,6 +784,8 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       c64displaykit input.png [output.png]
       c64displaykit --render 2x|3x [render options] input.png [output.png]
       c64displaykit --palette output.png [palette options]
+      c64displaykit --check-prg hires|multicolor input.png --prg-report output.json [PRG options]
+      c64displaykit --export-prg hires|multicolor input.png output.prg [PRG options]
       c64displaykit --preview input.png
       c64displaykit config
       c64displaykit --help
@@ -679,6 +801,15 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     --preview opens the input PNG unchanged in a native DisplayKit window.
 
     --palette writes the current 16-color DisplayKit calibration palette as a PNG.
+
+    PRG options:
+      --bitmap-pixel-width 1|2   Logical or paired input (default 2; hires requires 2).
+      --border-color 0...15      Hardware border color (default 0).
+      --prg-report output.json  Versioned eligibility report, required for --check-prg.
+
+    PRG export uses opaque native indices, independent of CRT settings. Hires
+    requires 320x200; multicolor requires 160x200 logical or 320x200 paired.
+    Clashes prevent export. Load and RUN the program; reset to leave the viewer.
 
     Options:
       --render 2x|3x
