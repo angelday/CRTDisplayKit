@@ -63,6 +63,28 @@ private final class PreviewApplicationDelegate: NSObject, NSApplicationDelegate 
     }
 }
 
+/// The command's JSON payload; analysis itself belongs to the library.
+private struct MulticolorReport: Encodable {
+    let version = 1
+    let width: Int
+    let height: Int
+    let cellWidth: Int
+    let cellHeight: Int
+    let backgroundIndex: UInt8
+    let backgroundCandidates: [UInt8]
+    let clashes: [C64MulticolorClash]
+
+    init(_ analysis: C64BitmapAnalysis) {
+        width = analysis.width
+        height = analysis.height
+        cellWidth = analysis.layout.cellWidth
+        cellHeight = analysis.layout.cellHeight
+        backgroundIndex = analysis.backgroundIndex
+        backgroundCandidates = analysis.backgroundCandidates
+        clashes = analysis.multicolorClashes
+    }
+}
+
 private func run(_ command: RenderCommand) throws {
     let sourceImage = try loadRGBAImage(at: command.inputURL)
     let imported = try indexedImage(from: sourceImage)
@@ -101,7 +123,9 @@ private func run(_ command: RenderCommand) throws {
     }
 
     if let reportURL = command.multicolorReportURL {
-        let report = try C64MulticolorAnalyzer.analyze(image, pixelWidth: command.multicolorPixelWidth)
+        let analysis = try C64BitmapAnalyzer.analyze(image,
+            layout: command.multicolorPixelWidth == 1 ? .logicalPixels : .pairedPixels)
+        let report = MulticolorReport(analysis)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.keyEncodingStrategy = .convertToSnakeCase

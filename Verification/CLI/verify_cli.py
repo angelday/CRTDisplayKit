@@ -32,6 +32,16 @@ def write_rgba(path, pixels):
                      + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
+def write_indexed(path, width, height, indices):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)
+    raw = b"".join(b"\0" + bytes(indices[y * width:(y + 1) * width]) for y in range(height))
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"PLTE", PALETTE)
+                     + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
 def decode_png(path):
     data = path.read_bytes()
     assert data[:8] == b"\x89PNG\r\n\x1a\n", path
@@ -168,6 +178,23 @@ def main():
     invoke(["--render", "2x", "--multicolor-report", source, source], code=64)
     invoke(["--render", "2x", "--multicolor-report", clash_report, source, clash_report], code=64)
     results.append({"case": "multicolor report, pixel layouts, unchanged render, invalid arguments", "passed": True})
+
+    for pixel_width, width, cell_width, clash_x in [(1, 12, 4, 8), (2, 24, 8, 16)]:
+        fixture = work / f"bitmap-{pixel_width}.png"
+        cells = [[0, 1, 2, 3], [0, 4, 5, 6], [0, 1, 2, 3, 4]]
+        indices = [values[(y * 4 + x) % len(values)]
+                   for y in range(8) for values in cells for x in range(4) for _ in range(pixel_width)]
+        write_indexed(fixture, width, 8, indices)
+        result = invoke(["--render", "2x", "--multicolor-report", clash_report,
+                         "--multicolor-pixel-width", str(pixel_width), fixture, checked_png])
+        assert "multicolor: 1 clash cells, background 0" in result.stdout
+        assert json.loads(clash_report.read_text()) == {
+            "version": 1, "width": width, "height": 8, "cell_width": cell_width, "cell_height": 8,
+            "background_index": 0, "background_candidates": [0],
+            "clashes": [{"x": clash_x, "y": 0, "width": cell_width, "height": 8, "color_count": 5,
+                         "excessive_colors": True, "missing_background": False, "split_pixels": False}],
+        }
+    results.append({"case": "bitmap analyzer CLI JSON and summary for both layouts", "passed": True})
 
     palette_path = work / "palette.png"
     invoke(["--palette", palette_path])

@@ -16,6 +16,8 @@ Use isolated build storage and appropriate commands from [Testing](docs/TESTING.
 
 ## Documentation And Licensing
 
+The user may use shorthand such as DK, GE, or variations of those names. In responses and authored prose, use C64DisplayKit or DisplayKit, and C64GE or C64 Graphics Explorer, rather than repeating that shorthand.
+
 Use US spelling, straight ASCII quotes/apostrophes, and Markdown paragraphs without fixed-column wrapping. Use → for flows. Preserve the GPL-2.0-or-later project grant and third-party notices. Omit license and copyright headers from project-owned files. Do not infer artwork/original-code permissions from the repository license. Do not contact authors or publish material without explicit authorization.
 
 ## Git Ownership

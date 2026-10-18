@@ -85,11 +85,26 @@ Callers synchronize in-flight GPU work before updating resources. Shader source 
 
 For decoded bytes without a retained preparation, use `C64ImageImportAnalyzer.analyze(rgba:width:height:)`. It returns `.alreadyCanonical(image)` or `.needsMapping(proposal)`. Use `proposal.acceptedImage()` or `proposal.indexedImage(applying:)`, then `C64IndexedPNGEncoder.encode(_:transparentPixels:)`; retain the proposal's mask for transparent export.
 
-## Multicolor Bitmap Analysis
+## Bitmap Cell Analysis
 
-`try C64MulticolorAnalyzer.analyze(indexedImage, pixelWidth: 2)` inspects canonical indices before palette calibration or CRT filtering. Use `pixelWidth: 1` for logical 160-wide pixels and 4x8 cells; `2` uses 8x8 cells and checks that adjacent horizontal pixel pairs agree. Partial edge cells are clipped to the supplied image; no border or grid-origin inference is applied.
+`C64BitmapAnalyzer` measures canonical indices before palette calibration or CRT filtering. It reports per-cell canonical `colorIndices` in index order, maximum color usage, counts and total excess above two-color hires and four-color multicolor limits, pixel pairing, and background evidence. Results and cell/region values are `Codable`, `Equatable`, and `Sendable`. It does not classify artwork, choose document layers, infer screen borders, or search for a grid origin.
 
-The result includes a detected global `backgroundIndex`, equally best `backgroundCandidates`, and row-ordered `clashes` with source rectangles, color counts, and separate `excessiveColors`, `missingBackground`, and `splitPixels` flags. A cell may use at most four colors and at most three colors other than the global background. Background selection tests the used indices, minimizing incompatible complete cells (or clipped cells if no complete cells exist), then prefers the most frequent pixel color and lowest index on ties. Existing invalid cells therefore do not prevent background detection. The result is `Codable`, `Equatable`, and `Sendable`; consumers own highlighting and update timing. This covers multicolor bitmap rules, not character, sprite, raster-effect, or hires modes.
+```swift
+let analysis = try C64BitmapAnalyzer.analyze(
+    indexedImage, layout: .pairedPixels,
+    region: C64BitmapAnalysisRegion(x: 32, y: 36, width: 320, height: 200)
+)
+let hiresCompatible = analysis.cellsOverHiresLimit == 0
+let bestBackground = analysis.backgroundIndex
+let validCandidates = analysis.validBackgroundCandidates
+let clashes = analysis.multicolorClashes
+```
+
+The default region is the full image; an explicit region anchors the cell grid at its source-coordinate origin. `.pairedPixels` uses 8x8 cells and compares horizontal pairs relative to that origin; `.logicalPixels` uses 4x8 cells without imposing pairing. Hires inspection uses 8x8 cells; unequal pairs are measured independently and do not invalidate hires artwork. Region edges and image edges clip cells while retaining grid phase, including for negative origins. Empty, nonintersecting, or overflowing regions throw `C64BitmapAnalysisError.invalidRegion`. Cell rectangles use absolute input-image coordinates, not coordinates relative to the region.
+
+`backgroundIndex` is the best estimate; `backgroundCandidates` contains equally best candidates before tie-breaking. Selection minimizes cells needing more than three colors after removing the candidate, using complete cells when available and clipped cells otherwise. Pixel frequency over the analyzed area, then lowest canonical index, breaks ties. `backgroundIncompatibleCellCount` exposes that minimum cost. `hasValidBackground` means the cost is zero, and `validBackgroundCandidates` is empty otherwise; a nonzero cost still yields a best estimate for clash reporting. Partial edge cells can still clash even when all complete scoring cells admit the selected background. A nonempty candidate array alone does not establish a unique or globally compatible background.
+
+`multicolorClashes` reports cells with more than four colors, four colors missing the selected background, or unequal pairs in paired layout. It uses the same cells as the statistics and includes source rectangles, color counts, and separate `excessiveColors`, `missingBackground`, and `splitPixels` flags. Consumers own classification, layer selection, geometry/alignment policy, UI, and update timing. These are bitmap constraints, not character, sprite, or raster-effect validation.
 
 ## Native PNG Metadata And Source Order
 
