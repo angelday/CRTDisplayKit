@@ -100,6 +100,15 @@ private func run(_ command: RenderCommand) throws {
         print("bytes: \(rendered.rgba.count)")
     }
 
+    if let reportURL = command.multicolorReportURL {
+        let report = try C64MulticolorAnalyzer.analyze(image, pixelWidth: command.multicolorPixelWidth)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        try encoder.encode(report).write(to: reportURL, options: .atomic)
+        print("multicolor: \(report.clashes.count) clash cells, background \(report.backgroundIndex)")
+        print("report: \(reportURL.path)")
+    }
     print("wrote: \(command.outputURL.path)")
 }
 
@@ -206,9 +215,13 @@ private struct RenderCommand {
     let inputURL: URL
     let outputURL: URL
     let outputMode: OutputMode
+    let multicolorReportURL: URL?
+    let multicolorPixelWidth: Int
 
     init(arguments: [String]) throws {
         var renderScale: RenderScale?
+        var reportPath: String?
+        var pixelWidth: Int?
         var configurationURL: URL?
         var usesSquarePixels = false
         var brightness: Double?
@@ -249,6 +262,21 @@ private struct RenderCommand {
                     throw CLIError.missingConfigurationValue
                 }
                 configurationURL = resolvedURL(for: value)
+            } else if argument == "--multicolor-report" {
+                index += 1
+                guard index < arguments.count, !arguments[index].hasPrefix("-"), !arguments[index].isEmpty else {
+                    throw CLIError.missingRenderOptionValue("multicolor-report")
+                }
+                reportPath = arguments[index]
+            } else if argument == "--multicolor-pixel-width" {
+                index += 1
+                guard index < arguments.count else {
+                    throw CLIError.missingRenderOptionValue("multicolor-pixel-width")
+                }
+                guard let value = Int(arguments[index]), value == 1 || value == 2 else {
+                    throw CLIError.invalidMulticolorPixelWidth(arguments[index])
+                }
+                pixelWidth = value
             } else if argument == "--square-pixels" {
                 usesSquarePixels = true
             } else if argument == "--brightness" {
@@ -313,6 +341,22 @@ private struct RenderCommand {
             throw CLIError.tooManyArguments
         }
 
+        guard reportPath == nil || renderScale != nil else {
+            throw CLIError.multicolorReportRequiresRender
+        }
+        guard pixelWidth == nil || reportPath != nil else {
+            throw CLIError.multicolorPixelWidthRequiresReport
+        }
+        let resolvedReportURL = reportPath.map(resolvedURL(for:))
+        if let resolvedReportURL {
+            let input = resolvedURL(for: firstArgument)
+            guard resolvedReportURL != input,
+                  resolvedReportURL.pathExtension.lowercased() == "json" else {
+                throw CLIError.invalidMulticolorReportPath
+            }
+            try FileManager.default.createDirectory(at: resolvedReportURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+        }
         let resolvedOutputMode: OutputMode
         if let renderScale {
             var settings = try configurationURL.map(loadDisplaySettings) ?? .default
@@ -370,6 +414,11 @@ private struct RenderCommand {
         outputURL = try resolvedOutputURL(inputURL: inputURL,
                                           outputPath: positionalArguments.dropFirst().first,
                                           mode: resolvedOutputMode)
+        guard resolvedReportURL != outputURL else {
+            throw CLIError.invalidMulticolorReportPath
+        }
+        multicolorReportURL = resolvedReportURL
+        multicolorPixelWidth = pixelWidth ?? 2
     }
 }
 
@@ -599,6 +648,10 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           Write the calibrated 16-color palette as a PNG.
       --config settings.json
           Use a JSON CRT configuration with --render only.
+      --multicolor-report output.json
+          Write a versioned multicolor cell-clash report alongside --render.
+      --multicolor-pixel-width 1|2
+          Analyze logical 4x8 cells (1) or paired 8x8 cells (2, default).
       --square-pixels
           Render square pixels instead of the default True Aspect presentation.
       --brightness 0...100
@@ -647,6 +700,10 @@ enum CLIError: Error, CustomStringConvertible {
     case invalidDelayType(String)
     case previewDoesNotAcceptOptions
     case cannotRenderTransparentImage
+    case multicolorReportRequiresRender
+    case multicolorPixelWidthRequiresReport
+    case invalidMulticolorPixelWidth(String)
+    case invalidMulticolorReportPath
     case couldNotReadConfiguration(String)
     case invalidConfiguration(path: String, reason: String)
     case couldNotEncodeConfiguration
@@ -692,6 +749,14 @@ enum CLIError: Error, CustomStringConvertible {
             return "invalid delay type \(value); expected full-chroma or u-only-1084"
         case .previewDoesNotAcceptOptions:
             return "--preview accepts exactly one input PNG"
+        case .multicolorReportRequiresRender:
+            return "--multicolor-report requires --render 2x or --render 3x"
+        case .multicolorPixelWidthRequiresReport:
+            return "--multicolor-pixel-width requires --multicolor-report"
+        case .invalidMulticolorPixelWidth(let value):
+            return "invalid multicolor pixel width \(value); expected 1 or 2"
+        case .invalidMulticolorReportPath:
+            return "multicolor report must use a .json path distinct from input and output"
         case .cannotRenderTransparentImage:
             return "cannot render an image with transparency; use default indexed PNG output"
         case .couldNotReadConfiguration(let path):
@@ -730,7 +795,11 @@ enum CLIError: Error, CustomStringConvertible {
              .invalidDisplayValue,
              .missingRenderOptionValue,
              .invalidDelayType,
-             .previewDoesNotAcceptOptions:
+             .previewDoesNotAcceptOptions,
+             .multicolorReportRequiresRender,
+             .multicolorPixelWidthRequiresReport,
+             .invalidMulticolorPixelWidth,
+             .invalidMulticolorReportPath:
             return 64
         case .helpRequested,
              .couldNotDecodePNG,

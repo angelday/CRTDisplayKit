@@ -42,6 +42,10 @@ Preparation owns decoded RGBA, validates dimensions/limits/binary alpha and <= 1
 
 Accepted results own mappings, indices, and masks. Canonical preview and indexed PNG use the same accepted data; clear renderer storage uses index 0, while PNG export alone may reserve transparent entry 16. Retained preparations support review without decoding again. Recognition identifies the source match independently of later edits or UI review status.
 
+## Multicolor Bitmap Analysis
+
+The native analyzer consumes canonical indexed pixels, independently of calibration, display geometry, and UI. It identifies the best shared background by minimizing cells that need more than three non-background colors, with deterministic pixel-frequency/index ties, then reports source-coordinate cells with excessive colors, four colors missing that background, or unequal pixel pairs. Logical 4x8 and paired 8x8 layouts share the same detector. The CLI can write a versioned JSON sidecar from the same accepted image it renders; consumers own overlays and refresh scheduling.
+
 ## Related Phases
 
 Equal-size, equally tagged rasters supply alternating whole pixel columns; the even owner supplies an odd-width tail. Adjacent RGBA equality with a bias difference >= 0.02 identifies alignment; inconclusive input leaves ordering to the caller. PNG interlace metadata is unrelated. Empty reconstructed intent fails even if discarded columns contain visible pixels.

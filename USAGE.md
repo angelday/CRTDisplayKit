@@ -85,6 +85,12 @@ Callers synchronize in-flight GPU work before updating resources. Shader source 
 
 For decoded bytes without a retained preparation, use `C64ImageImportAnalyzer.analyze(rgba:width:height:)`. It returns `.alreadyCanonical(image)` or `.needsMapping(proposal)`. Use `proposal.acceptedImage()` or `proposal.indexedImage(applying:)`, then `C64IndexedPNGEncoder.encode(_:transparentPixels:)`; retain the proposal's mask for transparent export.
 
+## Multicolor Bitmap Analysis
+
+`try C64MulticolorAnalyzer.analyze(indexedImage, pixelWidth: 2)` inspects canonical indices before palette calibration or CRT filtering. Use `pixelWidth: 1` for logical 160-wide pixels and 4x8 cells; `2` uses 8x8 cells and checks that adjacent horizontal pixel pairs agree. Partial edge cells are clipped to the supplied image; no border or grid-origin inference is applied.
+
+The result includes a detected global `backgroundIndex`, equally best `backgroundCandidates`, and row-ordered `clashes` with source rectangles, color counts, and separate `excessiveColors`, `missingBackground`, and `splitPixels` flags. A cell may use at most four colors and at most three colors other than the global background. Background selection tests the used indices, minimizing incompatible complete cells (or clipped cells if no complete cells exist), then prefers the most frequent pixel color and lowest index on ties. Existing invalid cells therefore do not prevent background detection. The result is `Codable`, `Equatable`, and `Sendable`; consumers own highlighting and update timing. This covers multicolor bitmap rules, not character, sprite, raster-effect, or hires modes.
+
 ## Native PNG Metadata And Source Order
 
 `C64PNGMetadata.read(from:)` exposes IHDR dimensions/type/interlace, PLTE entries, raw `transparencyBytes`, `indexedPaletteAlpha`, canonical layout, and partial-alpha declarations. `canonicalPaletteLayout` can be `.sixteenColors` or `.sixteenColorsAndTransparency`; a canonical declaration does not establish valid decoded pixels.
@@ -136,9 +142,12 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --palette /tmp/palette.png --brightness 55
 "$cli_bin" config > /tmp/settings.json
 "$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
+"$cli_bin" --render 2x --multicolor-report /tmp/clashes.json --multicolor-pixel-width 1 input.png /tmp/display.png
 ```
 
 Default operation exports canonical indexed PNG, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png` or `<input>-displaykit-2x.png`/`-3x.png` in the working directory.
+
+`--multicolor-report FILE.json` adds a version-1 JSON sidecar to a render using the same mapped canonical input. Keys use snake_case; `clashes` contains source-coordinate rectangles and reason flags. `--multicolor-pixel-width 1|2` selects logical or paired pixels (default `2`) and requires a report. The report requires `--render` and a JSON path distinct from input and output; it does not alter rendered pixels.
 
 Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
 

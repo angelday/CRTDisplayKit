@@ -152,6 +152,23 @@ def main():
     assert overridden[:3] == direct[:3]
     image_case("calibrated", ["--render", "3x", "--brightness", "55", "--contrast", "95", "--saturation", "60", "--vicii-first-revision", "--hanover-bars", "--delay-type", "u-only-1084", source], (900, 598))
 
+    clash_report = work / "multicolor.json"
+    checked_png = work / "multicolor.png"
+    invoke(["--render", "2x", "--multicolor-report", clash_report, source, checked_png])
+    analysis = json.loads(clash_report.read_text())
+    assert analysis["version"] == 1 and (analysis["width"], analysis["height"]) == (320, 200)
+    assert analysis["cell_width"] == 8 and analysis["cell_height"] == 8
+    assert 0 <= analysis["background_index"] <= 15 and isinstance(analysis["clashes"], list)
+    assert decode_png(checked_png)[:3] == decode_png(work / "render-2x.png")[:3]
+    invoke(["--render", "2x", "--multicolor-report", clash_report, "--multicolor-pixel-width", "1", source, checked_png])
+    assert json.loads(clash_report.read_text())["cell_width"] == 4
+    invoke(["--multicolor-report", clash_report, source], code=64)
+    invoke(["--render", "2x", "--multicolor-pixel-width", "1", source], code=64)
+    invoke(["--render", "2x", "--multicolor-report", clash_report, "--multicolor-pixel-width", "3", source], code=64)
+    invoke(["--render", "2x", "--multicolor-report", source, source], code=64)
+    invoke(["--render", "2x", "--multicolor-report", clash_report, source, clash_report], code=64)
+    results.append({"case": "multicolor report, pixel layouts, unchanged render, invalid arguments", "passed": True})
+
     palette_path = work / "palette.png"
     invoke(["--palette", palette_path])
     width, height, rgba, _ = decode_png(palette_path)
