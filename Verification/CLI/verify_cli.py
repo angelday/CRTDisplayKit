@@ -196,6 +196,38 @@ def main():
         }
     results.append({"case": "bitmap analyzer CLI JSON and summary for both layouts", "passed": True})
 
+    bitmap_report = work / "bitmap-facts.json"
+    hires_fixture = work / "hires.png"
+    # Native hires pixels may alternate every column; only the third color clashes.
+    hires_indices = [color for y in range(8) for colors in ([0, 1], [0, 1, 2])
+                     for color in (colors[(x + y) % len(colors)] for x in range(8))]
+    write_indexed(hires_fixture, 16, 8, hires_indices)
+    invoke(["--render", "2x", hires_fixture, checked_png])
+    baseline = decode_png(checked_png)[:3]
+    invoke(["--render", "2x", "--bitmap-report", bitmap_report, hires_fixture, checked_png])
+    facts = json.loads(bitmap_report.read_text())
+    assert facts["version"] == 1
+    analysis = facts["analysis"]
+    assert (analysis["width"], analysis["height"], analysis["layout"]) == (16, 8, "pairedPixels")
+    assert analysis["region"] == {"x": 0, "y": 0, "width": 16, "height": 8}
+    assert [cell["color_indices"] for cell in analysis["cells"]] == [[0, 1], [0, 1, 2]]
+    assert all(cell["split_pixels"] and cell["is_complete"] for cell in analysis["cells"])
+    assert [cell["x"] for cell in analysis["cells"] if len(cell["color_indices"]) > 2] == [8]
+    assert decode_png(checked_png)[:3] == baseline
+    invoke(["--render", "2x", "--bitmap-report", bitmap_report, "--bitmap-pixel-width", "1",
+            hires_fixture, checked_png])
+    logical = json.loads(bitmap_report.read_text())["analysis"]
+    assert logical["layout"] == "logicalPixels" and len(logical["cells"]) == 4
+    assert all(not cell["split_pixels"] for cell in logical["cells"])
+    invoke(["--bitmap-report", bitmap_report, hires_fixture], code=64)
+    invoke(["--render", "2x", "--bitmap-pixel-width", "2", hires_fixture], code=64)
+    invoke(["--render", "2x", "--bitmap-report", bitmap_report, "--bitmap-pixel-width", "3", hires_fixture], code=64)
+    invoke(["--render", "2x", "--bitmap-report", hires_fixture, hires_fixture], code=64)
+    invoke(["--render", "2x", "--bitmap-report", bitmap_report, hires_fixture, bitmap_report], code=64)
+    invoke(["--render", "2x", "--bitmap-report", bitmap_report, "--multicolor-report", clash_report, hires_fixture], code=64)
+    invoke(["--render", "2x", "--bitmap-report"], code=64)
+    results.append({"case": "bitmap facts, hires colors independent of pairing, layouts, unchanged render, invalid arguments", "passed": True})
+
     palette_path = work / "palette.png"
     invoke(["--palette", palette_path])
     width, height, rgba, _ = decode_png(palette_path)

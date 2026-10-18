@@ -11,7 +11,7 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 python3 Verification/CLI/verify_cli.py "$cli_bin" --output-directory /tmp/c64displaykit-cli-check
 ```
 
-XCTest covers configuration/import/PNG/phases, bitmap cell statistics, hires/multicolor excess, offset and clipped region/pair phase, background validity and estimates, multicolor clash reasons, and CPU/Metal bytes, textures, and sessions. CLI verification checks exact multicolor sidecar JSON and summary output for synthetic cells, both pixel layouts, unchanged rendered pixels, and invalid report arguments. Use the XCTest result if the auxiliary Swift Testing runner reports zero tests. CLI verification never launches `--preview`; `--reference-executable` optionally compares another binary.
+XCTest covers configuration/import/PNG/phases, bitmap cell statistics, hires/multicolor excess, offset and clipped region/pair phase, background validity and estimates, multicolor clash reasons, and CPU/Metal bytes, textures, and sessions. CLI verification checks bitmap cell-fact reports, hires color limits independently of pairing, exact multicolor sidecar JSON and summary output for synthetic cells, both pixel layouts, unchanged rendered pixels, and invalid report arguments. Use the XCTest result if the auxiliary Swift Testing runner reports zero tests. CLI verification never launches `--preview`; `--reference-executable` optionally compares another binary.
 
 | Comparison | Required result |
 |---|---|

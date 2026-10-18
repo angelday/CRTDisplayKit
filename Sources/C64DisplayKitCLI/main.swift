@@ -85,6 +85,11 @@ private struct MulticolorReport: Encodable {
     }
 }
 
+private struct BitmapReport: Encodable {
+    let version = 1
+    let analysis: C64BitmapAnalysis
+}
+
 private func run(_ command: RenderCommand) throws {
     let sourceImage = try loadRGBAImage(at: command.inputURL)
     let imported = try indexedImage(from: sourceImage)
@@ -125,12 +130,17 @@ private func run(_ command: RenderCommand) throws {
     if let reportURL = command.multicolorReportURL {
         let analysis = try C64BitmapAnalyzer.analyze(image,
             layout: command.multicolorPixelWidth == 1 ? .logicalPixels : .pairedPixels)
-        let report = MulticolorReport(analysis)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.keyEncodingStrategy = .convertToSnakeCase
-        try encoder.encode(report).write(to: reportURL, options: .atomic)
-        print("multicolor: \(report.clashes.count) clash cells, background \(report.backgroundIndex)")
+        if command.usesBitmapReport {
+            try encoder.encode(BitmapReport(analysis: analysis)).write(to: reportURL, options: .atomic)
+            print("bitmap: \(analysis.cells.count) cells, \(analysis.cellsOverHiresLimit) over hires limit")
+        } else {
+            let report = MulticolorReport(analysis)
+            try encoder.encode(report).write(to: reportURL, options: .atomic)
+            print("multicolor: \(report.clashes.count) clash cells, background \(report.backgroundIndex)")
+        }
         print("report: \(reportURL.path)")
     }
     print("wrote: \(command.outputURL.path)")
@@ -241,10 +251,12 @@ private struct RenderCommand {
     let outputMode: OutputMode
     let multicolorReportURL: URL?
     let multicolorPixelWidth: Int
+    let usesBitmapReport: Bool
 
     init(arguments: [String]) throws {
         var renderScale: RenderScale?
         var reportPath: String?
+        var usesBitmapReport = false
         var pixelWidth: Int?
         var configurationURL: URL?
         var usesSquarePixels = false
@@ -286,13 +298,15 @@ private struct RenderCommand {
                     throw CLIError.missingConfigurationValue
                 }
                 configurationURL = resolvedURL(for: value)
-            } else if argument == "--multicolor-report" {
+            } else if argument == "--multicolor-report" || argument == "--bitmap-report" {
+                if reportPath != nil { throw CLIError.conflictingAnalysisReports }
+                usesBitmapReport = argument == "--bitmap-report"
                 index += 1
                 guard index < arguments.count, !arguments[index].hasPrefix("-"), !arguments[index].isEmpty else {
-                    throw CLIError.missingRenderOptionValue("multicolor-report")
+                    throw CLIError.missingRenderOptionValue(usesBitmapReport ? "bitmap-report" : "multicolor-report")
                 }
                 reportPath = arguments[index]
-            } else if argument == "--multicolor-pixel-width" {
+            } else if argument == "--multicolor-pixel-width" || argument == "--bitmap-pixel-width" {
                 index += 1
                 guard index < arguments.count else {
                     throw CLIError.missingRenderOptionValue("multicolor-pixel-width")
@@ -443,6 +457,7 @@ private struct RenderCommand {
         }
         multicolorReportURL = resolvedReportURL
         multicolorPixelWidth = pixelWidth ?? 2
+        self.usesBitmapReport = usesBitmapReport
     }
 }
 
@@ -672,6 +687,10 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           Write the calibrated 16-color palette as a PNG.
       --config settings.json
           Use a JSON CRT configuration with --render only.
+      --bitmap-report output.json
+          Write versioned bitmap cell facts alongside --render for hires or multicolor inspection.
+      --bitmap-pixel-width 1|2
+          Select logical 4x8 (1) or native 8x8 cells (2, default) for bitmap reports.
       --multicolor-report output.json
           Write a versioned multicolor cell-clash report alongside --render.
       --multicolor-pixel-width 1|2
@@ -724,6 +743,7 @@ enum CLIError: Error, CustomStringConvertible {
     case invalidDelayType(String)
     case previewDoesNotAcceptOptions
     case cannotRenderTransparentImage
+    case conflictingAnalysisReports
     case multicolorReportRequiresRender
     case multicolorPixelWidthRequiresReport
     case invalidMulticolorPixelWidth(String)
@@ -773,14 +793,16 @@ enum CLIError: Error, CustomStringConvertible {
             return "invalid delay type \(value); expected full-chroma or u-only-1084"
         case .previewDoesNotAcceptOptions:
             return "--preview accepts exactly one input PNG"
+        case .conflictingAnalysisReports:
+            return "choose one of --bitmap-report or --multicolor-report"
         case .multicolorReportRequiresRender:
-            return "--multicolor-report requires --render 2x or --render 3x"
+            return "--bitmap-report and --multicolor-report require --render 2x or --render 3x"
         case .multicolorPixelWidthRequiresReport:
-            return "--multicolor-pixel-width requires --multicolor-report"
+            return "pixel-width options require --bitmap-report or --multicolor-report"
         case .invalidMulticolorPixelWidth(let value):
             return "invalid multicolor pixel width \(value); expected 1 or 2"
         case .invalidMulticolorReportPath:
-            return "multicolor report must use a .json path distinct from input and output"
+            return "analysis report must use a .json path distinct from input and output"
         case .cannotRenderTransparentImage:
             return "cannot render an image with transparency; use default indexed PNG output"
         case .couldNotReadConfiguration(let path):
@@ -820,6 +842,7 @@ enum CLIError: Error, CustomStringConvertible {
              .missingRenderOptionValue,
              .invalidDelayType,
              .previewDoesNotAcceptOptions,
+             .conflictingAnalysisReports,
              .multicolorReportRequiresRender,
              .multicolorPixelWidthRequiresReport,
              .invalidMulticolorPixelWidth,
