@@ -1,6 +1,4 @@
-// VIC-II display model: Pepto, https://www.colodore.com/. The site publishes no license.
-// Based on Jozsef Schaffer's 2026 analysis of the page's JavaScript, captured July 24, 2026.
-// See JavaScript/README.md#license.
+// Renderer based on Pepto's VIC-II display model, https://www.colodore.com/
 
 import { createIndexedImage, normalizeSettings, outputDimensions } from "./contract.js";
 
