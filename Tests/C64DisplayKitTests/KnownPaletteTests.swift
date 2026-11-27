@@ -35,7 +35,7 @@ final class KnownPaletteTests: XCTestCase {
     }
 
     func testRealPNGFixturesUseConfirmedMappingsForEveryPixel() throws {
-        let names = ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default", "aseprite"]
+        let names = ["hawkeye", "iron-lord-title", "iron-lord-castle", "armalyte", "54307", "9995178", "233012", "pepto-default", "56f2", "aseprite"]
         for name in names {
             let (record, directory) = try record(name)
             let bytes = try Data(contentsOf: directory.appendingPathComponent(record.source))
@@ -180,7 +180,7 @@ final class KnownPaletteTests: XCTestCase {
         let color = C64RGBColor(r: 198, g: 146, b: 50)
         let prepared = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 1, height: 1, rgba: [198, 146, 50, 255]))
         XCTAssertEqual(prepared.sourcePaletteRecognition.kind, .known)
-        XCTAssertEqual(prepared.sourcePaletteRecognition.paletteIDs, ["hawkeye"])
+        XCTAssertEqual(prepared.sourcePaletteRecognition.paletteIDs, ["hawkeye", "source-56f2"])
         XCTAssertTrue(prepared.sourcePaletteRecognition.isRecognized)
         let original = try prepared.accept()
         XCTAssertEqual(original.preparedImport, prepared)

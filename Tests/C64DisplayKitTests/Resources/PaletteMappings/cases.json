@@ -70,6 +70,16 @@
       ["7b7b7b",12], ["a9ff9f",13], ["706deb",14], ["b2b2b2",15]
     ]
   },
+  "56f2": {
+    "source": "56f2.180821.png",
+    "paletteID": "source-56f2",
+    "mappings": [
+      ["000000",0], ["ffffff",1], ["bb6a51",2], ["a9f3ff",3],
+      ["cd6fd4",4], ["89e581",5], ["6953f5",6], ["ffff7b",7],
+      ["c69232",8], ["8d7900",9], ["f5ab96",10], ["818181",11],
+      ["b6b6b6",12], ["cdffc6",13], ["b19eff",14], ["e0e0e0",15]
+    ]
+  },
   "aseprite": {
     "source": "aseprite.png",
     "paletteID": "aseprite",

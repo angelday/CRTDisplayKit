@@ -106,6 +106,27 @@ export const KNOWN_PALETTE_DATA = Object.freeze([
     ])
   }),
   Object.freeze({
+    id: "source-56f2",
+    entries: Object.freeze([
+      Object.freeze([0x000000, 0]),
+      Object.freeze([0xffffff, 1]),
+      Object.freeze([0xbb6a51, 2]),
+      Object.freeze([0xa9f3ff, 3]),
+      Object.freeze([0xcd6fd4, 4]),
+      Object.freeze([0x89e581, 5]),
+      Object.freeze([0x6953f5, 6]),
+      Object.freeze([0xffff7b, 7]),
+      Object.freeze([0xc69232, 8]),
+      Object.freeze([0x8d7900, 9]),
+      Object.freeze([0xf5ab96, 10]),
+      Object.freeze([0x818181, 11]),
+      Object.freeze([0xb6b6b6, 12]),
+      Object.freeze([0xcdffc6, 13]),
+      Object.freeze([0xb19eff, 14]),
+      Object.freeze([0xe0e0e0, 15]),
+    ])
+  }),
+  Object.freeze({
     id: "aseprite",
     entries: Object.freeze([
       Object.freeze([0x000000, 0]),

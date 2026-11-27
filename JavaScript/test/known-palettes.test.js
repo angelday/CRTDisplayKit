@@ -185,7 +185,7 @@ test("pepto-default is the public canonical palette and retains the canonical fa
 test("recognition describes the actual proposal and survives editable accepted snapshots", () => {
   const source = {r: 198, g: 146, b: 50};
   const prepared = prepareImageImport({width: 1, height: 1, rgba: Uint8Array.of(198, 146, 50, 255)});
-  assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: ["hawkeye"]});
+  assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: ["hawkeye", "source-56f2"]});
   assert.ok(Object.isFrozen(prepared.sourcePaletteRecognition));
   assert.ok(Object.isFrozen(prepared.sourcePaletteRecognition.paletteIDs));
   const original = prepared.accept();
