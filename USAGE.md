@@ -189,4 +189,4 @@ Options include calibration, chip revision, scanlines, Hanover bars, chroma subs
 
 ## Known Source Palette Recognition
 
-The catalog contains 32 distinct tables, including Aseprite and 27 VICE reference files with one duplicate alias. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.
+The catalog contains six verified tables, including Aseprite and the public canonical palette. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.

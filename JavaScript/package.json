@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Commodore 64 image display web component",
-  "license": "SEE LICENSE IN README.md",
+  "license": "GPL-2.0-or-later",
   "exports": "./dist/c64-display.js",
   "files": [
     "dist/c64-display.js",

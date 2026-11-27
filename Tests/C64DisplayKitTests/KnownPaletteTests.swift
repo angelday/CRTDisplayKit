@@ -85,22 +85,16 @@ final class KnownPaletteTests: XCTestCase {
         }
     }
 
-    func testVICEMonochromeCollisionsNeverClaimUniqueIdentities() throws {
-        for palette in C64KnownPaletteData.palettes where !palette.ambiguousColors.isEmpty {
-            let colors = Set(palette.mappings.keys).union(palette.ambiguousColors).sorted {
-                [$0.r, $0.g, $0.b].lexicographicallyPrecedes([$1.r, $1.g, $1.b])
-            }
-            XCTAssertEqual(colors.count, 9)
-            for mask in 1..<(1 << colors.count) {
-                let selected = colors.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element)
-                if selected.contains(where: { palette.ambiguousColors.contains($0) }) {
-                    XCTAssertNil(C64KnownPalettes.match(for: selected, targetIndices: Array(UInt8(0)...UInt8(15))), palette.id)
-                }
-            }
-            let prepared = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: colors.count, height: 1, rgba: colors.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }))
-            XCTAssertEqual(prepared.sourcePaletteRecognition.kind, .inferred, palette.id)
-            XCTAssertEqual(Set(try prepared.accept().indexedImage.indices).count, 9)
-        }
+    func testAmbiguousColorsNeverClaimUniqueIdentities() {
+        let unique = C64RGBColor(r: 1, g: 2, b: 3), repeated = C64RGBColor(r: 4, g: 5, b: 6)
+        let palette = C64KnownPalette(id: "repeated", mappings: [unique: 2], ambiguousColors: [repeated])
+        let targets = Array(UInt8(0)...UInt8(15))
+        XCTAssertEqual(C64KnownPalettes.mappings(for: [unique], targetIndices: targets, palettes: [palette])?.map(\.targetIndex), [2])
+        XCTAssertNil(C64KnownPalettes.match(for: [repeated], targetIndices: targets, palettes: [palette]))
+        XCTAssertNil(C64KnownPalettes.match(for: [unique, repeated], targetIndices: targets, palettes: [palette]))
+        // An ambiguous color withdraws a unique identity another profile proposed.
+        let other = C64KnownPalette(id: "other", mappings: [repeated: 7])
+        XCTAssertNil(C64KnownPalettes.match(for: [repeated], targetIndices: targets, palettes: [other, palette]))
     }
 
     func testEveryNonemptyKnownSubsetKeepsItsIdentities() {

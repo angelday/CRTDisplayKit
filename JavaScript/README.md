@@ -241,4 +241,4 @@ The canvas has an image role and uses `alt` as its accessible label. An omitted 
 
 Project-owned code is GPL-2.0-or-later, Copyright (C) 2026 Jozsef Schaffer; see [LICENSE](LICENSE).
 
-The Canvas renderer adapts Pepto's [Colodore](https://www.colodore.com/) code, whose original distribution terms remain unresolved; the project license does not relicense it. VICE 3.10 palette tables use GPL-2.0-or-later; original headers, credits, and the release grant are retained in [Palettes/VICE](../Palettes/VICE/NOTICE.md). Reference HTML and artwork retain separate terms and are excluded from the runtime package.
+The renderer's display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license. The project license covers C64DisplayKit's code, not Pepto's page. The archived copy of that page and the test fixtures are excluded from the runtime package.

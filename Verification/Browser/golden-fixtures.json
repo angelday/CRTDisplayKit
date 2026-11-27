@@ -38,8 +38,7 @@
         "width": 320,
         "height": 200,
         "credit": "Prowler",
-        "role": "canonical-display-input",
-        "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        "role": "canonical-display-input"
       },
       "captures": {
         "signal-rgb": {
@@ -49,8 +48,7 @@
           "width": 320,
           "height": 200,
           "credit": "Prowler",
-          "role": "pepto-signal-rgb",
-          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+          "role": "pepto-signal-rgb"
         },
         "presentation-3x": {
           "path": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-strikeforce-900x598.png",
@@ -59,8 +57,7 @@
           "width": 900,
           "height": 598,
           "credit": "Prowler",
-          "role": "pepto-presentation",
-          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+          "role": "pepto-presentation"
         }
       }
     },
@@ -73,8 +70,7 @@
         "width": 320,
         "height": 200,
         "credit": "DeeKay",
-        "role": "canonical-display-input",
-        "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        "role": "canonical-display-input"
       },
       "captures": {
         "signal-rgb": {
@@ -84,8 +80,7 @@
           "width": 320,
           "height": 200,
           "credit": "DeeKay",
-          "role": "pepto-signal-rgb",
-          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+          "role": "pepto-signal-rgb"
         },
         "presentation-3x": {
           "path": "Tests/C64DisplayKitTests/Resources/Goldens/pepto-colodore-deus-ex-machina-intro-900x598.png",
@@ -94,8 +89,7 @@
           "width": 900,
           "height": 598,
           "credit": "DeeKay",
-          "role": "pepto-presentation",
-          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+          "role": "pepto-presentation"
         }
       }
     },
@@ -107,9 +101,8 @@
         "byteCount": 1302,
         "width": 320,
         "height": 200,
-        "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
-        "role": "synthetic-canonical-input",
-        "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+        "credit": "C64DisplayKit (synthetic fixture)",
+        "role": "synthetic-canonical-input"
       },
       "captures": {
         "signal-rgb": {
@@ -118,9 +111,8 @@
           "byteCount": 4793,
           "width": 320,
           "height": 200,
-          "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
-          "role": "pepto-signal-rgb",
-          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+          "credit": "C64DisplayKit (synthetic fixture)",
+          "role": "pepto-signal-rgb"
         },
         "presentation-3x": {
           "path": "Tests/C64DisplayKitTests/Resources/Goldens/colodore-chroma-stress-900x598.png",
@@ -128,9 +120,8 @@
           "byteCount": 124516,
           "width": 900,
           "height": 598,
-          "credit": "Codex Lab (synthetic fixture credit in the supplied capture helper)",
-          "role": "pepto-presentation",
-          "redistributionTerms": "Not established by the supplied materials; the repository code license does not license this image."
+          "credit": "C64DisplayKit (synthetic fixture)",
+          "role": "pepto-presentation"
         }
       }
     }

@@ -91,7 +91,7 @@ async function generateKnownPalettes() {
     });
     assert.ok(!redundant, `${palette.id} is already covered by ${redundant?.id}; reuse the existing profile`);
   }
-  const header = "// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// VICE table credits and source grant: Palettes/VICE/NOTICE.md.\n// Edit the catalog, then regenerate both runtimes.\n\n";
+  const header = "// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// Edit the catalog, then regenerate both runtimes.\n\n";
   const js = header + "export const KNOWN_PALETTE_DATA = Object.freeze([\n" + catalog.palettes.map(p =>
     `  Object.freeze({\n    id: "${p.id}",\n` + (p.aliases ? `    aliases: Object.freeze(${JSON.stringify(p.aliases)}),\n` : "") +
     (p.allowsAmbiguousColors ? `    ambiguousColors: Object.freeze([${[...grouped(p)].filter(([, rows]) => rows.length > 1).map(([rgb]) => "0x" + rgb.toString(16).padStart(6, "0")).join(", ")}]),\n` : "") +

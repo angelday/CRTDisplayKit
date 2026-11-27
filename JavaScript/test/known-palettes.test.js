@@ -4,7 +4,6 @@ import {readFileSync, writeFileSync, mkdirSync, copyFileSync, mkdtempSync, rmSyn
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
-import {createHash} from "node:crypto";
 import {proposeMappings, prepareImageImport, prepareRelatedPhases, readPNGMetadata, CANONICAL_PALETTE} from "../src/internal/import.js";
 import {recognizeKnownPalette, recognizeDeclaredPalette, associateDeclaredColors} from "../src/internal/import/known-palettes.js";
 import {KNOWN_PALETTE_DATA} from "../src/internal/import/known-palette-data.js";
@@ -14,14 +13,6 @@ import {expandKnownPaletteCatalog} from "../../Scripts/generate-known-palettes.m
 const root = new URL("../../", import.meta.url);
 const color = value => ({r: value >> 16, g: (value >> 8) & 255, b: value & 255});
 const targets = Array.from({length: 16}, (_, i) => i);
-const viceManifest = JSON.parse(readFileSync(new URL("Palettes/VICE/manifest.json", root)));
-const vicePalettes = viceManifest.files.map(entry => {
-  const bytes = readFileSync(new URL("Palettes/VICE/" + entry.file, root));
-  const colors = bytes.toString().split(/\r?\n/).map(line => line.split("#")[0].trim().split(/\s+/))
-    .filter(fields => fields.length >= 3 && fields.slice(0, 3).every(v => /^[\da-f]{1,2}$/i.test(v)))
-    .map(fields => ({r: parseInt(fields[0], 16), g: parseInt(fields[1], 16), b: parseInt(fields[2], 16)}));
-  return {...entry, bytes, colors, id: "vice-" + entry.file.slice(0, -4).toLowerCase().replaceAll("_", "-")};
-});
 
 test("compact catalog preserves explicit indices, aliases, and repeated RGBs", () => {
   const metadata = {id: "test", aliases: ["alias"], allowsAmbiguousColors: true};
@@ -72,30 +63,14 @@ test("stored mappings preserve independently confirmed indices", () => {
   }
 });
 
-test("VICE tables match upstream indices and aliases", () => {
-  assert.equal(vicePalettes.length, 27);
-  for (const entry of vicePalettes) {
-    assert.equal(createHash("sha256").update(entry.bytes).digest("hex"), entry.sha256);
-    assert.equal(entry.colors.length, 16);
-    const profile = KNOWN_PALETTE_DATA.find(p => [p.id, ...p.aliases ?? []].includes(entry.id));
-    assert.ok(profile, entry.id);
-    for (const [index, c] of entry.colors.entries()) {
-      const rgb = c.r << 16 | c.g << 8 | c.b;
-      const matches = entry.colors.filter(other => other.r === c.r && other.g === c.g && other.b === c.b);
-      if (matches.length > 1) {
-        assert.ok(profile.ambiguousColors.includes(rgb));
-        assert.equal(recognizeKnownPalette([c], targets), null);
-      } else assert.ok(profile.entries.some(([value, target]) => value === rgb && target === index));
-    }
-    const prepared = prepareImageImport({width: 16, height: 1, rgba: Uint8Array.from(entry.colors.flatMap(c => [c.r, c.g, c.b, 255]))});
-    if (entry.distinctRGBs === 16) {
-      assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: [profile.id, ...profile.aliases ?? []].sort()});
-      assert.deepEqual([...prepared.accept().indexedImage.indices], targets);
-    } else {
-      assert.equal(prepared.sourcePaletteRecognition.kind, "inferred");
-      assert.equal(prepared.sourceColors.length, entry.distinctRGBs);
-    }
-  }
+test("ambiguous colors never claim a unique identity", () => {
+  const unique = color(0x010203), repeated = color(0x040506);
+  const palette = {id: "repeated", entries: [[0x010203, 2]], ambiguousColors: [0x040506]};
+  assert.deepEqual(recognizeKnownPalette([unique], targets, [palette]), [2]);
+  assert.equal(recognizeKnownPalette([repeated], targets, [palette]), null);
+  assert.equal(recognizeKnownPalette([unique, repeated], targets, [palette]), null);
+  // An ambiguous color withdraws a unique identity another profile proposed.
+  assert.equal(recognizeKnownPalette([repeated], targets, [{id: "other", entries: [[0x040506, 7]]}, palette]), null);
 });
 
 test("recognition rejects conflicting profiles, unknown colors, duplicate targets, and reserved indices", () => {
@@ -178,13 +153,12 @@ test("catalog generation rejects redundant profiles, undeclared collisions, and 
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /hawkeye-copy is already covered by hawkeye/);
     catalog.palettes.pop();
-    const monochrome = catalog.palettes.find(p => p.allowsAmbiguousColors);
-    delete monochrome.allowsAmbiguousColors;
+    catalog.palettes.push({id: "collision", mappings: [["0102ff", 15], ["0102ff", 2]]});
     writeFileSync(join(directory, "Palettes/known-palettes.json"), JSON.stringify(catalog));
     const collision = spawnSync(process.execPath, [join(directory, "Scripts/generate-known-palettes.mjs"), "--check"], {encoding: "utf8"});
     assert.notEqual(collision.status, 0);
     assert.match(collision.stderr, /duplicate source RGB requires explicit ambiguity declaration/);
-    monochrome.allowsAmbiguousColors = true;
+    catalog.palettes.pop();
     catalog.palettes[0].aliases = [catalog.palettes[1].id];
     writeFileSync(join(directory, "Palettes/known-palettes.json"), JSON.stringify(catalog));
     const alias = spawnSync(process.execPath, [join(directory, "Scripts/generate-known-palettes.mjs"), "--check"], {encoding: "utf8"});

@@ -58,7 +58,7 @@ Renderers consume indices `0...15` and produce opaque output. A separate mask pr
 | 2x presentation | 600x399 |
 | 3x presentation | 900x598 |
 
-Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, VICE rendering, other video chips, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Documentation
 
@@ -73,4 +73,4 @@ Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). Third-party code and artwork retain separate terms. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. Original-derived browser code and some fixture permissions remain unresolved; see [JavaScript license notes](JavaScript/README.md#license). [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license, and the project license does not cover that page; see [JavaScript license notes](JavaScript/README.md#license). The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.

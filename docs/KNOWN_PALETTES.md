@@ -22,9 +22,8 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 | `armalyte` | 15 confirmed identities; Iron Lord variant with different light gray |
 | `c64gfx` | Shared confirmed palette of 54307, 9995178, and 233012; 9988419-lace2 uses a 14-color subset |
 | `aseprite` | 16 user-confirmed screenshot samples; label does not certify an upstream definition |
-| `vice-*` | 27 pinned VICE 3.10 C64 files; 26 distinct tables, with The64 aliasing Colodore |
 
-Total: 32 distinct tables and 33 IDs including the alias. The three VICE monochrome tables each have nine distinct RGBs for sixteen indices. Generated runtimes retain unique identities and mark collided colors as ambiguous. Unique-color subsets can match; PNG palette positions cannot recover collided identities.
+Total: six distinct tables. No current table repeats an RGB. For a future table that does, generated runtimes retain its unique identities and mark the collided colors as ambiguous: unique-color subsets can match, and PNG palette positions cannot recover collided identities.
 
 ## Indexed PNG Association And Review
 
@@ -35,8 +34,6 @@ Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecog
 ## Fixture Evidence
 
 `Tests/C64DisplayKitTests/Resources/PaletteMappings/cases.json` stores each PNG filename and independently confirmed `["rrggbb", index]` pairs. The tests check every imported pixel against those pairs. `129117.png` separately exercises general import without a verified palette. Aseprite and Pepto use small swatches.
-
-VICE tests read the original `.vpl` files in [Palettes/VICE](../Palettes/VICE/NOTICE.md) directly, checking all sixteen slots, aliases, and repeated-color ambiguity. They need no PNG copies or duplicate mapping records.
 
 ## Adding A Palette
 

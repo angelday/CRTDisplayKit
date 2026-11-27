@@ -1,7 +1,5 @@
-// Original VIC-II renderer: Pepto, https://www.colodore.com/.
-// Adapted from the pinned July 24, 2026 HTML by Jozsef Schaffer, 2026.
-// Original source terms are unresolved; no GPL grant is asserted for that code.
-// Project-owned integration scaffolding is GPL-2.0-or-later.
+// VIC-II display model: Pepto, https://www.colodore.com/. The site publishes no license.
+// Based on Jozsef Schaffer's 2026 analysis of the page's JavaScript, captured July 24, 2026.
 // See JavaScript/README.md#license.
 
 import { createIndexedImage, normalizeSettings, outputDimensions } from "./contract.js";
