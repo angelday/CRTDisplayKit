@@ -29,6 +29,18 @@ Relative image URLs resolve against the page's base URL. Images on another origi
 
 There is no default export. A side-effect import, as in the quick start, is sufficient. Rendering, mapping, PNG, and playback helpers are implementation details and are not separately exported.
 
+## Version And Builds
+
+The element class reports the C64DisplayKit version it was built from as a static property, so a page can read it without importing the module itself:
+
+```js
+customElements.get("c64-display").version; // "0.1.0"
+```
+
+The package has a single version shared with the Swift library; see [Versioning](../README.md#versioning). Unbundled source, which only the package's own tests load, reports `"source"`.
+
+`npm run build` writes the ES module to `dist/c64-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<c64-display>` when it runs, for contexts that cannot load modules. Both formats begin with a banner naming the version and the commit they were built from, as in `// C64DisplayKit 0.1.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes.
+
 ## Images And Color Mapping
 
 Use `src` for a PNG URL, or assign a local `File`, `Blob`, `Uint8Array`, or `ArrayBuffer` containing PNG bytes to `image`:

@@ -173,6 +173,7 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --export-prg hires input.png /tmp/picture.prg --border-color 6
 "$cli_bin" --export-prg multicolor logical.png /tmp/picture-mc.prg --bitmap-pixel-width 1
 "$cli_bin" config > /tmp/settings.json
+"$cli_bin" --version
 "$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
 "$cli_bin" --render 2x --multicolor-report /tmp/clashes.json --multicolor-pixel-width 1 input.png /tmp/display.png
 ```
@@ -185,7 +186,7 @@ Default operation exports canonical indexed PNG, including binary transparency. 
 
 `--check-prg hires|multicolor input.png --prg-report FILE.json` maps and validates an opaque source without writing a PRG. The version-1 snake_case report contains `mode`, `can_export`, `reason`, and `clash_count`. An incompatible source is a successful check with `can_export: false`; malformed command options or an unwritable report fail the command. `--export-prg hires|multicolor input.png output.prg` repeats mapping/validation and atomically writes the executable only on success, preserving an existing destination on validation failure. It optionally accepts the same report path. Both commands accept `--bitmap-pixel-width 1|2` (default `2`) and `--border-color 0...15` (default `0`), reject transparent input, and use no renderer settings. Report paths must be JSON and distinct from input/output; executable output must have a `.prg` extension and be distinct from input.
 
-Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
+`--version` prints the package version, the same value as `C64DisplayKitVersion.current` in the library and the browser component's `version`; see [Versioning](README.md#versioning). Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
 
 ## Known Source Palette Recognition
 

@@ -60,6 +60,14 @@ Renderers consume indices `0...15` and produce opaque output. A separate mask pr
 
 Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
 
+## Versioning
+
+C64DisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and golden tests, so they are released together under one number, currently `0.1.0`. It is declared twice, as `C64DisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `c64displaykit --version` prints it, and the browser component reports it as `customElements.get("c64-display").version`.
+
+Every bundle `JavaScript/scripts/build.mjs` writes begins with a two-line banner: first the version and the commit it was built from, as in `// C64DisplayKit 0.1.0 (3f6a7f7)`, then the Colodore credit. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
+
+Change both declarations together. Before 1.0, a change that consumers must adapt to raises the minor version, and anything else raises the patch version. Releases are tagged `v<version>`.
+
 ## Documentation
 
 | Guide | Contents |

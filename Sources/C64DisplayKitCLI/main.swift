@@ -11,6 +11,8 @@ do {
     switch invocation {
     case .printConfiguration:
         print(try C64DisplayConfiguration.defaultJSON())
+    case .printVersion:
+        print(C64DisplayKitVersion.current)
     case .preview(let inputURL):
         try runPreview(inputURL)
     case .render(let command):
@@ -177,6 +179,7 @@ private func runPalette(_ command: PaletteCommand) throws {
 
 private enum CLIInvocation {
     case printConfiguration
+    case printVersion
     case preview(URL)
     case render(RenderCommand)
     case palette(PaletteCommand)
@@ -188,6 +191,8 @@ private enum CLIInvocation {
                 throw CLIError.configDoesNotAcceptArguments
             }
             self = .printConfiguration
+        } else if arguments == ["--version"] {
+            self = .printVersion
         } else if arguments.first == "--preview" {
             guard arguments.count >= 2 else {
                 throw CLIError.missingPreviewInput
@@ -788,6 +793,7 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       c64displaykit --export-prg hires|multicolor input.png output.prg [PRG options]
       c64displaykit --preview input.png
       c64displaykit config
+      c64displaykit --version
       c64displaykit --help
 
     Without --render, c64displaykit writes a canonical indexed PNG.

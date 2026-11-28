@@ -21,6 +21,11 @@ import {
 const TAG = "c64-display",
   REGISTRATION = Symbol.for("C64DisplayKit.c64-display.contract");
 
+// scripts/build.mjs replaces the identifier with the package version. Unbundled
+// source, which only the package's own tests load, reports "source".
+const VERSION =
+  typeof __C64_DISPLAYKIT_VERSION__ === "string" ? __C64_DISPLAYKIT_VERSION__ : "source";
+
 function createReadinessPromise() {
   let resolve, reject;
   const promise = new Promise((yes, no) => {
@@ -64,6 +69,8 @@ function snapshotInput(value) {
 
 class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   static [REGISTRATION] = 1;
+  /** The C64DisplayKit version this component was built from. */
+  static version = VERSION;
   static observedAttributes = [
     "src",
     "src-a",
