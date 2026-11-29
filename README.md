@@ -78,6 +78,7 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
+| [VICE CRT model](VICECRT/SPEC.md) | VICE's PAL CRT emulation as an implementation spec with conformance hashes |
 
 ## License
 
