@@ -237,4 +237,4 @@ Default operation exports canonical indexed PNG, including binary transparency. 
 
 ## Known Source Palette Recognition
 
-The catalog contains seven verified tables, including Aseprite, the user-reviewed palette from `56f2.180821.png`, and the public canonical palette. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.
+The catalog contains eight verified tables, including Aseprite, the user-reviewed palettes from `56f2.180821.png` and `249805.png`, and the public canonical palette. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.

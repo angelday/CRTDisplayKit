@@ -17,14 +17,15 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 | Profiles | Evidence |
 |---|---|
 | `pepto-default` | Public canonical palette; generator checks it cannot drift |
-| `hawkeye` | 15 confirmed identities; missing purple is not invented |
+| `hawkeye` | 15 identities from the Hawkeye loading screen and purple `bf6efb` from `247914.png`, which uses the same fifteen; the purple was confirmed by comparing every source pixel with the user's corrected indexed PNG |
 | `iron-lord` | 16 title-screen identities; castle reuses its nine-color subset |
 | `armalyte` | 15 confirmed identities; Iron Lord variant with different light gray |
 | `c64gfx` | Shared confirmed palette of 54307, 9995178, and 233012; 9988419-lace2 uses a 14-color subset |
 | `aseprite` | 16 user-confirmed screenshot samples; label does not certify an upstream definition |
 | `source-56f2` | 16 identities from `56f2.180821.png`, confirmed by comparing every source pixel with the user's corrected indexed PNG; shares thirteen identities with Hawkeye but has different green/light green and a confirmed purple |
+| `source-249805` | 7 identities from `249805.png`, confirmed by comparing every source pixel with the user's corrected indexed PNG; its medium gray `9a9a9a` is nearer light gray in CIEDE2000, so fallback alone proposes the wrong gray |
 
-Total: seven distinct tables. No current table repeats an RGB. For a future table that does, generated runtimes retain its unique identities and mark the collided colors as ambiguous: unique-color subsets can match, and PNG palette positions cannot recover collided identities.
+Total: eight distinct tables. No current table repeats an RGB. For a future table that does, generated runtimes retain its unique identities and mark the collided colors as ambiguous: unique-color subsets can match, and PNG palette positions cannot recover collided identities.
 
 ## Indexed PNG Association And Review
 

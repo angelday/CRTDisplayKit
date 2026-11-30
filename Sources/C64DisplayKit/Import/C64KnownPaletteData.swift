@@ -19,6 +19,7 @@ enum C64KnownPaletteData {
             C64RGBColor(r: 245, g: 171, b: 150): 10,
             C64RGBColor(r: 105, g: 83, b: 245): 6,
             C64RGBColor(r: 152, g: 229, b: 81): 5,
+            C64RGBColor(r: 191, g: 110, b: 251): 4,
         ]),
         C64KnownPalette(id: "iron-lord", mappings: [
             C64RGBColor(r: 183, g: 251, b: 191): 13,
@@ -108,6 +109,15 @@ enum C64KnownPaletteData {
             C64RGBColor(r: 205, g: 255, b: 198): 13,
             C64RGBColor(r: 177, g: 158, b: 255): 14,
             C64RGBColor(r: 224, g: 224, b: 224): 15,
+        ]),
+        C64KnownPalette(id: "source-249805", mappings: [
+            C64RGBColor(r: 0, g: 0, b: 0): 0,
+            C64RGBColor(r: 147, g: 217, b: 236): 3,
+            C64RGBColor(r: 164, g: 91, b: 196): 4,
+            C64RGBColor(r: 88, g: 65, b: 187): 6,
+            C64RGBColor(r: 234, g: 253, b: 136): 7,
+            C64RGBColor(r: 159, g: 85, b: 65): 8,
+            C64RGBColor(r: 154, g: 154, b: 154): 12,
         ]),
         C64KnownPalette(id: "aseprite", mappings: [
             C64RGBColor(r: 0, g: 0, b: 0): 0,
