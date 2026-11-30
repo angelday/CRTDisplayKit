@@ -60,6 +60,35 @@ Native `prepareMatchingPalettes` and browser `prepareMatchingRelatedPhases` addi
 
 Native consumers own roles, composition, and timing. The browser component accepts phase URLs, detects column roles unless explicitly supplied, and prepares one shared mapping. Inconclusive automatic alignment requires an explicit role. Browser Pixels shows intent; Display alternates phases. The internal controller uses elapsed animation-frame time to skip missed slots by parity. Only playing pairs in Display mode schedule callbacks; Pixels cancels playback while retaining the play preference. Removing the component releases playback resources.
 
+## VICE Renderer
+
+The VICE renderer reproduces VICE 3.10's VIC-II PAL CRT emulation (x64sc, CRT filter, double size) and the window presentation of its GTK3 frontend. VICE's source is the reference for its behavior; the code was written to reproduce VICE's output, and tests compare it with VICE's own frames.
+
+```text
+indices → per-line luma and chroma tables (VIC-II model, settings) → 3-tap luma blur and 4-pixel chroma sums
+→ PAL delay line and odd-line gain → integer color matrix → picture row and shaded between-line row → 2x RGBA
+→ presentation: aspect mode, centered image with inset texture, bicubic filter
+```
+
+- Images render at their own size with nothing added or removed. Odd and even raster lines use different chroma tables and gains, so the first row's raster line follows from the size: 384x272 starts on line 16 (normal borders), 408x293 on line 8 (full borders), and anything else on line 51 (the display window, border mode none).
+- The CRT filter reads neighbors from VICE's draw buffer, which holds the displayed raster lines back to back: pixels beyond a row's ends are the adjacent rows' pixels from the other end, and the lines around the frame hold index 0, whatever the border color. A frame starting on raster line 0 takes row 0's own sums as the line above.
+- The row after the last repeats the last row with the next raster line's tables and gain, using the last row's own sums as its previous-row sums.
+- Numerics follow VICE's: `f32` and `f64` where VICE uses them, decimal constants parsed with one correct rounding, 32-bit wrapping integers, channels wrapped to 16 bits, and floor means for interpolated columns.
+- Presentation centers an image `W·sx` by `H·sy` device pixels in the view; each image edge samples half a point inside the texture, so at exactly twice the frame size the whole texture covers 1538x1090 device pixels from (-1, -1). The bicubic filter is Mitchell-Netravali with `B = C = 1/3`, applied separably in `f32`. VICE's window opens at its minimum size: the texture's size with the width multiplied by 0.93650794 and rounded up in true mode.
+- The CRT filter reaches two pixels to either side and one line up or down, so a multi-screen image renders whole, and any screen-sized part matches VICE's output for that part away from its edges.
+
+Intentional differences from VICE:
+
+| VICE | C64DisplayKit |
+|---|---|
+| Nearest, linear, and bicubic presentation filters | Bicubic only, VICE's default |
+| Off, custom, and true aspect modes | Off and true; no custom aspect ratio |
+| Normal, full, debug, and none border modes | No border mode: images render at their own size, with VICE's raster lines for 384x272 and 408x293 screenshots and the display window's for everything else |
+| Shows one screen of a larger image at a time | Renders an image larger than the full-border screen whole, at one vertical alignment |
+| Presentation on the GPU | Presentation on the CPU, within 1 per channel of VICE's window on an Apple GPU |
+
+VICE's reference frames and the large test images are test resources, not runtime resources. [Testing](TESTING.md#vice-renderer) describes the checks.
+
 ## Resources And Distribution
 
 Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. The JavaScript source entry is `JavaScript/src/component.js`; supporting modules live under `src/internal/`. The build bundles and minifies its dependency graph into `dist/c64-display.js`, preserving the Colodore credit. The package exports only that component entry and includes the bundle, package metadata, README, and license. Generated palette tables require no runtime JSON, checkout, or fetch. Source, tests, build tools, reference HTML, fixtures, examples, engines, and verification tools are excluded from the runtime archive.

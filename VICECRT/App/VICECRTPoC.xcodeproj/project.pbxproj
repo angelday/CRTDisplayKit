@@ -1,0 +1,282 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7C0E0000000000000000000A /* C64DisplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7C0E0000000000000000000C /* C64DisplayKit */; };
+		7C0E000000000000000000B1 /* x-marks-the-spot-end-screen.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A1 /* x-marks-the-spot-end-screen.png */; };
+		7C0E000000000000000000B2 /* bigflower.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A2 /* bigflower.png */; };
+		7C0E000000000000000000B3 /* ad-astra.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A3 /* ad-astra.png */; };
+		7C0E000000000000000000B4 /* 129117.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A4 /* 129117.png */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		7C0E00000000000000000004 /* VICECRTPoC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VICECRTPoC.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C0E000000000000000000A1 /* x-marks-the-spot-end-screen.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "x-marks-the-spot-end-screen.png"; path = "../../Tests/C64DisplayKitTests/Resources/VICE/TestImages/x-marks-the-spot-end-screen.png"; sourceTree = SOURCE_ROOT; };
+		7C0E000000000000000000A2 /* bigflower.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = bigflower.png; path = ../../Tests/C64DisplayKitTests/Resources/VICE/TestImages/bigflower.png; sourceTree = SOURCE_ROOT; };
+		7C0E000000000000000000A3 /* ad-astra.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "ad-astra.png"; path = "../../Tests/C64DisplayKitTests/Resources/VICE/TestImages/ad-astra.png"; sourceTree = SOURCE_ROOT; };
+		7C0E000000000000000000A4 /* 129117.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = 129117.png; path = ../../Examples/129117.png; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		7C0E00000000000000000005 /* VICECRTPoC */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VICECRTPoC;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7C0E00000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7C0E0000000000000000000A /* C64DisplayKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7C0E00000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				7C0E00000000000000000005 /* VICECRTPoC */,
+				7C0E000000000000000000C1 /* Samples */,
+				7C0E00000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7C0E00000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7C0E00000000000000000004 /* VICECRTPoC.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7C0E000000000000000000C1 /* Samples */ = {
+			isa = PBXGroup;
+			children = (
+				7C0E000000000000000000A1 /* x-marks-the-spot-end-screen.png */,
+				7C0E000000000000000000A2 /* bigflower.png */,
+				7C0E000000000000000000A3 /* ad-astra.png */,
+				7C0E000000000000000000A4 /* 129117.png */,
+			);
+			name = Samples;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7C0E00000000000000000006 /* VICECRTPoC */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7C0E0000000000000000000E /* Build configuration list for PBXNativeTarget "VICECRTPoC" */;
+			buildPhases = (
+				7C0E00000000000000000007 /* Sources */,
+				7C0E00000000000000000008 /* Frameworks */,
+				7C0E00000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7C0E00000000000000000005 /* VICECRTPoC */,
+			);
+			name = VICECRTPoC;
+			packageProductDependencies = (
+				7C0E0000000000000000000C /* C64DisplayKit */,
+			);
+			productName = VICECRTPoC;
+			productReference = 7C0E00000000000000000004 /* VICECRTPoC.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7C0E00000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					7C0E00000000000000000006 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = 7C0E0000000000000000000D /* Build configuration list for PBXProject "VICECRTPoC" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7C0E00000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7C0E0000000000000000000B /* XCLocalSwiftPackageReference "../.." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7C0E00000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7C0E00000000000000000006 /* VICECRTPoC */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7C0E00000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7C0E000000000000000000B1 /* x-marks-the-spot-end-screen.png in Resources */,
+				7C0E000000000000000000B2 /* bigflower.png in Resources */,
+				7C0E000000000000000000B3 /* ad-astra.png in Resources */,
+				7C0E000000000000000000B4 /* 129117.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7C0E00000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		7C0E0000000000000000000F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		7C0E00000000000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		7C0E00000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "VICE CRT PoC";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.c64displaykit.VICECRTPoC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		7C0E00000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "VICE CRT PoC";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.c64displaykit.VICECRTPoC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7C0E0000000000000000000D /* Build configuration list for PBXProject "VICECRTPoC" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7C0E0000000000000000000F /* Debug */,
+				7C0E00000000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7C0E0000000000000000000E /* Build configuration list for PBXNativeTarget "VICECRTPoC" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7C0E00000000000000000011 /* Debug */,
+				7C0E00000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7C0E0000000000000000000B /* XCLocalSwiftPackageReference "../.." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7C0E0000000000000000000C /* C64DisplayKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = C64DisplayKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 7C0E00000000000000000001 /* Project object */;
+}

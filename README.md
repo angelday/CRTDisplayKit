@@ -6,7 +6,7 @@ Import and display Commodore 64 artwork using Pepto's [Colodore](https://www.col
 PNG or RGBA → proposed or edited mapping → C64 indices → rendered output
 ```
 
-The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, rendered output, and bitmap cell analysis for hires and multicolor constraints. The native library and CLI also encode hardware bitmaps and executable C64 PRGs. Applications and pages supply their own controls and review UI.
+The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, rendered output, and bitmap cell analysis for hires and multicolor constraints. The native library and CLI also encode hardware bitmaps and executable C64 PRGs, and offer a second renderer that reproduces VICE 3.10's VIC-II PAL CRT output. Applications and pages supply their own controls and review UI.
 
 ## Swift Quick Start
 
@@ -23,7 +23,7 @@ let output = try C64DisplayCPUReferenceRenderer().render(
 let indexedPNG = try accepted.indexedPNGData()
 ```
 
-`output.rgba` contains rendered pixels. [The Swift guide](USAGE.md) covers mapping edits, Metal textures/sessions, phase pairs, configuration, and the CLI.
+`output.rgba` contains rendered pixels. `C64VICERenderer().render(accepted.indexedImage, output: .presentation3x)` renders the same indices the way VICE shows them. [The Swift guide](USAGE.md) covers mapping edits, Metal textures/sessions, the VICE renderer, phase pairs, configuration, and the CLI.
 
 ## Browser Quick Start
 
@@ -58,7 +58,7 @@ Renderers consume indices `0...15` and produce opaque output. A separate mask pr
 | 2x presentation | 600x399 |
 | 3x presentation | 900x598 |
 
-Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. The native VICE renderer follows VICE's window sizes instead: 600x400 at 2x and 900x600 at 3x for a 320x200 image, and 640x400 for its double-size frame; it has no signal RGB output. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Versioning
 
@@ -78,8 +78,8 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
-| [VICE CRT model](VICECRT/SPEC.md) | VICE's PAL CRT emulation as an implementation spec with conformance hashes |
+| [VICE renderer app](VICECRT/README.md) | A macOS proof-of-concept app for comparing the VICE renderer with VICE side by side |
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license, and the project license does not cover that page; see [JavaScript license notes](JavaScript/README.md#license). The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license, and the project license does not cover that page; see [JavaScript license notes](JavaScript/README.md#license). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/C64DisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.

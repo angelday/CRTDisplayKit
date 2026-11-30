@@ -103,6 +103,20 @@ Run `node Verification/Browser/Runner/<runner> /tmp/<report-directory>` with the
 
 Palette data tests independently check upstream hashes/index order. Swift exhausts all nonempty subsets; Node checks full palettes, singletons, every pair, missing-color subsets, and reversed order. Monochrome subsets containing collided identities must reject recognition. PNG runners retain decoder differences; raw core parity uses identical bytes. Odd/one-column/one-row geometry is a project extension. The component CORS test permits only its scoped expected WebKit diagnostic; other page errors fail.
 
+## VICE Renderer
+
+The VICE renderer's tests run in the native suite above, in `Tests/C64DisplayKitTests/VICE`, with VICE's reference frames and the large test images in `Tests/C64DisplayKitTests/Resources/VICE`. The proof-of-concept app builds separately:
+
+```sh
+swift test --scratch-path /tmp/c64displaykit-build -c release --filter VICE
+xcodebuild -project VICECRT/App/VICECRTPoC.xcodeproj -scheme VICECRTPoC -configuration Release -derivedDataPath /tmp/c64displaykit-vicecrt-build/xcode build
+"$cli_bin" --render 3x --renderer vice Examples/129117.png /tmp/c64displaykit-vice-3x.png
+```
+
+XCTest checks eighteen conformance vectors of VICE's double-size output for the 6569 and the 8565, and three 6569R1 vectors whose output matched VICE's window byte for byte. The Strikeforce vectors must match VICE's hashes exactly. The random vectors must match their reference frames everywhere except the columns at the row ends, where the reference frames read index 0 instead of the adjacent rows as VICE's draw buffer does, and their whole output must match recorded hashes. A mismatch reports the differing pixels against the matching frame in `Resources/VICE/Reference`, and a separate test confirms that those frames decode to their hashes. Large-image tests render the three multi-screen test images whole against recorded hashes and check that screen-sized parts of a whole render match the same parts rendered alone, away from their edges, with either delay line. Renderer tests cover the output sizes and their mapping to VICE's window, `.signalRGB` and invalid-scale errors, the settings' model, and the VICE JSON configuration's round trip and validation. Other tests cover rendering images as they are, the draw buffer's row ends and the index 0 lines around the frame, odd-line phase independence for both models, the 8565 as the default model, derived values, VICE's display format, the first raster line each image size implies, VICE's window geometry and window sizes at 2x and 3x in each aspect mode, the whole texture's overscan in each device pixel's texel coordinate, and uniform images in both aspect modes. The xcodebuild command only compiles the app.
+
 ## Reference And Manual Checks
+
+The user compares the VICE CRT app's exact frame and VICE view with VICE side by side, with the same VIC-II model and display settings in both, and VICE in the border mode that matches the image, and checks its launch, open panel, sliders, presets, display controls, resizing, full screen, display color, VICE view's 2x, 3x, and Fill sizes, the Samples menu, and scrolling the VICE view and the exact frame over the multi-screen samples.
 
 The user verifies the example's RGB inputs, laced playback alongside static reconstructed intent, live controls/reset, input/output order, code placement beside images, mode switching with aspect correction enabled/disabled, and narrow-screen layout in shipping Safari. Automated browser checks do not establish physical PAL refresh.

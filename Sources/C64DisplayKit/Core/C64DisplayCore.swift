@@ -1,6 +1,6 @@
 import Foundation
 
-public struct C64IndexedImage: Equatable {
+public struct C64IndexedImage: Equatable, Sendable {
     public let width: Int
     public let height: Int
     public let indices: [UInt8]
@@ -28,7 +28,7 @@ public struct C64IndexedImage: Equatable {
     }
 }
 
-public struct C64RenderedImage: Equatable {
+public struct C64RenderedImage: Equatable, Sendable {
     public let width: Int
     public let height: Int
     public let rgba: [UInt8]
@@ -46,7 +46,7 @@ public protocol C64DisplayRendering {
                 output: C64DisplayOutput) throws -> C64RenderedImage
 }
 
-public struct C64DisplayImageSize: Equatable {
+public struct C64DisplayImageSize: Equatable, Sendable {
     public let width: Int
     public let height: Int
 
@@ -101,7 +101,7 @@ public enum C64ChipRevision: Equatable {
     case vicIIFirst
 }
 
-public enum C64DisplayOutput: Equatable {
+public enum C64DisplayOutput: Equatable, Sendable {
     case signalRGB
     case presentation2x
     case presentation3x

@@ -81,6 +81,45 @@ Output contains opaque `rgba` bytes. Border-inclusive rasters keep their size; r
 
 Callers synchronize in-flight GPU work before updating resources. Shader source is compiled when creating the renderer and pipelines are reused. The default initializer uses the package bundle; `libraryBundle` can supply a compiled `default.metallib`. Missing devices, resources, or pipelines report backend errors. See [the public-product probe](Verification/NativePackageProbe) and [Testing](docs/TESTING.md).
 
+## VICE Renderer
+
+`C64VICERenderer` renders the same indices with VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the window presentation of VICE's GTK3 frontend. It has its own settings on VICE's resource scales and is CPU only.
+
+```swift
+let renderer = C64VICERenderer()
+let output = try renderer.render(image, settings: .default, output: .presentation3x)
+let frame = try renderer.renderFrame(image, settings: C64VICESettings(contrast: 1000, saturation: 1000))
+```
+
+`renderFrame` returns VICE's double-size CRT output, `2 * width` by `2 * height`, which matches VICE's output byte for byte. VICE renders its CRT only at double size; `render(_:settings:output:)` presents that frame as VICE's window shows it, one pixel per point:
+
+| Output | Standard 320x200 input | VICE equivalent |
+|---|---|---|
+| `.squarePixels(scale: 2)` | 640x400 | The double-size frame itself |
+| `.presentation2x` | 600x400 | The window VICE opens with at double size, true aspect |
+| `.presentation3x` | 900x600 | The same frame in a window enlarged to 3x, scaled up with VICE's bicubic filter |
+| `.presentation(scale:)` | `ceil(width * scale * 0.93650794)` by `height * scale` | A window enlarged to that scale |
+| `.squarePixels(scale:)` | `width * scale` by `height * scale` | A window of that size with the aspect off |
+| `.signalRGB` | Unsupported; throws `C64VICERendererError.unsupportedOutput` | — |
+
+`C64VICERenderer.renderedSize(for:width:height:)` gives these sizes. The 3x output is softer than a renderer that draws its scanlines at 3x, as VICE is. Presentation runs on the CPU and matched VICE's window on an Apple GPU within 1 per channel.
+
+Images render as they are: no border is added, removed, or cropped. A 320x200 picture renders without a border, and a screenshot with its border keeps it. Multicolor artwork comes as 320x200 with paired pixels. Odd and even raster lines render differently, so `C64VICERenderer.firstRasterLine(width:height:)` derives the first row's raster line from the size:
+
+| Image | First row on raster line | Equals VICE's output for |
+|---|---|---|
+| 384x272 | 16 | A screenshot in normal border mode |
+| 408x293 | 8 | A screenshot in full border mode |
+| Any other size | 51, the display window's first line | A 320x200 image in border mode none |
+
+An image larger than the 408x293 full-border screen (`fitsVICEScreen(width:height:)` is false), such as a multi-screen picture, renders whole. VICE shows such an image one screen at a time; any screen-sized part of the whole render matches VICE's output for that part except at its edges, at the whole render's vertical alignment.
+
+`C64VICESettings` holds brightness, contrast, saturation, tint, gamma, blur, scanline shade, odd-line phase, and odd-line offset as integers on VICE's resource scales, the U-only delay line, and the VIC-II model. `.default` is VICE's defaults with x64sc's default model, the 8565. `C64VICESettings.Setting` lists each integer setting's range and VICE's display format. The odd-line phase is accepted but, as in VICE, has no effect. `C64VICEModel` offers x64sc's PAL models: `.mos6569R1` (the first revision, with five luminance levels), `.mos6569`, and `.mos8565`.
+
+`C64VICEConfiguration` is a separate versioned JSON configuration in snake_case: the nine integer settings, `delay_line` (`full` or `u-only`), and `vicii_model` (`6569r1`, `6569`, or `8565`). Decode it with `JSONDecoder` and call `settings()` to validate the version, ranges, and values; unknown keys fail with `C64VICEConfigurationError`. `defaultJSON()` supplies the defaults. The shared JSON configuration is unchanged.
+
+For a live view, render the frame once and present it with `C64VICEPresentation.present(_:in:aspectMode:background:)`, which draws the whole view as VICE's window does for a `C64VICEView` of whole points with a device scale. `C64VICEPresentationGeometry` gives the image rectangle and each device pixel's texel coordinate, and `C64VICEPresentation.windowSize(textureWidth:textureHeight:scale:aspectMode:)` gives VICE's window size at a scale. The background is `windowBackground` (gray 128) in a window and `fullScreenBackground` (black) in full screen. [The proof-of-concept app](VICECRT/README.md) uses this API.
+
 ## Import And Indexed Export
 
 For decoded bytes without a retained preparation, use `C64ImageImportAnalyzer.analyze(rgba:width:height:)`. It returns `.alreadyCanonical(image)` or `.needsMapping(proposal)`. Use `proposal.acceptedImage()` or `proposal.indexedImage(applying:)`, then `C64IndexedPNGEncoder.encode(_:transparentPixels:)`; retain the proposal's mask for transparent export.
@@ -176,9 +215,15 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --version
 "$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
 "$cli_bin" --render 2x --multicolor-report /tmp/clashes.json --multicolor-pixel-width 1 input.png /tmp/display.png
+"$cli_bin" --render 3x --renderer vice input.png /tmp/vice-3x.png
+"$cli_bin" --render 2x --renderer vice --square-pixels --vicii-model 6569r1 input.png /tmp/vice-frame.png
+"$cli_bin" config --renderer vice > /tmp/vice.json
+"$cli_bin" --render 2x --renderer vice --config /tmp/vice.json input.png /tmp/vice-configured.png
 ```
 
-Default operation exports canonical indexed PNG, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png` or `<input>-displaykit-2x.png`/`-3x.png` in the working directory.
+Default operation exports canonical indexed PNG, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png`, `<input>-displaykit-2x.png`/`-3x.png`, or with the VICE renderer `<input>-vice-2x.png`/`-3x.png` in the working directory.
+
+`--renderer vice` renders with [the VICE renderer](#vice-renderer) instead of the default `colodore`: `--render 2x` and `3x` write VICE's presentations, and `--square-pixels` at 2x writes the double-size frame itself. Its settings come from a VICE configuration (`config --renderer vice` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`; `--vicii-first-revision` selects the 6569r1. The Colodore calibration and effect options are rejected with it. Reports work with either renderer.
 
 `--bitmap-report FILE.json` adds a version-1 object containing `analysis`, the complete `C64BitmapAnalysis` in snake_case keys, to the render. It exposes per-cell color identities, pairing, region/layout, and background evidence so callers can apply hires or multicolor policy. `--bitmap-pixel-width 1|2` selects logical 4x8 or native 8x8 cells (default `2`); hires callers use `2` and ignore pair mismatches. It requires `--render` and a JSON path distinct from input and output. Choose one report format per invocation; report generation leaves rendered pixels unchanged.
 

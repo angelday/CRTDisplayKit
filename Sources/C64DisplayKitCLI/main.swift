@@ -9,8 +9,11 @@ import UniformTypeIdentifiers
 do {
     let invocation = try CLIInvocation(arguments: Array(CommandLine.arguments.dropFirst()))
     switch invocation {
-    case .printConfiguration:
-        print(try C64DisplayConfiguration.defaultJSON())
+    case .printConfiguration(let renderer):
+        switch renderer {
+        case .colodore: print(try C64DisplayConfiguration.defaultJSON())
+        case .vice: print(try C64VICEConfiguration.defaultJSON())
+        }
     case .printVersion:
         print(C64DisplayKitVersion.current)
     case .preview(let inputURL):
@@ -119,11 +122,15 @@ private func run(_ command: RenderCommand) throws {
         print("transparency: \(transparentPixels.contains(true) ? "palette entry 16" : "none")")
         print("bytes: \(pngData.count)")
 
-    case .render(let scale, let output, let settings, let configurationURL):
-        let renderer = C64DisplayCPUReferenceRenderer()
-        let rendered = try renderer.render(image,
-                                           settings: settings,
-                                           output: output)
+    case .render(let scale, let output, let renderer, let configurationURL):
+        let rendered: C64RenderedImage
+        switch renderer {
+        case .colodore(let settings):
+            rendered = try C64DisplayCPUReferenceRenderer().render(image, settings: settings, output: output)
+        case .vice(let settings):
+            rendered = try C64VICERenderer().render(image, settings: settings, output: output)
+            print("renderer: VICE, VIC-II \(settings.model.rawValue)")
+        }
         try writeRenderedPNG(rendered, to: command.outputURL)
         print("scale: \(scale.label)")
         print("settings: \(configurationURL?.path ?? "default")")
@@ -177,8 +184,22 @@ private func runPalette(_ command: PaletteCommand) throws {
     print("wrote: \(command.outputURL.path)")
 }
 
+/// The renderer a command uses: Pepto's Colodore model, the default, or VICE's PAL CRT emulation.
+private enum RendererKind {
+    case colodore
+    case vice
+
+    init(argument: String) throws {
+        switch argument.lowercased() {
+        case "colodore": self = .colodore
+        case "vice": self = .vice
+        default: throw CLIError.invalidRenderer(argument)
+        }
+    }
+}
+
 private enum CLIInvocation {
-    case printConfiguration
+    case printConfiguration(RendererKind)
     case printVersion
     case preview(URL)
     case render(RenderCommand)
@@ -187,10 +208,16 @@ private enum CLIInvocation {
 
     init(arguments: [String]) throws {
         if arguments.first == "config" {
-            guard arguments.count == 1 else {
+            switch Array(arguments.dropFirst()) {
+            case []:
+                self = .printConfiguration(.colodore)
+            case let options where options.count == 2 && options[0] == "--renderer":
+                self = .printConfiguration(try RendererKind(argument: options[1]))
+            case let options where options.count == 1 && options[0].hasPrefix("--renderer="):
+                self = .printConfiguration(try RendererKind(argument: String(options[0].dropFirst("--renderer=".count))))
+            default:
                 throw CLIError.configDoesNotAcceptArguments
             }
-            self = .printConfiguration
         } else if arguments == ["--version"] {
             self = .printVersion
         } else if arguments.first == "--preview" {
@@ -394,6 +421,9 @@ private struct RenderCommand {
         var chromaSubsampling: Bool?
         var delayLine: Bool?
         var delayType: C64DelayType?
+        var renderer: RendererKind?
+        var viciiModel: C64VICEModel?
+        var colodoreOnlyOptions: [String] = []
         var positionalArguments: [String] = []
         var index = 0
 
@@ -440,21 +470,41 @@ private struct RenderCommand {
                     throw CLIError.invalidMulticolorPixelWidth(arguments[index])
                 }
                 pixelWidth = value
+            } else if argument == "--renderer" {
+                index += 1
+                guard index < arguments.count else {
+                    throw CLIError.missingRenderOptionValue("renderer")
+                }
+                renderer = try RendererKind(argument: arguments[index])
+            } else if argument.hasPrefix("--renderer=") {
+                renderer = try RendererKind(argument: String(argument.dropFirst("--renderer=".count)))
+            } else if argument == "--vicii-model" {
+                index += 1
+                guard index < arguments.count else {
+                    throw CLIError.missingRenderOptionValue("vicii-model")
+                }
+                guard let model = C64VICEModel(configurationValue: arguments[index]) else {
+                    throw CLIError.invalidVICIIModel(arguments[index])
+                }
+                viciiModel = model
             } else if argument == "--square-pixels" {
                 usesSquarePixels = true
             } else if argument == "--brightness" {
+                colodoreOnlyOptions.append("--brightness")
                 index += 1
                 guard index < arguments.count else {
                     throw CLIError.missingDisplayValue("brightness")
                 }
                 brightness = try displayValue(named: "brightness", argument: arguments[index])
             } else if argument == "--contrast" {
+                colodoreOnlyOptions.append("--contrast")
                 index += 1
                 guard index < arguments.count else {
                     throw CLIError.missingDisplayValue("contrast")
                 }
                 contrast = try displayValue(named: "contrast", argument: arguments[index])
             } else if argument == "--saturation" {
+                colodoreOnlyOptions.append("--saturation")
                 index += 1
                 guard index < arguments.count else {
                     throw CLIError.missingDisplayValue("saturation")
@@ -463,22 +513,31 @@ private struct RenderCommand {
             } else if argument == "--vicii-first-revision" {
                 usesVICIIOriginalRevision = true
             } else if argument == "--scanlines" {
+                colodoreOnlyOptions.append("--scanlines")
                 scanLines = true
             } else if argument == "--no-scanlines" {
+                colodoreOnlyOptions.append("--no-scanlines")
                 scanLines = false
             } else if argument == "--hanover-bars" {
+                colodoreOnlyOptions.append("--hanover-bars")
                 hanoverBars = true
             } else if argument == "--no-hanover-bars" {
+                colodoreOnlyOptions.append("--no-hanover-bars")
                 hanoverBars = false
             } else if argument == "--chroma-subsampling" {
+                colodoreOnlyOptions.append("--chroma-subsampling")
                 chromaSubsampling = true
             } else if argument == "--no-chroma-subsampling" {
+                colodoreOnlyOptions.append("--no-chroma-subsampling")
                 chromaSubsampling = false
             } else if argument == "--delay-line" {
+                colodoreOnlyOptions.append("--delay-line")
                 delayLine = true
             } else if argument == "--no-delay-line" {
+                colodoreOnlyOptions.append("--no-delay-line")
                 delayLine = false
             } else if argument == "--delay-type" {
+                colodoreOnlyOptions.append("--delay-type")
                 index += 1
                 guard index < arguments.count else {
                     throw CLIError.missingRenderOptionValue("delay-type")
@@ -521,7 +580,23 @@ private struct RenderCommand {
                                                     withIntermediateDirectories: true)
         }
         let resolvedOutputMode: OutputMode
-        if let renderScale {
+        if let renderScale, renderer == .vice {
+            if let option = colodoreOnlyOptions.first {
+                throw CLIError.optionRequiresColodore(option)
+            }
+            var settings = try configurationURL.map(loadVICESettings) ?? .default
+            if usesVICIIOriginalRevision {
+                guard viciiModel == nil || viciiModel == .mos6569R1 else { throw CLIError.conflictingVICIIModels }
+                settings.model = .mos6569R1
+            }
+            if let viciiModel {
+                settings.model = viciiModel
+            }
+            resolvedOutputMode = .render(scale: renderScale,
+                                         output: usesSquarePixels ? renderScale.squarePixelOutput : renderScale.presentationOutput,
+                                         renderer: .vice(settings),
+                                         configurationURL: configurationURL)
+        } else if let renderScale {
             var settings = try configurationURL.map(loadDisplaySettings) ?? .default
             if let brightness {
                 settings.brightness = brightness
@@ -550,9 +625,10 @@ private struct RenderCommand {
             if let delayType {
                 settings.delayType = delayType
             }
+            guard viciiModel == nil else { throw CLIError.optionRequiresVICE("--vicii-model") }
             resolvedOutputMode = .render(scale: renderScale,
                                          output: usesSquarePixels ? renderScale.squarePixelOutput : renderScale.presentationOutput,
-                                         settings: settings,
+                                         renderer: .colodore(settings),
                                          configurationURL: configurationURL)
         } else {
             guard configurationURL == nil else {
@@ -567,7 +643,9 @@ private struct RenderCommand {
                   hanoverBars == nil,
                   chromaSubsampling == nil,
                   delayLine == nil,
-                  delayType == nil else {
+                  delayType == nil,
+                  renderer == nil,
+                  viciiModel == nil else {
                 throw CLIError.renderOptionsRequireRender
             }
             resolvedOutputMode = .indexedPNG
@@ -590,8 +668,13 @@ private enum OutputMode {
     case indexedPNG
     case render(scale: RenderScale,
                 output: C64DisplayOutput,
-                settings: C64DisplaySettings,
+                renderer: RendererSettings,
                 configurationURL: URL?)
+}
+
+private enum RendererSettings {
+    case colodore(C64DisplaySettings)
+    case vice(C64VICESettings)
 }
 
 private enum RenderScale {
@@ -679,14 +762,33 @@ private func loadDisplaySettings(_ configurationURL: URL) throws -> C64DisplaySe
     }
 }
 
+private func loadVICESettings(_ configurationURL: URL) throws -> C64VICESettings {
+    let data: Data
+    do {
+        data = try Data(contentsOf: configurationURL)
+    } catch {
+        throw CLIError.couldNotReadConfiguration(configurationURL.path)
+    }
+
+    do {
+        return try JSONDecoder().decode(C64VICEConfiguration.self, from: data).settings()
+    } catch let error as C64VICEConfigurationError {
+        throw CLIError.invalidConfiguration(path: configurationURL.path, reason: error.description)
+    } catch {
+        throw CLIError.invalidConfiguration(path: configurationURL.path, reason: error.localizedDescription)
+    }
+}
+
 private func resolvedOutputURL(inputURL: URL, outputPath: String?, mode: OutputMode) throws -> URL {
     let path = outputPath ?? {
         let basename = inputURL.deletingPathExtension().lastPathComponent
         switch mode {
         case .indexedPNG:
             return "\(basename)-c64-indexed.png"
-        case .render(let scale, _, _, _):
+        case .render(let scale, _, .colodore, _):
             return "\(basename)-displaykit-\(scale.label).png"
+        case .render(let scale, _, .vice, _):
+            return "\(basename)-vice-\(scale.label).png"
         }
     }()
 
@@ -792,7 +894,7 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       c64displaykit --check-prg hires|multicolor input.png --prg-report output.json [PRG options]
       c64displaykit --export-prg hires|multicolor input.png output.prg [PRG options]
       c64displaykit --preview input.png
-      c64displaykit config
+      c64displaykit config [--renderer vice]
       c64displaykit --version
       c64displaykit --help
 
@@ -803,6 +905,14 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     a JSON configuration passed through --config, and optional render overrides.
     It accepts opaque input only. If output.png is omitted, the output is
     <input>-displaykit-<scale>x.png.
+
+    --renderer vice renders with VICE's PAL CRT emulation instead of the default
+    colodore renderer: 2x is VICE's window at double size and 3x the same frame
+    scaled up as VICE shows it, with true aspect; --square-pixels at 2x writes
+    the double-size frame itself. Its settings use VICE's resource scales from a
+    VICE JSON configuration (c64displaykit config --renderer vice) and
+    --vicii-model. Images render as they are, without added borders. If
+    output.png is omitted, the output is <input>-vice-<scale>x.png.
 
     --preview opens the input PNG unchanged in a native DisplayKit window.
 
@@ -823,7 +933,12 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       --palette output.png
           Write the calibrated 16-color palette as a PNG.
       --config settings.json
-          Use a JSON CRT configuration with --render only.
+          Use a JSON CRT configuration with --render only; with --renderer vice,
+          a VICE configuration.
+      --renderer colodore|vice
+          Select the renderer (default colodore).
+      --vicii-model 6569r1|6569|8565
+          Select the VIC-II model for --renderer vice (default 8565).
       --bitmap-report output.json
           Write versioned bitmap cell facts alongside --render for hires or multicolor inspection.
       --bitmap-pixel-width 1|2
@@ -841,7 +956,8 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       --saturation 0...100
           Override CRT saturation for this render.
       --vicii-first-revision
-          Use the first VIC-II revision tint for this render or palette.
+          Use the first VIC-II revision tint for this render or palette; with
+          --renderer vice, the 6569r1.
       --scanlines | --no-scanlines
           Enable or disable presentation scanlines for this render.
       --hanover-bars | --no-hanover-bars
@@ -854,8 +970,9 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           Select the chroma delay-line model for this render.
       --preview input.png
           Open the supplied PNG unchanged in a native preview window.
-      config
-          Print the versioned default JSON configuration to standard output.
+      config [--renderer vice]
+          Print the versioned default JSON configuration to standard output;
+          with --renderer vice, the VICE configuration.
 
     """
     fileHandle.write(Data(usage.utf8))
@@ -878,6 +995,11 @@ enum CLIError: Error, CustomStringConvertible {
     case invalidDisplayValue(String, String)
     case missingRenderOptionValue(String)
     case invalidDelayType(String)
+    case invalidRenderer(String)
+    case invalidVICIIModel(String)
+    case optionRequiresColodore(String)
+    case optionRequiresVICE(String)
+    case conflictingVICIIModels
     case previewDoesNotAcceptOptions
     case cannotRenderTransparentImage
     case conflictingAnalysisReports
@@ -928,6 +1050,16 @@ enum CLIError: Error, CustomStringConvertible {
             return "missing value for --\(option)"
         case .invalidDelayType(let value):
             return "invalid delay type \(value); expected full-chroma or u-only-1084"
+        case .invalidRenderer(let value):
+            return "invalid renderer \(value); expected colodore or vice"
+        case .invalidVICIIModel(let value):
+            return "invalid VIC-II model \(value); expected 6569r1, 6569, or 8565"
+        case .optionRequiresColodore(let option):
+            return "\(option) applies only to the colodore renderer; VICE settings come from --config"
+        case .optionRequiresVICE(let option):
+            return "\(option) requires --renderer vice"
+        case .conflictingVICIIModels:
+            return "--vicii-first-revision selects the 6569r1 and conflicts with --vicii-model"
         case .previewDoesNotAcceptOptions:
             return "--preview accepts exactly one input PNG"
         case .conflictingAnalysisReports:
@@ -978,6 +1110,11 @@ enum CLIError: Error, CustomStringConvertible {
              .invalidDisplayValue,
              .missingRenderOptionValue,
              .invalidDelayType,
+             .invalidRenderer,
+             .invalidVICIIModel,
+             .optionRequiresColodore,
+             .optionRequiresVICE,
+             .conflictingVICIIModels,
              .previewDoesNotAcceptOptions,
              .conflictingAnalysisReports,
              .multicolorReportRequiresRender,
