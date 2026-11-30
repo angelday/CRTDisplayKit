@@ -63,7 +63,8 @@ public struct C64VICERenderer {
         width <= VICEFrame.fullScreenSize.width && height <= VICEFrame.fullScreenSize.height
     }
 
-    private static func presentation(for output: C64DisplayOutput) throws -> (scale: Int, aspectMode: C64VICEAspectMode) {
+    /// The scale and aspect mode of an output; `.squarePixels(scale: 2)` is the double-size frame itself.
+    static func presentation(for output: C64DisplayOutput) throws -> (scale: Int, aspectMode: C64VICEAspectMode) {
         let presentation: (scale: Int, aspectMode: C64VICEAspectMode)
         switch output {
         case .signalRGB: throw C64VICERendererError.unsupportedOutput(output)

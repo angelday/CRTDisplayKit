@@ -1,6 +1,6 @@
 # C64DisplayKit Swift API And CLI
 
-Requires macOS 15+ and a Swift 6.0-compatible toolchain. Add `.package(path: "../C64DisplayKit")` with `.product(name: "C64DisplayKit", package: "c64displaykit")`, or link the local library product in Xcode. Keep `C64DisplayKit_C64DisplayKit.bundle` with deployed consumers; it contains the package-owned Metal shader.
+Requires macOS 15+ and a Swift 6.0-compatible toolchain. Add `.package(path: "../C64DisplayKit")` with `.product(name: "C64DisplayKit", package: "c64displaykit")`, or link the local library product in Xcode. Keep `C64DisplayKit_C64DisplayKit.bundle` with deployed consumers; it contains the package-owned Metal shaders.
 
 ## Native Prepared Import And Image Adapters
 
@@ -83,7 +83,7 @@ Callers synchronize in-flight GPU work before updating resources. Shader source 
 
 ## VICE Renderer
 
-`C64VICERenderer` renders the same indices with VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the window presentation of VICE's GTK3 frontend. It has its own settings on VICE's resource scales and is CPU only.
+`C64VICERenderer` renders the same indices with VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the window presentation of VICE's GTK3 frontend. It has its own settings on VICE's resource scales. `C64VICEMetalRenderer` renders the same output on the GPU.
 
 ```swift
 let renderer = C64VICERenderer()
@@ -102,7 +102,7 @@ let frame = try renderer.renderFrame(image, settings: C64VICESettings(contrast: 
 | `.squarePixels(scale:)` | `width * scale` by `height * scale` | A window of that size with the aspect off |
 | `.signalRGB` | Unsupported; throws `C64VICERendererError.unsupportedOutput` | — |
 
-`C64VICERenderer.renderedSize(for:width:height:)` gives these sizes. The 3x output is softer than a renderer that draws its scanlines at 3x, as VICE is. Presentation runs on the CPU and matched VICE's window on an Apple GPU within 1 per channel.
+`C64VICERenderer.renderedSize(for:width:height:)` gives these sizes. The 3x output is softer than a renderer that draws its scanlines at 3x, as VICE is. The presentation matched VICE's window on an Apple GPU within 1 per channel.
 
 Images render as they are: no border is added, removed, or cropped. A 320x200 picture renders without a border, and a screenshot with its border keeps it. Multicolor artwork comes as 320x200 with paired pixels. Odd and even raster lines render differently, so `C64VICERenderer.firstRasterLine(width:height:)` derives the first row's raster line from the size:
 
@@ -121,6 +121,10 @@ An image larger than the 408x293 full-border screen (`fitsVICEScreen(width:heigh
 `C64VICEConfiguration` is a separate versioned JSON configuration in snake_case: the nine integer settings, `delay_line` (`full` or `u-only`), and `vicii_model` (`6569r1`, `6569`, or `8565`). Decode it with `JSONDecoder` and call `settings()` to validate the version, ranges, and values; unknown keys fail with `C64VICEConfigurationError`. `defaultJSON()` supplies the defaults. The shared JSON configuration is unchanged.
 
 For a live view, render the frame once and present it with `C64VICEPresentation.present(_:in:aspectMode:background:)`, which draws the whole view as VICE's window does for a `C64VICEView` of whole points with a device scale. `C64VICEPresentationGeometry` gives the image rectangle and each device pixel's texel coordinate, and `C64VICEPresentation.windowSize(textureWidth:textureHeight:scale:aspectMode:)` gives VICE's window size at a scale. The background is `windowBackground` (gray 128) in a window and `fullScreenBackground` (black) in full screen. [The proof-of-concept app](VICECRT/README.md) uses this API.
+
+### VICE On Metal
+
+`C64VICEMetalRenderer` produces `C64VICERenderer`'s outputs, sizes, and errors on the GPU, byte for byte: the CRT filter is integer arithmetic and table lookups, and the presentation applies the same bicubic taps in the same order without fused multiply-adds. Its API mirrors `C64DisplayMetalRenderer` with `C64VICESettings`: `render`, `renderFrame`, `renderTexture`, `makeTexture`, `encodeRender(... into:commandBuffer:)` for caller-owned command buffers, and `makeSession(for:)`. A session keeps its buffers, each output size's bicubic taps, and the tables of the settings it rendered last. Tables reach the GPU as bytes copied when a render is encoded, so a settings change never alters a render already in flight; `update(image:)` requires the session's image size, and as with Colodore sessions the caller synchronizes it with in-flight work. The shader source compiles with safe math when the renderer is created, unless `libraryBundle` supplies a `default.metallib` holding the VICE kernels. Metal renders VICE's window at the output's size; for other view sizes, `C64VICEPresentation` presents on the CPU.
 
 ## Import And Indexed Export
 

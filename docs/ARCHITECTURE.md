@@ -76,6 +76,7 @@ indices → per-line luma and chroma tables (VIC-II model, settings) → 3-tap l
 - Numerics follow VICE's: `f32` and `f64` where VICE uses them, decimal constants parsed with one correct rounding, 32-bit wrapping integers, channels wrapped to 16 bits, and floor means for interpolated columns.
 - Presentation centers an image `W·sx` by `H·sy` device pixels in the view; each image edge samples half a point inside the texture, so at exactly twice the frame size the whole texture covers 1538x1090 device pixels from (-1, -1). The bicubic filter is Mitchell-Netravali with `B = C = 1/3`, applied separably in `f32`. VICE's window opens at its minimum size: the texture's size with the width multiplied by 0.93650794 and rounded up in true mode.
 - The CRT filter reaches two pixels to either side and one line up or down, so a multi-screen image renders whole, and any screen-sized part matches VICE's output for that part away from its edges.
+- The Metal renderer runs the same steps as three compute passes: channel rows, the double-size frame, and the presentation, which filters each output pixel's four frame rows horizontally and then the results vertically, in the CPU's order. It wraps 32-bit integers through unsigned arithmetic, writes out arithmetic right shifts, takes the settings' tables as bytes at encoding, and compiles with safe math and floating-point contraction off, so its output equals the CPU's byte for byte.
 
 Intentional differences from VICE:
 
@@ -85,7 +86,7 @@ Intentional differences from VICE:
 | Off, custom, and true aspect modes | Off and true; no custom aspect ratio |
 | Normal, full, debug, and none border modes | No border mode: images render at their own size, with VICE's raster lines for 384x272 and 408x293 screenshots and the display window's for everything else |
 | Shows one screen of a larger image at a time | Renders an image larger than the full-border screen whole, at one vertical alignment |
-| Presentation on the GPU | Presentation on the CPU, within 1 per channel of VICE's window on an Apple GPU |
+| Presentation on the GPU | Presentation on the CPU or Metal, identical to each other and within 1 per channel of VICE's window on an Apple GPU |
 
 VICE's reference frames and the large test images are test resources, not runtime resources. [Testing](TESTING.md#vice-renderer) describes the checks.
 

@@ -126,6 +126,42 @@ func runProbe() throws {
     }
     print("Session image/settings updates and restoration: exact byte matches")
 
+    let viceCPU = C64VICERenderer()
+    let viceMetal = C64VICEMetalRenderer(device: device)
+    let viceSettings = C64VICESettings(brightness: 1100, contrast: 1000, saturation: 1300, tint: 900,
+                                       uOnlyDelayLine: true, model: .mos6569R1)
+    try compare(viceMetal.renderFrame(image, settings: viceSettings),
+                against: viceCPU.renderFrame(image, settings: viceSettings),
+                label: "VICE frame", maximum: 0, meanLimit: 0)
+    let vicePresentation = try viceMetal.render(image, settings: viceSettings, output: .presentation3x)
+    try require(vicePresentation.width == 900 && vicePresentation.height == 600,
+                "VICE presentation 3x dimensions changed")
+    try compare(vicePresentation, against: viceCPU.render(image, settings: viceSettings, output: .presentation3x),
+                label: "VICE presentation 3x", maximum: 0, meanLimit: 0)
+    let viceTexture = try viceMetal.renderTexture(image, settings: viceSettings, output: .presentation3x)
+    try require(try pixels(from: viceTexture.texture, queue: queue) == vicePresentation.rgba,
+                "VICE texture output differs from the byte-rendering path")
+    let viceSession = try viceMetal.makeSession(for: image)
+    let viceDestination = try viceMetal.makeTexture(for: image, output: .presentation2x)
+    for (number, pair) in [(image, C64VICESettings.default), (updated, viceSettings),
+                           (image, C64VICESettings.default)].enumerated() {
+        try viceSession.update(image: pair.0)
+        guard let commands = queue.makeCommandBuffer() else {
+            throw ProbeFailure(description: "Could not create VICE session command buffer")
+        }
+        let size = try viceSession.encodeRender(settings: pair.1, output: .presentation2x,
+                                                into: viceDestination, commandBuffer: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        if let error = commands.error { throw error }
+        try require(size.width == 600 && size.height == 400, "VICE presentation 2x dimensions changed")
+        let readback = C64RenderedImage(width: size.width, height: size.height,
+                                        rgba: try pixels(from: viceDestination, queue: queue))
+        try require(readback == viceCPU.render(pair.0, settings: pair.1, output: .presentation2x),
+                    "VICE session update \(number + 1) differs from CPU rendering")
+    }
+    print("VICE texture and session paths: exact byte matches")
+
     let rgba = indices.flatMap { index -> [UInt8] in
         let color = C64ImageImportAnalyzer.canonicalPalette[Int(index)]
         return [color.r, color.g, color.b, 255]
