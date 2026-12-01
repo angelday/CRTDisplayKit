@@ -27,15 +27,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   hanoverBars: false,
   chromaSubsampling: true,
   delayLine: true,
-  delayType: "full-chroma",
-  chipRevision: "vicii-normal",
-});
-
-// Pepto's source/capture profile is explicit, never silently used as defaults.
-export const COLODORE_REFERENCE_SETTINGS = Object.freeze({
-  ...DEFAULT_SETTINGS,
-  hanoverBars: true,
   delayType: "u-only-1084",
+  chipRevision: "vicii-normal",
 });
 
 const numericSettings = ["brightness", "contrast", "saturation"];

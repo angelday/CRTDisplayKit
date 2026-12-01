@@ -77,7 +77,7 @@ public struct C64DisplaySettings: Equatable {
                 hanoverBars: Bool = false,
                 chromaSubsampling: Bool = true,
                 delayLine: Bool = true,
-                delayType: C64DelayType = .fullChroma,
+                delayType: C64DelayType = .uOnly1084,
                 chipRevision: C64ChipRevision = .vicIINormal) {
         self.brightness = brightness
         self.contrast = contrast

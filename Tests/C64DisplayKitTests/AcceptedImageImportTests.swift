@@ -18,7 +18,7 @@ final class AcceptedImageImportTests: XCTestCase {
         let root = try XCTUnwrap(Bundle.module.url(forResource: "cases", withExtension: "json", subdirectory: "Resources/ImageImportBaseline/v1")).deletingLastPathComponent()
         return try Data(contentsOf: root.appendingPathComponent(path))
     }
-    private func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
+    private func hash(_ data: Data) -> String { SHA256.hash(data: CanonicalPaletteTestSupport.legacyPNG(data)).map { String(format: "%02x", $0) }.joined() }
     private func rawPrepared() throws -> C64PreparedImageImport {
         try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 4, height: 1,
             rgba: [124, 45, 52, 255, 46, 44, 155, 0, 248, 248, 248, 255, 124, 45, 52, 255]))
@@ -140,7 +140,7 @@ final class AcceptedImageImportTests: XCTestCase {
             guard baseline["indices"] != nil else { continue }
             let prepared = try C64ImageImportPreparation.prepare(data: png(input["path"] as! String))
             let accepted = try prepared.accept()
-            XCTAssertEqual(try accepted.canonicalPreview().rgba, pixels(baseline["previewRGBA"] as! [String: Any]))
+            XCTAssertEqual(try accepted.canonicalPreview().rgba, CanonicalPaletteTestSupport.rgba(pixels(baseline["previewRGBA"] as! [String: Any])))
             XCTAssertEqual(hash(try accepted.indexedPNGData()), baseline["indexedPNG_SHA256"] as? String)
             XCTAssertEqual(try decodeExport(accepted.indexedPNGData()).rgba, try accepted.canonicalPreview().rgba)
             for edit in observed["reviewedEdits"] as? [[String: Any]] ?? [] {
@@ -149,7 +149,7 @@ final class AcceptedImageImportTests: XCTestCase {
                 try state.assign(state.sourceColors[0], to: target)
                 let revised = try prepared.accept(using: state), expectedResult = edit["result"] as! [String: Any]
                 XCTAssertEqual(revised.indexedImage.indices, indices(expectedResult["indices"] as! [[Int]]))
-                XCTAssertEqual(try revised.canonicalPreview().rgba, pixels(expectedResult["previewRGBA"] as! [String: Any]))
+                XCTAssertEqual(try revised.canonicalPreview().rgba, CanonicalPaletteTestSupport.rgba(pixels(expectedResult["previewRGBA"] as! [String: Any])))
                 XCTAssertEqual(hash(try revised.indexedPNGData()), expectedResult["indexedPNG_SHA256"] as? String)
                 XCTAssertEqual(try decodeExport(revised.indexedPNGData()).rgba, try revised.canonicalPreview().rgba)
             }
@@ -176,7 +176,7 @@ final class AcceptedImageImportTests: XCTestCase {
         var snapshot = accepted.indexedImage.indices; snapshot[0] = 15
         XCTAssertEqual(accepted.indexedImage.indices[0], 2)
         var preview = try accepted.canonicalPreview().rgba; preview[0] = 0
-        XCTAssertEqual(try accepted.canonicalPreview().rgba[0], 129)
+        XCTAssertEqual(try accepted.canonicalPreview().rgba[0], 175)
         let reversed = try C64PaletteMappingState(sourceColors: Array(prepared.sourceColors.reversed()), mappings: prepared.mappingProposal.proposedMappings)
         XCTAssertEqual(try prepared.accept(using: reversed).acceptedMappings.map(\.sourceColor), prepared.sourceColors)
     }

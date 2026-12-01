@@ -1,15 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createColodoreDisplay,C64ImportError} from "./api.js";
-import {createColodoreDisplay as direct} from "../src/internal/controller.js";
+import {createDisplayController,C64ImportError} from "./api.js";
+import {createDisplayController as direct} from "../src/internal/controller.js";
 const failure = code => e => e instanceof C64ImportError && e.domain === "controller" && e.code === code;
 test("controller imports are DOM-free and share the same factory", () => {
-  assert.equal(createColodoreDisplay,direct);assert.equal(typeof document,"undefined");
-  assert.throws(()=>createColodoreDisplay(),failure("browserUnavailable"));
+  assert.equal(createDisplayController,direct);assert.equal(typeof document,"undefined");
+  assert.throws(()=>createDisplayController(),failure("browserUnavailable"));
 });
 test("controller initial options reject invalid settings/mode/timing before allocation", () => {
   for (const [options,code] of [[null,"invalidOptions"],[{unknown:true},"invalidOptions"],
     [{settings:{brightness:101}},"invalidSettings"],[{output:null},"invalidOutput"],[{mode:"filter"},"invalidMode"],
     [{aspectCorrection:"false"},"invalidAspectCorrection"],[{playing:1},"invalidPlaying"],[{phaseDurationMilliseconds:0},"invalidPhaseDuration"],
-    [{phaseDurationMilliseconds:Infinity},"invalidPhaseDuration"]]) assert.throws(()=>createColodoreDisplay(options),failure(code));
+    [{phaseDurationMilliseconds:Infinity},"invalidPhaseDuration"],[{renderer:"other"},"invalidRenderer"],
+    [{viceSettings:{gamma:5}},"invalidSettings"],[{viceSettings:{model:"8565"}},"invalidSettings"],
+    [{renderer:"vice",output:"signal-rgb"},"unsupportedOutput"]]) assert.throws(()=>createDisplayController(options),failure(code));
 });

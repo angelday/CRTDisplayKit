@@ -47,7 +47,7 @@ final class PNGMetadataTests: XCTestCase {
                 XCTAssertEqual(Int(value.bitDepth), facts["bitDepth"] as? Int, id)
                 XCTAssertEqual(value.isIndexed, facts["isIndexed"] as? Bool, id)
                 XCTAssertEqual(rows(value.palette), facts["palette"] as? [[Int]], id)
-                XCTAssertEqual(value.declaresCanonicalC64Palette, observed["canonicalContainerShortcut"] as? Bool, id)
+                XCTAssertEqual(value.declaresCanonicalC64Palette, false, id)
                 let file = try XCTUnwrap(declarations.first { $0["path"] as? String == input["path"] as? String })
                 XCTAssertEqual(value.width, file["declaredWidth"] as? Int, id); XCTAssertEqual(value.height, file["declaredHeight"] as? Int, id)
             } else { XCTAssertThrowsError(try C64PNGMetadata.read(from: data), id) }
@@ -72,13 +72,13 @@ final class PNGMetadataTests: XCTestCase {
 
     func testDeclaredPaletteDoesNotAcceptPartialAlphaOrCountUnusedEntries() throws {
         let partial = try C64PNGMetadata.read(from: png("png/canonical-partial-trns.png"))
-        XCTAssertEqual(partial.canonicalPaletteLayout, .sixteenColors)
+        XCTAssertNil(partial.canonicalPaletteLayout)
         XCTAssertTrue(partial.hasPartialPaletteTransparency); XCTAssertEqual(partial.indexedPaletteAlpha?[2], 128)
         XCTAssertThrowsError(try C64ImageImportAnalyzer.analyze(rgba: [129, 51, 56, 128], width: 1, height: 1)) { error in
             XCTAssertEqual(error as? C64ImageImportError, .partiallyTransparentPixel(alpha: 128))
         }
         let reserved = try C64PNGMetadata.read(from: png("png/canonical-binary.png"))
-        XCTAssertEqual(reserved.canonicalPaletteLayout, .sixteenColorsAndTransparency)
+        XCTAssertNil(reserved.canonicalPaletteLayout)
         XCTAssertEqual(reserved.transparencyBytes, [UInt8](repeating: 255, count: 16) + [0]); XCTAssertFalse(reserved.hasPartialPaletteTransparency)
         let unused = try C64PNGMetadata.read(from: png("png/unused-palette-slots.png"))
         XCTAssertEqual(unused.paletteEntryCount, 17)

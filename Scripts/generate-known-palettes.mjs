@@ -70,11 +70,12 @@ async function generateKnownPalettes() {
   }
   // The named default must remain the public canonical palette, not a second
   // independently drifting definition of the default RGB values.
-  const defaultPalette = catalog.palettes.find(p => p.id === "pepto-default");
-  if (defaultPalette) {
+  const defaultPalette = catalog.palettes.find(p => p.id === "vice-default");
+  assert.ok(defaultPalette, "vice-default canonical profile is required");
+  {
     assert.equal(defaultPalette.mappings.length, CANONICAL_PALETTE.length);
     for (const mapping of defaultPalette.mappings) {
-      assert.equal(colorKey(mapping.sourceColor), colorKey(CANONICAL_PALETTE[mapping.targetIndex]), "pepto-default must match canonical RGB values");
+      assert.equal(colorKey(mapping.sourceColor), colorKey(CANONICAL_PALETTE[mapping.targetIndex]), "vice-default must match canonical RGB values");
     }
   }
 

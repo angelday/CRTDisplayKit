@@ -1,12 +1,12 @@
 # C64DisplayKit
 
-Import and display Commodore 64 artwork using Pepto's [Colodore](https://www.colodore.com/) model. C64DisplayKit maps source RGB colors to the sixteen C64 color indices, then renders brightness, contrast, saturation, chroma effects, scanlines, and corrected pixel proportions.
+Import and display Commodore 64 artwork using Pepto's [Colodore](https://www.colodore.com/) model or the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. C64DisplayKit maps source RGB colors to the sixteen C64 color indices, then renders brightness, contrast, saturation, chroma effects, scanlines, and corrected pixel proportions.
 
 ```text
 PNG or RGBA → proposed or edited mapping → C64 indices → rendered output
 ```
 
-The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, rendered output, and bitmap cell analysis for hires and multicolor constraints. The native library and CLI also encode hardware bitmaps and executable C64 PRGs, and offer a second renderer, on the CPU or Metal, that reproduces VICE 3.10's VIC-II PAL CRT output. Applications and pages supply their own controls and review UI.
+The project provides a macOS Swift library with CPU and Metal renderers, a CLI, and a JavaScript `<c64-display>` web component with managed playback. It supports single images, related laced phases, canonical indexed PNG export, rendered output, and bitmap cell analysis for hires and multicolor constraints. The native library and CLI also encode hardware bitmaps and executable C64 PRGs. A second renderer reproduces VICE 3.10's VIC-II PAL CRT output, on the CPU or Metal natively and in JavaScript in the web component, where it is the default, with the same bytes everywhere. Applications and pages supply their own controls and review UI.
 
 ## Swift Quick Start
 
@@ -50,6 +50,8 @@ The [example](http://127.0.0.1:8765/Examples/) shows still images at 2x and 3x, 
 
 Images keep their dimensions and may contain at most sixteen visible colors with binary transparency. Partial alpha and fully clear images fail. Import performs no quantization or resizing. Canonical RGB identities take priority, followed by exact [verified palette recognition](docs/KNOWN_PALETTES.md), then a perceptual one-to-one proposal. Callers can edit the mapping before acceptance.
 
+The canonical identity and indexed PNG palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Indexed export uses the frozen factory palette independently of the selected renderer and calibration. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
+
 Renderers consume indices `0...15` and produce opaque output. A separate mask preserves transparency in canonical previews and indexed PNGs. Related phases share one mapping; browser presentation manages playback, while native consumers supply clocks.
 
 | Standard 320x200 input | Output size |
@@ -58,13 +60,13 @@ Renderers consume indices `0...15` and produce opaque output. A separate mask pr
 | 2x presentation | 600x399 |
 | 3x presentation | 900x598 |
 
-Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. The native VICE renderer follows VICE's window sizes instead: 600x400 at 2x and 900x600 at 3x for a 320x200 image, and 640x400 for its double-size frame; it has no signal RGB output. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions. Native APIs also offer square-pixel output and other integer scales. The VICE renderer, native or in the browser, follows VICE's window sizes instead: 600x400 at 2x and 900x600 at 3x for a 320x200 image, and 640x400 for its double-size frame; it has no signal RGB output. Both browser modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. Palette controls apply in both modes, and `signal-rgb` keeps source dimensions. Indexed export retains source dimensions. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Versioning
 
-C64DisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and golden tests, so they are released together under one number, currently `0.1.0`. It is declared twice, as `C64DisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `c64displaykit --version` prints it, and the browser component reports it as `customElements.get("c64-display").version`.
+C64DisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and golden tests, so they are released together under one number, currently `0.2.0`. It is declared twice, as `C64DisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `c64displaykit --version` prints it, and the browser component reports it as `customElements.get("c64-display").version`.
 
-Every bundle `JavaScript/scripts/build.mjs` writes begins with a two-line banner: first the version and the commit it was built from, as in `// C64DisplayKit 0.1.0 (3f6a7f7)`, then the Colodore credit. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
+Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// C64DisplayKit 0.2.0 (3f6a7f7)`, then the Colodore and VICE credits. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
 
 Change both declarations together. Before 1.0, a change that consumers must adapt to raises the minor version, and anything else raises the patch version. Releases are tagged `v<version>`.
 

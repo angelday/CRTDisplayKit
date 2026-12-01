@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {Script} from "node:vm";
-import {COLODORE_REFERENCE_SETTINGS} from "../src/internal/contract.js";
+import {DEFAULT_SETTINGS} from "../src/internal/contract.js";
 
 const root = new URL("../../", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("Verification/Browser/reference.json", root)));
@@ -27,8 +27,8 @@ test("source script parses without importing or running the page's dependencies"
   assert.doesNotThrow(() => new Script(inline[0], {filename: "colodore.html:inline"}));
 });
 
-test("the explicit reference profile records the HTML's actual defaults", () => {
-  assert.deepEqual(COLODORE_REFERENCE_SETTINGS, manifest.referenceDefaults);
+test("the public defaults use the archived Colodore settings with Hanover bars off", () => {
+  assert.deepEqual(DEFAULT_SETTINGS, {...manifest.referenceDefaults, hanoverBars: false});
   for (const [name, value] of Object.entries(manifest.referenceDefaults)) {
     if (["delayType", "chipRevision"].includes(name)) continue;
     assert.match(html, new RegExp(`var\\s+${name}\\s*=\\s*${value}\\s*;`));

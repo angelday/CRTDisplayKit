@@ -1,6 +1,6 @@
 # C64DisplayKit JavaScript Module
 
-Display Commodore 64 PNG artwork on a webpage with `<c64-display>`. The component maps input colors to the C64's sixteen color indices and renders them using Pepto's [Colodore](https://www.colodore.com/) model. It supports still images, laced playback, reconstructed pixels, picture controls, and PNG export.
+Display Commodore 64 PNG artwork on a webpage with `<c64-display>`. The component maps input colors to the C64's sixteen color indices and renders them with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10 or Pepto's [Colodore](https://www.colodore.com/) model. It supports still images, laced playback, reconstructed pixels, picture controls, and PNG export.
 
 `c64-display.js` is a minified, self-contained ES module. Rendering, palette data, image loading, and playback are included; there are no additional runtime libraries or palette files to load. Your artwork stays separate.
 
@@ -34,12 +34,12 @@ There is no default export. A side-effect import, as in the quick start, is suff
 The element class reports the C64DisplayKit version it was built from as a static property, so a page can read it without importing the module itself:
 
 ```js
-customElements.get("c64-display").version; // "0.1.0"
+customElements.get("c64-display").version; // "0.2.0"
 ```
 
 The package has a single version shared with the Swift library; see [Versioning](../README.md#versioning). Unbundled source, which only the package's own tests load, reports `"source"`.
 
-`npm run build` writes the ES module to `dist/c64-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<c64-display>` when it runs, for contexts that cannot load modules. Both formats begin with a banner naming the version and the commit they were built from, as in `// C64DisplayKit 0.1.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes.
+`npm run build` writes the ES module to `dist/c64-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<c64-display>` when it runs, for contexts that cannot load modules. Both formats begin with a banner naming the version and the commit they were built from, as in `// C64DisplayKit 0.2.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the Colodore and VICE credits.
 
 ## Images And Color Mapping
 
@@ -72,6 +72,20 @@ Images retain their original dimensions and must contain at most sixteen visible
 
 Input and output are limited to 16,384 pixels per side and 16,777,216 pixels in total. Rendering also needs intermediate surfaces within those limits, so a large input may not fit the requested output.
 
+## Renderers
+
+`renderer` selects how the artwork is drawn. `vice`, the default, shows it as VICE 3.10 does: its PAL CRT filter at double size, presented with the bicubic filter of VICE's GTK3 window. Its output equals the native `C64VICERenderer`'s byte for byte, in every browser. `colodore` uses Pepto's display model.
+
+```html
+<c64-display src="./artwork.png" renderer="colodore"></c64-display>
+```
+
+Each renderer has its own settings, whose names start with the renderer's name, and keeps them while the other renderer is selected: `colodore-brightness` changes nothing while VICE is drawing. `chip-revision` applies to both; VICE uses its 8565 for `vicii-normal` and its 6569R1 for `vicii-first`. VICE's settings use the units its settings dialog shows, so values can be copied from VICE, and they default to VICE's own.
+
+VICE renders its CRT only at double size. `2x` is VICE's window at double size and `3x` the same frame enlarged with VICE's bicubic filter: for a 320x200 image, 600x400 and 900x600 with aspect correction, or 640x400 and 960x600 without. A 384x272 or 408x293 image is drawn as VICE's normal-border or full-border screen, which decides which rows fall on odd raster lines; any other size starts on the display window's first line. VICE has no `signal-rgb` output. Choosing it while VICE is selected, or choosing VICE while it is the output, reports `controller/unsupportedOutput` and keeps the previous value.
+
+VICE renders in JavaScript on the CPU. A still image renders once per change, and a laced pair once per phase.
+
 ## Laced Artwork And Pixel View
 
 Supply two related phase images instead of `src`:
@@ -88,7 +102,7 @@ Both phases must have matching dimensions, valid image data, and at most sixteen
 
 The default phase duration is 20 ms: a nominal 50 phase slots per second, or 40 ms for a complete A/B cycle. Browser scheduling and display refresh determine the visible timing; missed slots are skipped rather than queued.
 
-Set `mode="pixels"` to show sharp pixels with the same scale and aspect correction as Display mode. For a laced pair, this shows the static reconstructed intent. Brightness, contrast, saturation, and VIC-II revision affect the palette in both modes. Spatial CRT effects apply only to `mode="display"`.
+Set `mode="pixels"` to show sharp pixels with the same scale and aspect correction as Display mode. For a laced pair, this shows the static reconstructed intent. Pixels mode uses the selected renderer's palette, adjusted by its brightness, contrast, and saturation, VICE's tint and gamma, and the chip revision. Spatial CRT effects apply only to `mode="display"`.
 
 ```html
 <c64-display
@@ -99,7 +113,7 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 </c64-display>
 ```
 
-`output` selects the scale in both modes and defaults to `3x`. Pixel view uses nearest-neighbor sampling without blending colors. Its default palette is canonical; picture controls adjust those colors. In this example, a 384x272 reconstruction produces a 720x543 canvas with the default aspect correction. Set `aspect-correction="false"` for square pixels at 768x544.
+`output` selects the scale in both modes and defaults to `3x`. Pixel view uses nearest-neighbor sampling without blending colors. Its colors are the selected renderer's palette, adjusted by the picture controls. In this example, a 384x272 reconstruction produces a 720x544 canvas with the default aspect correction, or 720x543 with Colodore. Set `aspect-correction="false"` for square pixels at 768x544 with either renderer.
 
 ## Attributes And Matching Properties
 
@@ -108,39 +122,63 @@ Set `mode="pixels"` to show sharp pixels with the same scale and aspect correcti
 | `src` | `src` | PNG URL | No source |
 | `src-a`, `src-b` | `srcA`, `srcB` | Laced phase PNG URLs; both required | No source |
 | `even-column-phase` | `evenColumnPhase` | `auto`, `phaseA`, `phaseB` | `auto` |
+| `renderer` | `renderer` | `vice`, `colodore` | `vice` |
 | `alt` | `alt` | Accessible image label; empty marks it decorative | Canvas label: "C64 artwork" |
-| `output` | `output` | `signal-rgb`, `2x`, `3x` | `3x` |
+| `output` | `output` | `2x`, `3x`; with Colodore also `signal-rgb` | `3x` |
 | `mode` | `mode` | `display`, `pixels` | `display` |
 | `aspect-correction` | `aspectCorrection` | Boolean | `true` |
 | `playing` | `playing` | Boolean | `true` |
 
-The following controls expose Colodore's rendering model:
+Each renderer's settings carry its name. The chip revision applies to both.
 
 | HTML attribute | JavaScript property | Values | Default |
 |---|---|---|---|
-| `brightness` | `brightness` | Number from 0 through 100 | `50` |
-| `contrast` | `contrast` | Number from 0 through 100 | `100` |
-| `saturation` | `saturation` | Number from 0 through 100 | `50` |
-| `scanlines` | `scanLines` | Boolean | `true` |
-| `chroma-subsampling` | `chromaSubsampling` | Boolean; reduced color resolution creates color bleed | `true` |
-| `hanover-bars` | `hanoverBars` | Boolean; alternating-line color effects | `false` |
-| `delay-line` | `delayLine` | Boolean; PAL color smoothing | `true` |
-| `delay-type` | `delayType` | `full-chroma`, `u-only-1084` | `full-chroma` |
-| `chip-revision` | `chipRevision` | `vicii-normal` for later revisions, `vicii-first` for the first revision | `vicii-normal` |
+| `chip-revision` | `chipRevision` | `vicii-normal` for later revisions, `vicii-first` for the first revision; VICE uses its 8565 and 6569R1 | `vicii-normal` |
 
-Brightness, contrast, saturation, and chip revision apply in both modes. Scanlines, chroma subsampling, Hanover bars, and delay-line filtering apply only in Display mode.
+### Colodore Settings
 
-Boolean attributes accept bare/empty, `"true"`, or `"false"`, ignoring case and surrounding whitespace. For example, use `scanlines="false"` to disable scanlines. Removing a control attribute restores its default.
+The Colodore settings use the archived Colodore settings with Hanover bars off by default.
+
+| HTML attribute | JavaScript property | Values | Default |
+|---|---|---|---|
+| `colodore-brightness` | `colodoreBrightness` | Number from 0 through 100 | `50` |
+| `colodore-contrast` | `colodoreContrast` | Number from 0 through 100 | `100` |
+| `colodore-saturation` | `colodoreSaturation` | Number from 0 through 100 | `50` |
+| `colodore-scanlines` | `colodoreScanLines` | Boolean | `true` |
+| `colodore-chroma-subsampling` | `colodoreChromaSubsampling` | Boolean; reduced color resolution creates color bleed | `true` |
+| `colodore-hanover-bars` | `colodoreHanoverBars` | Boolean; alternating-line color effects | `false` |
+| `colodore-delay-line` | `colodoreDelayLine` | Boolean; PAL color smoothing | `true` |
+| `colodore-delay-type` | `colodoreDelayType` | `full-chroma`, `u-only-1084` | `u-only-1084` |
+
+Brightness, contrast, and saturation apply in both modes. Scanlines, chroma subsampling, Hanover bars, and delay-line filtering apply only in Display mode.
+
+### VICE Settings
+
+| HTML attribute | JavaScript property | Values | Default |
+|---|---|---|---|
+| `vice-brightness` | `viceBrightness` | Percent from 0 through 200 | `100` |
+| `vice-contrast` | `viceContrast` | Percent from 0 through 200 | `125` |
+| `vice-saturation` | `viceSaturation` | Percent from 0 through 200 | `125` |
+| `vice-tint` | `viceTint` | Percent from -25 through 25 | `0` |
+| `vice-gamma` | `viceGamma` | Number from 0 through 4 | `1` |
+| `vice-blur` | `viceBlur` | Percent from 0 through 100 | `50` |
+| `vice-scanline-shade` | `viceScanlineShade` | Percent from 0 through 100; the brightness of the lines between scanlines | `75` |
+| `vice-odd-line-offset` | `viceOddLineOffset` | Percent from -50 through 50 | `-12.5` |
+| `vice-u-only-delay-line` | `viceUOnlyDelayLine` | Boolean; the 1084 monitor's U-only delay line instead of the full PAL delay line | `false` |
+
+VICE's configuration stores these as integers, such as 1250 for 125% contrast and 908 for a tint of -2.3%; a value between two of those steps rounds to the nearer. Brightness, contrast, saturation, tint, and gamma apply in both modes. Blur, scanline shade, the odd-line offset, and the delay line apply only in Display mode. VICE's odd-line phase is left out because it has no effect in VICE's color model.
+
+Boolean attributes accept bare/empty, `"true"`, or `"false"`, ignoring case and surrounding whitespace. For example, use `colodore-scanlines="false"` to disable Colodore's scanlines. Removing a control attribute restores its default.
 
 JavaScript properties take typed numbers, booleans, or the listed strings. Assigning `null` or `undefined` to a control removes its attribute and restores its default. Invalid control attributes emit `error` and preserve the previous valid settings; invalid control property assignments also throw. Numeric values must be finite and enum strings must match exactly.
 
 ### Aspect Ratio And Size
 
-Aspect correction is enabled by default in both modes. For a 320x200 input, `2x` produces 600x399 pixels and `3x` produces 900x598. More generally, corrected size is `round(width * scale * 15 / 16)` by `(height - 1) * scale + 1`.
+Aspect correction is enabled by default in both modes. For a 320x200 input, VICE produces 600x400 pixels at `2x` and 900x600 at `3x`, the sizes of VICE's window; see [Renderers](#renderers). Colodore produces 600x399 and 900x598: its corrected size is `round(width * scale * 15 / 16)` by `(height - 1) * scale + 1`.
 
-Set `aspect-correction="false"` or `picture.aspectCorrection = false` for square-pixel dimensions: 640x400 at `2x` or 960x600 at `3x`. This changes geometry in both modes; it does not disable CRT effects in Display mode or change the palette. `signal-rgb` always keeps the input raster size, regardless of this setting. CSS can resize either view while preserving its intrinsic proportions.
+Set `aspect-correction="false"` or `picture.aspectCorrection = false` for square-pixel dimensions: 640x400 at `2x` or 960x600 at `3x`, with either renderer. This changes geometry in both modes; it does not disable CRT effects in Display mode or change the palette. Colodore's `signal-rgb` always keeps the input raster size, regardless of this setting. CSS can resize either view while preserving its intrinsic proportions.
 
-Aspect correction belongs to presentation, independently of how the image is drawn. Keeping the same scale and proportions when switching modes lets you compare laced playback with reconstructed intent without the artwork changing size. Pixels mode still bypasses spatial CRT effects and retains brightness, contrast, saturation, and VIC-II revision. Indexed PNG export always retains the original raster and canonical palette.
+Aspect correction belongs to presentation, independently of how the image is drawn. Keeping the same scale and proportions when switching modes lets you compare laced playback with reconstructed intent without the artwork changing size. Pixels mode still bypasses spatial CRT effects and retains the palette settings. Indexed PNG export always retains the original raster and canonical palette.
 
 ```js
 const picture = document.querySelector("c64-display");
@@ -165,18 +203,20 @@ Change one property to preserve other settings, or assign `settings` to replace 
 ```js
 const picture = document.querySelector("c64-display");
 await picture.ready;
-picture.brightness = 60;
-picture.saturation = 65;
-picture.settings = {}; // Reset picture controls to defaults.
+picture.viceSaturation = 100;
+picture.colodoreBrightness = 60;
+picture.settings = {}; // Reset both renderers' settings to defaults.
 ```
 
-`settings` uses the rendering property names from the table, including `scanLines`, `delayType`, and `chipRevision`. It does not include `output`, `mode`, `aspectCorrection`, or playback controls. Changing settings reuses the imported image without fetching or decoding it again.
+`settings` uses the rendering property names from the tables, such as `colodoreScanLines`, `viceTint`, and `chipRevision`, and holds both renderers' settings. It does not include `renderer`, `output`, `mode`, `aspectCorrection`, or playback controls. Changing settings reuses the imported image without fetching or decoding it again.
 
 Setting a nonempty `src` clears the phase URLs. Setting a nonempty phase URL clears `src`. Assigning the same URL attributes again does not reload them. Replacing an image cancels the previous pending load; the last successful image remains visible during loading and after a failed replacement.
 
 Assign a source before awaiting its `ready` promise. Without a source, the initial promise waits. A newer source rejects an unfinished previous attempt with `component/superseded`; removal uses `component/disconnected`, and clearing the source uses `component/noSource`. Control errors are reported separately and do not replace source readiness.
 
-`state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, or `null`), `settings`, `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `loading`, `animating`, and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
+`state.status` is `idle`, `loading`, `ready`, `error`, or `disconnected`. `state.error` holds the latest error or `null`. `state.display` is `null` while disconnected; otherwise it contains `hasImage`, `sourceKind` (`still`, `related`, or `null`), `renderer`, `settings` (equal to the `settings` property), `output`, `mode`, `aspectCorrection`, `playing`, `phase` (`phaseA`, `phaseB`, or `null`), `loading`, `animating`, and `disposed`. Use the top-level `status` for component readiness; `playing` records the preference, while `animating` reports active playback.
+
+The canonical identity and indexed PNG palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Indexed export uses the frozen factory palette independently of the selected renderer and calibration. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
 
 ## Methods And Export
 
@@ -216,7 +256,7 @@ Switching to Pixels mode pauses animation while retaining the play preference. R
 |---|---|
 | `loading` | `{status}` when an image load starts. |
 | `ready` | `{status, canvas, state}` after the current source renders successfully. |
-| `render` | `{status, canvas, state, reason}` after a frame changes; reason is `source`, `settings`, `output`, `mode`, `aspectCorrection`, or `phase`. |
+| `render` | `{status, canvas, state, reason}` after a frame changes; reason is `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, or `phase`. |
 | `error` | `{status, error}` for loading, control, or playback failures. |
 
 All events bubble across shadow boundaries. The `state` in ready/render events is the display snapshot described above. A `render` event can occur while loading; use `ready` or the `ready` event to detect successful source completion.
@@ -229,7 +269,7 @@ picture.addEventListener("error", event => {
 });
 ```
 
-Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, and `component/inconclusivePhaseAlignment`. Errors from PNG decoding, import, and export retain their own domains.
+Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check those fields rather than parsing error messages. Examples include `component/httpError` with `details.status`, `component/sourceLoadFailed` for network/CORS failures, `component/incompletePhasePair`, `component/inconclusivePhaseAlignment`, and `controller/unsupportedOutput` for VICE with `signal-rgb`. Errors from PNG decoding, import, and export retain their own domains.
 
 ## Styling And Accessibility
 
@@ -253,4 +293,6 @@ The canvas has an image role and uses `alt` as its accessible label. An omitted 
 
 Project-owned code is GPL-2.0-or-later, Copyright (C) 2026 Jozsef Schaffer; see [LICENSE](LICENSE).
 
-The renderer's display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license. The project license covers C64DisplayKit's code, not Pepto's page. The archived copy of that page and the test fixtures are excluded from the runtime package.
+The Colodore renderer's display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license. The project license covers C64DisplayKit's code, not Pepto's page. The archived copy of that page and the test fixtures are excluded from the runtime package.
+
+The VICE renderer reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model, credited in the [project license notes](../README.md#license).

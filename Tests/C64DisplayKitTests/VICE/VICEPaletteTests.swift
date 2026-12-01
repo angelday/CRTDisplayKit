@@ -23,7 +23,7 @@ final class VICEPaletteTests: XCTestCase {
                        133, 255, 205, 205, 205],
         ]
         for model in C64VICEModel.allCases {
-            var settings = C64VICESettings.default
+            var settings = C64VICESettings(contrast: 1250, saturation: 1250)
             settings.model = model
             XCTAssertEqual(flat(settings.displayPalette()), expected[model], model.rawValue)
         }

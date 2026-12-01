@@ -144,7 +144,7 @@ test("catalog generation rejects redundant profiles, undeclared collisions, and 
     copyFileSync(new URL("Scripts/generate-known-palettes.mjs", root), join(directory, "Scripts/generate-known-palettes.mjs"));
     copyFileSync(new URL("JavaScript/src/internal/import/shared.js", root), join(directory, "JavaScript/src/internal/import/shared.js"));
     const catalog = JSON.parse(readFileSync(new URL("Palettes/known-palettes.json", root)));
-    const duplicate = structuredClone(catalog.palettes[0]);
+    const duplicate = structuredClone(catalog.palettes.find(p => p.id === "hawkeye"));
     duplicate.id = "hawkeye-copy";
     duplicate.mappings = duplicate.mappings.slice(0, 3);
     catalog.palettes.push(duplicate);
@@ -170,8 +170,8 @@ test("catalog generation rejects redundant profiles, undeclared collisions, and 
 });
 
 
-test("pepto-default is the public canonical palette and retains the canonical fast path", () => {
-  const profile = KNOWN_PALETTE_DATA.find(p => p.id === "pepto-default");
+test("vice-default is the public canonical palette and retains the canonical fast path", () => {
+  const profile = KNOWN_PALETTE_DATA.find(p => p.id === "vice-default");
   assert.ok(profile);
   const ordered = [...profile.entries].sort((a, b) => a[1] - b[1]);
   assert.deepEqual(ordered.map(([rgb]) => color(rgb)), CANONICAL_PALETTE);
@@ -216,4 +216,17 @@ test("indexed decoder association reports a verified profile without trusting ar
   assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: ["armalyte"]});
   const unrelated = prepareImageImport({width: 1, height: 1, rgba: Uint8Array.of(40, 3, 7, 255)}, {metadata});
   assert.equal(unrelated.sourcePaletteRecognition.kind, "inferred");
+});
+
+
+test("Pepto indexed PNG remains recognized and exports the new canonical palette", async () => {
+  const {readPNGPixels} = await import("./png-pixels.js");
+  const {encodeIndexedPNGBytes} = await import("../src/internal/png.js");
+  const image = readPNGPixels(new URL("../../Tests/C64DisplayKitTests/Resources/PaletteMappings/pepto-default.png", import.meta.url));
+  const prepared = prepareImageImport(image);
+  assert.equal(prepared.sourcePaletteRecognition.kind, "known");
+  assert.ok(prepared.sourcePaletteRecognition.paletteIDs.includes("pepto-default"));
+  assert.deepEqual([...prepared.accept().indexedImage.indices], targets);
+  const bytes = await encodeIndexedPNGBytes(prepared.accept());
+  assert.deepEqual(readPNGMetadata(bytes).palette, CANONICAL_PALETTE);
 });

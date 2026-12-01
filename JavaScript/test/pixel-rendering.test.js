@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {renderPixelFrame} from "../src/internal/renderer.js";
 import {createRGBPalette} from "../src/internal/colodore-canvas-core.js";
-import {CANONICAL_PALETTE} from "../src/internal/import/shared.js";
+import {KNOWN_PALETTE_DATA} from "../src/internal/import/known-palette-data.js";
 
 const colors = {A: [129, 51, 56, 255], B: [117, 206, 200, 255], C: [0, 0, 0, 0], D: [255, 255, 255, 255]};
 const samples = grid => Uint8ClampedArray.from([...grid.join("")].flatMap(key => colors[key]));
@@ -30,9 +30,9 @@ test("pixel rendering defaults to corrected 3x and owns its output bytes", () =>
   assert.deepEqual(unscaled, image());
 });
 
-test("default pixel palette is canonical; each palette control affects its colors", () => {
+test("Colodore pixel palette retains Pepto colors; each palette control affects its colors", () => {
   const baseline = createRGBPalette();
-  assert.deepEqual(baseline.map(rgb => [...rgb]), CANONICAL_PALETTE.map(({r,g,b}) => [r,g,b]));
+  assert.deepEqual(baseline.map(rgb => [...rgb]), [...KNOWN_PALETTE_DATA.find(p => p.id === "pepto-default").entries].sort((a,b) => a[1]-b[1]).map(([rgb]) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]));
   for (const settings of [{brightness:67}, {contrast:73}, {saturation:25}, {chipRevision:"vicii-first"}]) {
     assert.notDeepEqual(createRGBPalette(settings), baseline);
   }

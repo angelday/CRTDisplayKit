@@ -84,6 +84,7 @@ try {
               require(equal(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, frame.rgba), name + " convenience exact rendered frame");
               canvas.width = 0; canvas.height = 0;
               const element = document.createElement("c64-display");
+              element.renderer = "colodore";
               element.image = Uint8Array.from(bytes);
               document.body.append(element);
               try { await element.ready; require(equal(element.readback().rgba, frame.rgba), name + " component exact rendered frame"); }

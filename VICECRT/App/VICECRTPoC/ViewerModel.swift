@@ -72,7 +72,7 @@ struct PresentedImage {
 @MainActor
 @Observable
 final class ViewerModel {
-    var settings = C64VICESettings.proofOfConcept() { didSet { reconcile() } }
+    var settings = C64VICESettings.default { didSet { reconcile() } }
     /// The VIC-II model, a machine setting that the CRT presets keep.
     var vicIIModel: C64VICEModel {
         get { settings.model }

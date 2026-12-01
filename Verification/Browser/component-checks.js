@@ -3,7 +3,10 @@ import {createOriginalOracle} from "./original-oracle.js";
 
 export async function runComponentChecks(api,component,fixtures,origin,corsOrigin,preUpgrade) {
   const paletteOracle=await createOriginalOracle({willReadFrequently:false});
-  const pixelExpected=(preview,scale,settings={},aspectCorrection=true)=>pixelPreview(preview,scale,paletteOracle.rgbPalette(api.normalizeSettings(settings)),aspectCorrection);
+  // Oracles take Colodore's own setting names; component settings carry a colodore/vice prefix.
+  const toColodore=settings=>Object.fromEntries(Object.entries(settings).filter(([key])=>!key.startsWith("vice"))
+    .map(([key,value])=>[key.startsWith("colodore")?key[8].toLowerCase()+key.slice(9):key,value]));
+  const pixelExpected=(preview,scale,settings={},aspectCorrection=true)=>pixelPreview(preview,scale,paletteOracle.rgbPalette(api.normalizeSettings(toColodore(settings))),aspectCorrection);
   const checks=[],frames=[],elements=[],phaseSourceURLs=[];
   const check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -15,7 +18,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   const frameBytes=c=>Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data);
   const expected=(image,settings={},output="3x",aspectCorrection=true)=>{
     const renderer=api.createColodoreRenderer();
-    try { renderer.render(image.indexedImage,{settings,output,aspectCorrection});return renderer.readback(); }
+    try { renderer.render(image.indexedImage,{settings:toColodore(settings),output,aspectCorrection});return renderer.readback(); }
     finally {renderer.dispose();}
   };
   function expectFrame(element,wanted,label) {
@@ -29,9 +32,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(error instanceof Error&&error.domain===domain&&error.code===code,`${label}: ${error?.domain}/${error?.code}`);
     return error;
   }
+  // Most checks compare against the Colodore renderer, so they select it; renderer:null keeps the default (VICE).
   function create(attributes={}) {
     const element=document.createElement("c64-display");elements.push(element);
-    for(const [name,value] of Object.entries(attributes))element.setAttribute(name,value);
+    for(const [name,value] of Object.entries({renderer:"colodore",...attributes}))if(value!==null)element.setAttribute(name,value);
     document.body.append(element);return element;
   }
   const originalDecode=Image.prototype.decode;
@@ -55,27 +59,33 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(e.canvas.getAttribute("aria-label")==="Spectrum through Colodore"&&e.canvas.getAttribute("role")==="img","accessible canvas alt label");
     check(e.id==="display-one"&&e.className==="artwork"&&e.shadowRoot.querySelector('[part="status"]').hidden,"ordinary host attributes and status parts");
     expectFrame(e,expected(accepted(raw())),"default component/core parity");
-    const config={brightness:64,contrast:86,saturation:73,scanLines:false,hanoverBars:true,chromaSubsampling:false,delayLine:false,delayType:"u-only-1084",chipRevision:"vicii-first"};
+    const config={colodoreBrightness:64,colodoreContrast:86,colodoreSaturation:73,colodoreScanLines:false,colodoreHanoverBars:true,colodoreChromaSubsampling:false,colodoreDelayLine:false,colodoreDelayType:"full-chroma",chipRevision:"vicii-first"};
     e.settings=config;e.output="2x";
     expectFrame(e,expected(accepted(raw()),config,"2x"),"full settings property and output parity");
-    check(e.getAttribute("scanlines")==="false"&&e.getAttribute("chip-revision")==="vicii-first","settings reflect documented attributes");
-    e.setAttribute("scanlines","");check(e.scanLines===true,"bare boolean attribute enables setting");
-    e.setAttribute("scanlines","false");check(e.scanLines===false,"false boolean attribute disables setting");
-    e.removeAttribute("brightness");check(e.brightness===50,"removed numeric attribute restores default");
-    e.removeAttribute("scanlines");check(e.scanLines===true,"removed boolean attribute restores default");
+    check(e.getAttribute("colodore-scanlines")==="false"&&e.getAttribute("chip-revision")==="vicii-first"&&e.getAttribute("vice-contrast")==="110","settings reflect documented attributes");
+    e.setAttribute("colodore-scanlines","");check(e.colodoreScanLines===true,"bare boolean attribute enables setting");
+    e.setAttribute("colodore-scanlines","false");check(e.colodoreScanLines===false,"false boolean attribute disables setting");
+    e.removeAttribute("colodore-brightness");check(e.colodoreBrightness===50,"removed numeric attribute restores default");
+    e.removeAttribute("colodore-scanlines");check(e.colodoreScanLines===true,"removed boolean attribute restores default");
+    e.removeAttribute("colodore-hanover-bars");check(e.colodoreHanoverBars===false,"removing Hanover bars override restores the Colodore default");
+    e.removeAttribute("colodore-delay-type");check(e.colodoreDelayType==="u-only-1084","removing delay type override restores the Colodore default");
     const before=e.readback(),validSettings=e.settings,errorCount=events.filter(x=>x.type==="error").length;
-    e.setAttribute("brightness","invalid");
+    e.setAttribute("colodore-brightness","invalid");
     check(events.filter(x=>x.type==="error").length===errorCount+1&&e.state.error.code==="invalidAttribute","invalid attribute reports structured event");
     expectFrame(e,before,"invalid attribute preserves canvas");check(equal(e.settings,validSettings),"invalid attribute preserves valid configuration");
     check(!e.shadowRoot.querySelector('[part="status"]').hidden,"error fallback is visible");
-    e.brightness=57;check(e.state.status==="ready","valid correction clears parameter error");
-    await reject((async()=>{e.settings={brightness:101};})(),"component","invalidSettings","invalid settings property rejects");
-    e.settings={brightness:58};check(e.contrast===100&&e.scanLines===true,"settings property replaces omitted settings with defaults");
+    e.colodoreBrightness=57;check(e.state.status==="ready","valid correction clears parameter error");
+    await reject((async()=>{e.settings={colodoreBrightness:101};})(),"component","invalidSettings","invalid settings property rejects");
+    await reject((async()=>{e.settings={brightness:58};})(),"component","invalidSettings","former unprefixed settings names are rejected");
+    e.settings=config;
+    e.settings={colodoreBrightness:58};
+    check(e.colodoreContrast===100&&e.colodoreScanLines===true&&e.colodoreHanoverBars===false&&e.colodoreDelayType==="u-only-1084",
+      "settings property replaces omitted settings with defaults");
     e.alt="";check(e.canvas.getAttribute("aria-hidden")==="true"&&!e.canvas.hasAttribute("aria-label"),"empty alt marks output decorative");
     e.alt="Restored label";
     const nativePNG=await api.preparePNG(bytes("canonical-indexed"));
     const srcOnly=create({src:"/fixtures/canonical-indexed.png"});await srcOnly.ready;
-    check(equal(srcOnly.settings,api.DEFAULT_SETTINGS)&&srcOnly.output==="3x"&&srcOnly.mode==="display"&&srcOnly.aspectCorrection===true&&srcOnly.playing===true,
+    check(equal(srcOnly.settings,api.DEFAULT_COMPONENT_SETTINGS)&&srcOnly.renderer==="colodore"&&srcOnly.output==="3x"&&srcOnly.mode==="display"&&srcOnly.aspectCorrection===true&&srcOnly.playing===true,
       "src-only markup uses all public display defaults");
     expectFrame(srcOnly,expected(nativePNG.accept()),"src-only markup renders with default parameters");
     const outputEvents=[];srcOnly.addEventListener("render",event=>outputEvents.push(event.detail));
@@ -99,15 +109,15 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     pixelView.output="2x";pixelView.removeAttribute("output");
     expectFrame(pixelView,pixelPreview(canonicalPixels,3),"Pixels removed output restores 3x");
     pixelView.output="2x";
-    for(const settings of [{brightness:67},{contrast:73},{saturation:25},{chipRevision:"vicii-first"}]){
+    for(const settings of [{colodoreBrightness:67},{colodoreContrast:73},{colodoreSaturation:25},{chipRevision:"vicii-first"}]){
       pixelView.settings=settings;
       expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),`Pixels palette control ${Object.keys(settings)[0]} matches original generator`);
       check(!equal(Array.from(pixelView.readback().rgba),Array.from(pixelPreview(canonicalPixels,2).rgba)),"palette control changes visible Pixels colors");
     }
-    pixelView.settings={brightness:64,contrast:87,saturation:32,hanoverBars:true,chipRevision:"vicii-first"};
+    pixelView.settings={colodoreBrightness:64,colodoreContrast:87,colodoreSaturation:32,colodoreHanoverBars:true,chipRevision:"vicii-first"};
     expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),"Pixels uses adjusted palette colors at corrected 2x");
     const adjustedPixels=pixelView.readback();
-    pixelView.scanLines=false;pixelView.chromaSubsampling=false;pixelView.delayLine=false;pixelView.hanoverBars=false;pixelView.delayType="u-only-1084";
+    pixelView.colodoreScanLines=false;pixelView.colodoreChromaSubsampling=false;pixelView.colodoreDelayLine=false;pixelView.colodoreHanoverBars=false;pixelView.colodoreDelayType="u-only-1084";
     expectFrame(pixelView,adjustedPixels,"Pixels ignores spatial CRT controls while keeping palette adjustments");
     const pixelPNG=(await api.decodePNG(await pixelView.exportRenderedPNG())).image;
     check(pixelPNG.width===13&&pixelPNG.height===9&&equal(Array.from(pixelPNG.rgba),Array.from(pixelView.readback().rgba)),"Pixels rendered PNG has the selected scale and exact pixels");
@@ -122,7 +132,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     pixelView.settings={};expectFrame(pixelView,pixelPreview(canonicalPixels,2),"Pixels reset restores canonical palette without changing scale");
     const aspectEvents=[],aspectDecodeStart=decodes;
     pixelView.addEventListener("render",event=>aspectEvents.push(event.detail));
-    pixelView.settings={brightness:64,contrast:87,saturation:32};
+    pixelView.settings={colodoreBrightness:64,colodoreContrast:87,colodoreSaturation:32};
     for(const aspectCorrection of [false,true]) for(const [output,scale] of [["2x",2],["3x",3],["signal-rgb",1]]) {
       pixelView.output=output;pixelView.aspectCorrection=aspectCorrection;
       check(pixelView.getAttribute("aspect-correction")===String(aspectCorrection)&&pixelView.state.display.aspectCorrection===aspectCorrection,"aspect property reflects into markup and state");
@@ -152,10 +162,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(decodes===aspectDecodeStart,"aspect and mode changes reuse prepared image data");
     const sourceDecodeStart=decodes;e.image=new File([bytes("canonical-indexed")],"c64.png");await e.ready;
     check(decodes===sourceDecodeStart+1,"File source decodes once");
-    e.brightness=62;e.output="signal-rgb";e.chipRevision="vicii-first";
+    e.colodoreBrightness=62;e.output="signal-rgb";e.chipRevision="vicii-first";
     check(decodes===sourceDecodeStart+1,"attribute updates do not decode source again");
     expectFrame(e,expected(nativePNG.accept(),e.settings,e.output),"PNG component/convenience/core parity");
-    const convenience=await api.renderColodore(bytes("canonical-indexed"),{settings:e.settings,output:e.output});
+    const convenience=await api.renderColodore(bytes("canonical-indexed"),{settings:toColodore(e.settings),output:e.output});
     check(equal(frameBytes(convenience),frameBytes(e.canvas)),"actual one-shot and component pixels agree");
     const exported=await api.decodePNG(await e.exportRenderedPNG());
     check(equal(Array.from(exported.image.rgba),Array.from(e.readback().rgba)),"component rendered export pixels");
@@ -171,7 +181,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const fallback=create();const content=document.createElement("span");content.slot="fallback";content.textContent="Page-owned fallback";fallback.append(content);
     check(fallback.shadowRoot.querySelector("slot").assignedElements()[0]===content,"custom fallback slot stays page-owned");
     // Source replacement and URL loading use normal browser fetch.
-    const url=create({src:"/fixtures/canonical-indexed.png",brightness:"60",output:"signal-rgb"});await url.ready;
+    const url=create({src:"/fixtures/canonical-indexed.png","colodore-brightness":"60",output:"signal-rgb"});await url.ready;
     expectFrame(url,expected(nativePNG.accept(),{brightness:60},"signal-rgb"),"relative src URL pipeline");
     const urlFrame=url.readback();url.src="/fixtures/missing.png";
     const http=await reject(url.ready,"component","httpError","HTTP failure readiness");
@@ -180,7 +190,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     url.src="/fixtures/seventeen-colors.png";await reject(url.ready,"preparation","tooManyColors","excess palette failure readiness");expectFrame(url,urlFrame,"mapping failure keeps previous picture");
     url.src=corsOrigin+"/fixtures/canonical-indexed.png";await reject(url.ready,"component","sourceLoadFailed","normal cross-origin CORS failure");
     url.src="/fixtures/slow.png?latest-parameters";const slowReady=url.ready;check(url.getAttribute("aria-busy")==="true","URL loading exposes busy state");
-    url.settings={brightness:67,scanLines:false};url.output="2x";await slowReady;
+    url.settings={colodoreBrightness:67,colodoreScanLines:false};url.output="2x";await slowReady;
     expectFrame(url,expected(nativePNG.accept(),url.settings,url.output),"latest parameters apply during URL fetch");
     url.src="/fixtures/slow.png?supersede";const older=url.ready;url.image=raw(3);
     await reject(older,"component","superseded","new image supersedes pending fetch");await url.ready;
@@ -200,7 +210,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(decodes===decodedOnce&&detachable.canvas===stableCanvas,"reconnect reuses prepared PNG with same output element");
     expectFrame(detachable,expected(nativePNG.accept()),"reconnected output parity");
     // Source ownership works even if bytes are assigned while disconnected.
-    const owned=document.createElement("c64-display");elements.push(owned);const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
+    const owned=document.createElement("c64-display");owned.setAttribute("renderer","colodore");elements.push(owned);const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
     const getterBytes=owned.image;getterBytes.fill(0);document.body.append(owned);await owned.ready;
     expectFrame(owned,expected(nativePNG.accept()),"disconnected assignment snapshots source and getter bytes");
     const phaseRaw=shift=>({width:8,height:4,rgba:Uint8Array.from(Array.from({length:32},(_,i)=>{
@@ -214,7 +224,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(declarative.srcA===phaseSourceURLs[0]&&declarative.srcB===phaseSourceURLs[1]&&declarative.evenColumnPhase==="auto","phase URL properties reflect declarative attributes");
     expectFrame(declarative,expected(declarativePair.phaseA,{},"signal-rgb"),"declarative pair automatic alignment and phase A");
     declarative.mode="pixels";const declarativeIntent=declarativePair.intent.canonicalPreview();
-    expectFrame(declarative,declarativeIntent,"declarative pair reconstructs detected intent");
+    expectFrame(declarative,pixelExpected(declarativeIntent,1),"declarative pair reconstructs detected intent");
     for(const [output,scale] of [["2x",2],["3x",3]]){
       declarative.output=output;expectFrame(declarative,pixelPreview(declarativeIntent,scale),`declarative reconstructed intent ${output}`);
       check(!declarative.state.display.animating&&declarative.state.display.output===output,"scaled reconstructed component stays static with selected output");
@@ -229,7 +239,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       }
     }
     declarative.output="signal-rgb";
-    const pairDecodeCount=decodes;declarative.brightness=63;declarative.mode="display";
+    const pairDecodeCount=decodes;declarative.colodoreBrightness=63;declarative.mode="display";
     check(decodes===pairDecodeCount,"pair settings do not decode either phase again");
     declarative.remove();document.body.append(declarative);await declarative.ready;
     check(decodes===pairDecodeCount,"pair reconnect reuses both prepared phases");
@@ -284,7 +294,79 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       document.body.append(document.adoptNode(adopted));await adopted.ready;
       check(adopted.canvas instanceof HTMLCanvasElement,"readoption restores parent realm");
     } finally {iframe.remove();}
-    const independent=create();independent.image=raw();await independent.ready;e.settings={brightness:10};
+    // VICE: the component's frames must equal the Swift renderer's pinned outputs, through URL loading and import.
+    const resources="/Tests/C64DisplayKitTests/Resources/";
+    const vectors=await (await fetch(resources+"VICE/renderer-vectors.json")).json();
+    const vector=(image,output,model="8565")=>vectors.outputs.find(v=>v.image===image&&v.output===output&&v.settings.model===model);
+    const sha=async rgba=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",rgba))).map(value=>value.toString(16).padStart(2,"0")).join("");
+    async function expectVector(element,wanted,label){
+      const actual=element.readback();
+      check(actual.width===wanted.width&&actual.height===wanted.height&&await sha(actual.rgba)===wanted.sha256,label);
+      check(equal(frameBytes(element.canvas),Array.from(actual.rgba)),label+" visible canvas");
+      frames.push({label,width:actual.width,height:actual.height,rgba:actual.rgba});
+    }
+    const strikeforceURL=resources+"VICE/TestImages/strikeforce.png";
+    const strikeforce=(await api.preparePNG(await (await fetch(strikeforceURL)).blob())).accept();
+    const vice=create({src:strikeforceURL,renderer:null});await vice.ready;
+    check(vice.renderer==="vice"&&vice.state.display.renderer==="vice"&&vice.viceContrast===110&&vice.viceOddLineOffset===-12.5,"markup without a renderer uses VICE with the display defaults");
+    expectFrame(vice,api.renderVICE(strikeforce.indexedImage,{settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"3x",aspectCorrection:true}),"VICE markup renders the 110% defaults");
+    vice.viceContrast=125;vice.viceSaturation=125;
+    await expectVector(vice,vector("strikeforce","presentation3x"),"VICE 3x equals the Swift renderer's window at 3x");
+    vice.output="2x";await expectVector(vice,vector("strikeforce","presentation2x"),"VICE 2x equals VICE's window at double size");
+    vice.aspectCorrection=false;await expectVector(vice,vector("strikeforce","square2x"),"VICE 2x without aspect correction is the double-size frame");
+    vice.output="3x";await expectVector(vice,vector("strikeforce","square3x"),"VICE 3x without aspect correction");
+    vice.aspectCorrection=true;
+    const pocAttributes={"chip-revision":"vicii-first","vice-brightness":"100.6","vice-contrast":"103.2","vice-saturation":"101.1",
+      "vice-tint":"-2.3","vice-gamma":"1","vice-blur":"50","vice-scanline-shade":"75","vice-odd-line-offset":"-12.5","vice-u-only-delay-line":""};
+    for(const [name,value] of Object.entries(pocAttributes))vice.setAttribute(name,value);
+    await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"VICE settings attributes in dialog units reach the 6569R1 renderer exactly");
+    check(equal(vice.state.display.settings,vice.settings)&&!Object.hasOwn(vice.state.display,"viceSettings")&&vice.state.display.settings.viceTint===-2.3,
+      "display state reports settings with the public names");
+    const viceExport = await vice.exportIndexedPNG();
+    const viceExportMetadata = api.readPNGMetadata(new Uint8Array(await viceExport.arrayBuffer()));
+    check(equal(viceExportMetadata.palette, api.CANONICAL_PALETTE),
+      "VICE indexed export uses the frozen factory palette despite custom picture settings");
+    const viceFrame=vice.readback(),renders=[];vice.addEventListener("render",event=>renders.push(event.detail.reason));
+    vice.colodoreBrightness=70;vice.colodoreHanoverBars=true;
+    check(renders.length===0&&equal(Array.from(vice.readback().rgba),Array.from(viceFrame.rgba)),"Colodore settings do not redraw while VICE is selected");
+    vice.renderer="colodore";check(renders.at(-1)==="renderer","switching renderer reports a renderer render");
+    expectFrame(vice,expected(strikeforce,vice.settings,"3x"),"switching to Colodore applies its retained settings");
+    vice.renderer="vice";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"switching back to VICE restores its retained settings");
+    const errors=[];vice.addEventListener("error",event=>errors.push(event.detail.error));
+    const thrown=assign=>{try{assign();}catch(error){return error;}return null;};
+    check(thrown(()=>{vice.output="signal-rgb";})?.code==="unsupportedOutput"&&errors.at(-1)?.code==="unsupportedOutput"&&vice.output==="3x"&&vice.state.display.output==="3x","VICE rejects signal-rgb and keeps its output");
+    vice.renderer="colodore";vice.output="signal-rgb";
+    check(thrown(()=>{vice.renderer="vice";})?.code==="unsupportedOutput"&&errors.at(-1)?.code==="unsupportedOutput"&&vice.renderer==="colodore"&&vice.state.display.renderer==="colodore","selecting VICE with signal-rgb output is rejected");
+    vice.output="3x";vice.renderer="vice";vice.mode="pixels";
+    const viceSettings=api.controllerSettings(vice.settings);
+    const size=api.viceOutputDimensions("3x",strikeforce.indexedImage,true);
+    const palette=api.createVICEPalette(api.viceResourceSettings(viceSettings.viceSettings,viceSettings.settings.chipRevision));
+    check(palette.map(rgb=>Array.from(rgb,v=>v.toString(16).padStart(2,"0")).join("")).join()===vectors.palettes.find(p=>p.settings.model==="6569R1"&&p.settings.tint===908).colors.join(),
+      "VICE Pixels palette equals the Swift palette");
+    expectFrame(vice,api.renderPixels(strikeforce.indexedImage,{palette,...size}),"VICE Pixels uses VICE's palette at VICE's window size");
+    vice.mode="display";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"Pixels to Display keeps VICE's geometry and settings");
+    const small=create({src:resources+"Goldens/strikeforce-canonical-display-input-320x200.png",renderer:"vice","vice-contrast":"125","vice-saturation":"125","vice-gamma":"2.2"});await small.ready;
+    small.removeAttribute("vice-gamma");await expectVector(small,vector("strikeforce-320x200","presentation3x"),"320x200 starts on the display window's raster line, 900x600 at 3x");
+    small.output="2x";await expectVector(small,vector("strikeforce-320x200","presentation2x"),"320x200 at 2x is VICE's 600x400 window");
+    const vicePair=create({"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],"even-column-phase":"phaseA",playing:"false",renderer:"vice",output:"2x"});
+    await vicePair.ready;
+    const viceDefaults=api.normalizeVICESettings();
+    const viceOptions={settings:viceDefaults,chipRevision:"vicii-normal",output:"2x",aspectCorrection:true};
+    expectFrame(vicePair,api.renderVICE(declarativePair.phaseA.indexedImage,viceOptions),"VICE laced pair shows phase A");
+    const phaseB=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error("VICE laced playback did not advance")),2000);
+      vicePair.addEventListener("render",event=>{if(event.detail.reason==="phase"){clearTimeout(timer);resolve(event.detail.state.phase);}},{once:false});
+    });
+    vicePair.playing=true;
+    if(await phaseB==="phaseB"){vicePair.playing=false;}
+    if(vicePair.state.display.phase!=="phaseB")throw Error("VICE playback did not stop on phase B");
+    expectFrame(vicePair,api.renderVICE(declarativePair.phaseB.indexedImage,viceOptions),"VICE laced playback shows phase B");
+    vicePair.mode="pixels";
+    expectFrame(vicePair,api.renderPixels(declarativePair.intent.indexedImage,{
+      palette:api.createVICEPalette(api.viceResourceSettings(viceDefaults,"vicii-normal")),
+      ...api.viceOutputDimensions("2x",declarativePair.intent.indexedImage,true),
+      transparentPixels:declarativePair.intent.transparentPixelMask}),"VICE reconstructs laced intent with VICE's palette at VICE's window size");
+    const independent=create();independent.image=raw();await independent.ready;e.settings={colodoreBrightness:10};
     expectFrame(independent,expected(accepted(raw())),"independent elements retain separate settings");
     independent.src=null;await reject(independent.ready,"component","noSource","clearing image selection readiness");
     check(independent.canvas.width===0&&!independent.state.display.hasImage,"clearing source releases prior image and output");

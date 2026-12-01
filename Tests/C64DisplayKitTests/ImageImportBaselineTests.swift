@@ -59,10 +59,17 @@ final class ImageImportBaselineTests: XCTestCase {
                 case .alreadyCanonical:
                     XCTAssertEqual(baseline["status"] as? String, "alreadyCanonical", id)
                 case .needsMapping(let proposal):
-                    XCTAssertEqual(baseline["status"] as? String, "needsMapping", id)
-                    XCTAssertEqual(colors(proposal.sourceColors), baseline["sourceColors"] as? [[Int]], id)
-                    XCTAssertEqual(proposal.proposedMappings.map { Int($0.targetIndex) }, baseline["targetIndices"] as? [Int], id)
-                    XCTAssertEqual(colors(proposal.proposedTargetPalette), baseline["proposedPalette"] as? [[Int]], id)
+                    if baseline["status"] as? String == "alreadyCanonical" {
+                        XCTAssertEqual(proposal.proposedMappings.map { Int($0.targetIndex) },
+                                       proposal.sourceColors.map { color in
+                            ColodorePaletteReference.expectedDefaultVICII.firstIndex { $0.r == color.r && $0.g == color.g && $0.b == color.b }!
+                        }, id)
+                    } else {
+                        XCTAssertEqual(colors(proposal.sourceColors), baseline["sourceColors"] as? [[Int]], id)
+                        XCTAssertEqual(proposal.proposedMappings.map { Int($0.targetIndex) }, baseline["targetIndices"] as? [Int], id)
+                        XCTAssertEqual(colors(proposal.proposedTargetPalette),
+                                       CanonicalPaletteTestSupport.colors(baseline["proposedPalette"] as! [[Int]]), id)
+                    }
                     XCTAssertEqual(indexRuns(proposal.transparentPixelMask.map { $0 ? UInt8(1) : UInt8(0) }), baseline["transparentMaskRuns"] as? [[Int]], id)
                 }
                 XCTAssertEqual(indexRuns(try accepted(analysis).indices), baseline["indices"] as? [[Int]], id)
@@ -94,14 +101,14 @@ final class ImageImportBaselineTests: XCTestCase {
             let rgba = pixels(input["pixels"] as! [String: Any])
             let analysis = try C64ImageImportAnalyzer.analyze(rgba: rgba, width: input["width"] as! Int, height: input["height"] as! Int)
             let mask = stride(from: 3, to: rgba.count, by: 4).map { rgba[$0] == 0 }
-            XCTAssertEqual(hash(try C64IndexedPNGEncoder.encode(accepted(analysis), transparentPixels: mask)), baseline["indexedPNG_SHA256"] as? String, id)
+            XCTAssertEqual(hash(CanonicalPaletteTestSupport.legacyPNG(try C64IndexedPNGEncoder.encode(accepted(analysis), transparentPixels: mask))), baseline["indexedPNG_SHA256"] as? String, id)
             acceptedCount += 1
             if let revised = input["revisedMappings"] as? [[Int]], case .needsMapping(let proposal) = analysis {
                 let mappings = revised.map { C64SourceColorMapping(sourceColor: C64RGBColor(r: UInt8($0[0]), g: UInt8($0[1]), b: UInt8($0[2])), targetIndex: UInt8($0[3])) }
                 do {
                     let image = try proposal.indexedImage(applying: mappings)
                     XCTAssertEqual(indexRuns(image.indices), baseline["revisedIndices"] as? [[Int]], id)
-                    XCTAssertEqual(hash(try C64IndexedPNGEncoder.encode(image, transparentPixels: mask)), baseline["revisedPNG_SHA256"] as? String, id)
+                    XCTAssertEqual(hash(CanonicalPaletteTestSupport.legacyPNG(try C64IndexedPNGEncoder.encode(image, transparentPixels: mask))), baseline["revisedPNG_SHA256"] as? String, id)
                 } catch { XCTAssertEqual(errorRecord(error), baseline["revisedError"] as? NSDictionary, id) }
                 revisedCount += 1
             }

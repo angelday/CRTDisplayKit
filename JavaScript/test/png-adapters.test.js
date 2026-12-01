@@ -52,8 +52,8 @@ test("Blob header limits reject before reading full bytes or needing a DOM",asyn
 });
 test("metadata preflight, corrupted input and cancellation remain structured",async()=>{
   const bytes=readFileSync(new URL("../../Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/png/canonical-binary.png",import.meta.url));
-  assert.equal((await readPNGSource(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))).metadata.declaresCanonicalC64Palette,true);
+  assert.equal((await readPNGSource(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))).metadata.declaresCanonicalC64Palette,false);
   await assert.rejects(readPNGSource(new Uint8Array(20)),e=>e.code==="invalidSignature");
   const controller=new AbortController();controller.abort();await assert.rejects(readPNGSource(new Blob([bytes]),{signal:controller.signal}),e=>e.code==="aborted");
-  assert.equal(CANONICAL_PALETTE[2].r,129);
+  assert.equal(CANONICAL_PALETTE[2].r,175);
 });

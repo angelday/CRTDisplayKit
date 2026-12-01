@@ -107,23 +107,24 @@ public enum C64ImageImportAnalyzer {
         "orange", "brown", "light red", "dark gray", "gray", "light green", "light blue", "light gray"
     ]
 
+    /// Frozen CRT-off colors of VICE 3.10's 8565 at its factory color settings.
     public static let canonicalPalette: [C64RGBColor] = [
         C64RGBColor(r: 0x00, g: 0x00, b: 0x00),
         C64RGBColor(r: 0xff, g: 0xff, b: 0xff),
-        C64RGBColor(r: 0x81, g: 0x33, b: 0x38),
-        C64RGBColor(r: 0x75, g: 0xce, b: 0xc8),
-        C64RGBColor(r: 0x8e, g: 0x3c, b: 0x97),
-        C64RGBColor(r: 0x56, g: 0xac, b: 0x4d),
-        C64RGBColor(r: 0x2e, g: 0x2c, b: 0x9b),
-        C64RGBColor(r: 0xed, g: 0xf1, b: 0x71),
-        C64RGBColor(r: 0x8e, g: 0x50, b: 0x29),
-        C64RGBColor(r: 0x55, g: 0x38, b: 0x00),
-        C64RGBColor(r: 0xc4, g: 0x6c, b: 0x71),
-        C64RGBColor(r: 0x4a, g: 0x4a, b: 0x4a),
-        C64RGBColor(r: 0x7b, g: 0x7b, b: 0x7b),
-        C64RGBColor(r: 0xa9, g: 0xff, b: 0x9f),
-        C64RGBColor(r: 0x70, g: 0x6d, b: 0xeb),
-        C64RGBColor(r: 0xb2, g: 0xb2, b: 0xb2),
+        C64RGBColor(r: 0xaf, g: 0x3c, b: 0x58),
+        C64RGBColor(r: 0x7e, g: 0xf3, b: 0xd6),
+        C64RGBColor(r: 0xaa, g: 0x40, b: 0xf5),
+        C64RGBColor(r: 0x62, g: 0xd5, b: 0x32),
+        C64RGBColor(r: 0x2c, g: 0x3d, b: 0xec),
+        C64RGBColor(r: 0xff, g: 0xff, b: 0x46),
+        C64RGBColor(r: 0xb7, g: 0x63, b: 0x1e),
+        C64RGBColor(r: 0x77, g: 0x53, b: 0x00),
+        C64RGBColor(r: 0xee, g: 0x7b, b: 0x95),
+        C64RGBColor(r: 0x62, g: 0x62, b: 0x62),
+        C64RGBColor(r: 0x94, g: 0x94, b: 0x94),
+        C64RGBColor(r: 0xb7, g: 0xff, b: 0x86),
+        C64RGBColor(r: 0x73, g: 0x85, b: 0xff),
+        C64RGBColor(r: 0xcd, g: 0xcd, b: 0xcd),
     ]
 
     public static func analyze(rgba: [UInt8],
@@ -241,18 +242,39 @@ public enum C64ImageImportAnalyzer {
             return known
         }
         let sourceLabs = sourceColors.map { rgbToLab($0) }
-        let targetLabs = targetIndices.map { rgbToLab(canonicalPalette[Int($0)]) }
-        var costMatrix = [[Double]](repeating: [Double](repeating: 0, count: targetIndices.count), count: sourceColors.count)
-        for sourceIndex in sourceColors.indices {
-            for targetIndex in targetIndices.indices {
-                costMatrix[sourceIndex][targetIndex] = ciede2000(lab1: sourceLabs[sourceIndex], lab2: targetLabs[targetIndex])
+        // Each reference proposes an assignment, and the one whose colors sit
+        // closer overall wins; a tie keeps Pepto's, the earlier sole reference.
+        var best: (cost: Double, assignment: [Int])?
+        for reference in perceptualReferenceLabs {
+            let costMatrix = sourceLabs.map { sourceLab in
+                targetIndices.map { ciede2000(lab1: sourceLab, lab2: reference[Int($0)]) }
+            }
+            let assignment = hungarianAlgorithm(costMatrix: costMatrix)
+            // Summed in source order, as the JavaScript port does, so ties agree.
+            var cost = 0.0
+            for (row, column) in zip(costMatrix, assignment) {
+                cost += row[column]
+            }
+            if best.map({ cost < $0.cost }) ?? true {
+                best = (cost, assignment)
             }
         }
-        let assignment = hungarianAlgorithm(costMatrix: costMatrix)
-        return zip(sourceColors, assignment).map { sourceColor, targetIndex in
+        return zip(sourceColors, best?.assignment ?? []).map { sourceColor, targetIndex in
             C64SourceColorMapping(sourceColor: sourceColor, targetIndex: targetIndices[targetIndex])
         }
     }
+
+    /// The palettes an unrecognized source is matched against, in Lab, indexed
+    /// by C64 color index: Pepto's, which earlier imports were matched against
+    /// alone, and the canonical VICE palette. Sources that drift from one family
+    /// (another monitor setting, another chip) sit nearer that family's
+    /// reference than the other's, and matching against the wrong family is
+    /// what misplaces colors: Pepto's alone sends VICE's purple to light blue,
+    /// and VICE's alone moves Colodore grays down a step.
+    private static let perceptualReferenceLabs: [[(L: Double, a: Double, b: Double)]] = [
+        ColodorePaletteReference.expectedDefaultVICII.map { rgbToLab(C64RGBColor(r: $0.r, g: $0.g, b: $0.b)) },
+        canonicalPalette.map { rgbToLab($0) },
+    ]
 
     fileprivate static func indexedImage(width: Int,
                                          height: Int,

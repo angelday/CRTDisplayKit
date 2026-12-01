@@ -18,7 +18,7 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
  try{browser=await ({chromium,webkit}[name]).launch(name==="chromium"?{headless:true,channel:"chromium"}:{headless:true});run.version=browser.version();
  for(const density of [1,2]){const context=await browser.newContext({deviceScaleFactor:density}),page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e)));
  try{await page.route("**/*",r=>(r.request().url().startsWith(origin+"/")||r.request().url().startsWith("blob:"))?r.continue():r.abort());await page.goto(origin+"/Verification/Browser/controller.html");
- const result=await page.evaluate(async fixtures=>{const api=await import("/JavaScript/test/api.js"),direct=await import("/JavaScript/src/internal/controller.js");if(api.createColodoreDisplay!==direct.createColodoreDisplay)throw Error("Entry functions differ");const {runControllerChecks}=await import("/Verification/Browser/controller-checks.js");return runControllerChecks(api,fixtures);},fixtures);assert.deepEqual(errors,[]);
+ const result=await page.evaluate(async fixtures=>{const api=await import("/JavaScript/test/api.js"),direct=await import("/JavaScript/src/internal/controller.js");if(api.createDisplayController!==direct.createDisplayController)throw Error("Entry functions differ");const {runControllerChecks}=await import("/Verification/Browser/controller-checks.js");return runControllerChecks(api,fixtures);},fixtures);assert.deepEqual(errors,[]);
  run.runs.push({density,package:"internal",...result});console.log(`${name} DPR ${density} internal: ${result.checks.length} checks, ${result.comparisons.length} exact frames`);
  }finally{await context.close();}
  }run.status="passed";

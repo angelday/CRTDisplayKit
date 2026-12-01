@@ -1,3 +1,4 @@
+import {CANONICAL_PALETTE} from "/JavaScript/src/internal/import/shared.js";
 const canonicalRGB = [0x000000, 0xffffff, 0x813338, 0x75cec8, 0x8e3c97, 0x56ac4d, 0x2e2c9b, 0xedf171,
   0x8e5029, 0x553800, 0xc46c71, 0x4a4a4a, 0x7b7b7b, 0xa9ff9f, 0x706deb, 0xb2b2b2];
 
@@ -6,7 +7,7 @@ export function readback(canvas) {
   const {width, height} = canvas;
   return {width, height, rgba: new Uint8ClampedArray(canvas.getContext("2d").getImageData(0, 0, width, height).data)};
 }
-export function pixelPreview(preview, scale, palette, aspectCorrection = true) {
+export function pixelPreview(preview, scale, palette = canonicalRGB.map(rgb => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]), aspectCorrection = true) {
   const source = document.createElement("canvas"), target = document.createElement("canvas");
   try {
     source.width = preview.width; source.height = preview.height;
@@ -16,7 +17,7 @@ export function pixelPreview(preview, scale, palette, aspectCorrection = true) {
       for (let offset = 0; offset < data.data.length; offset += 4) {
         if (data.data[offset + 3] === 0) continue;
         const rgb = (data.data[offset] << 16) | (data.data[offset + 1] << 8) | data.data[offset + 2];
-        const index = canonicalRGB.indexOf(rgb); require(index >= 0, "pixel preview must use canonical indices");
+        const index = CANONICAL_PALETTE.findIndex(c => ((c.r << 16) | (c.g << 8) | c.b) === rgb); require(index >= 0, "pixel preview must use canonical indices");
         data.data.set(palette[index], offset);
       }
     }

@@ -117,10 +117,21 @@ export function renderPixelFrame(input, options = {}) {
   const image = createIndexedImage(input),
     { output = DEFAULT_OUTPUT, transparentPixels } = options;
   const { width, height } = outputDimensions(output, image, options.aspectCorrection);
+  return renderPixels(image, {
+    palette: createRGBPalette(options.settings),
+    width,
+    height,
+    transparentPixels,
+  });
+}
+
+// Maps indices through a 16-color RGB palette at an output size, sampling source pixels nearest to each output
+// pixel's center. Renderers supply their own palette and geometry.
+export function renderPixels(input, { palette, width, height, transparentPixels }) {
+  const image = createIndexedImage(input);
   if (transparentPixels !== undefined && transparentPixels.length !== image.indices.length) {
     throw new RangeError("pixel transparency mask must match the input raster");
   }
-  const palette = createRGBPalette(options.settings);
   const rowBytes = width * 4;
   const rgba = new Uint8ClampedArray(rowBytes * height);
   // Map indices through the palette without spatial CRT processing.

@@ -1,3 +1,4 @@
+import {canonicalExpectations} from "../../Verification/BrowserImportParity/canonical-expectations.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -14,7 +15,7 @@ const prepare=()=>api.prepareImageImport({width:4,height:1,rgba:rgba()});
 test("internal DOM-free core exactly matches all current Swift observations",()=>{
   assert.equal(typeof document,"undefined");
   assert.equal(main.prepareImageImport,api.prepareImageImport);
-  assert.deepEqual(compareReports(runCases(api,input),expected),[]);
+  assert.deepEqual(compareReports(runCases(api,input),canonicalExpectations(expected,api.CANONICAL_PALETTE)),[]);
   assert.equal(input.cases.length,365);
 });
 test("source bytes, masks, indices, previews, and metadata remain owned",()=>{
@@ -25,7 +26,7 @@ test("source bytes, masks, indices, previews, and metadata remain owned",()=>{
   assert.equal(accepted.sourceImage.rgba[0],124);
   assert.deepEqual(Array.from(accepted.usedCanonicalIndices),[1,2]);
   const png=Uint8Array.from(input.cases.find(c=>c.id==="metadata/canonical-indexed").metadataBytes), meta=api.readPNGMetadata(png);
-  png.fill(0);assert.equal(meta.declaresCanonicalC64Palette,true);assert.throws(()=>{meta.palette[0].r=9;},TypeError);
+  png.fill(0);assert.equal(meta.declaresCanonicalC64Palette,false);assert.throws(()=>{meta.palette[0].r=9;},TypeError);
   assert.throws(()=>api.prepareImageImport(decoded,{metadata:{...meta}}),e=>e.code==="invalidPNGMetadata");
 });
 test("edits preserve unused-row slots and accepted snapshots",()=>{
@@ -70,7 +71,7 @@ test("canonical constants and native strict assignment ties remain stable",()=>{
 });
 test("PNG declarations never replace decoded alpha validation",()=>{
   const bytes=Uint8Array.from(input.cases.find(c=>c.id==="metadata/canonical-partial-trns").metadataBytes), metadata=api.readPNGMetadata(bytes);
-  assert.equal(metadata.declaresCanonicalC64Palette,true);assert.equal(metadata.hasPartialPaletteTransparency,true);
+  assert.equal(metadata.declaresCanonicalC64Palette,false);assert.equal(metadata.hasPartialPaletteTransparency,true);
   assert.throws(()=>api.prepareImageImport({width:1,height:1,rgba:new Uint8Array([23,22,78,128])},{metadata}),e=>e.code==="partiallyTransparentPixel");
 });
 test("phase-only targets stay shared and distinct after intent edits",()=>{

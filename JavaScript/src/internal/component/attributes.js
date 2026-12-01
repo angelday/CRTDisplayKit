@@ -1,24 +1,32 @@
 // Attribute/property names and parsing rules shared by markup and typed setters.
-import {
-  DEFAULT_SETTINGS,
-  DEFAULT_OUTPUT,
-  normalizeSettings,
-  outputDimensions,
-} from "../contract.js";
+import { DEFAULT_OUTPUT, outputDimensions } from "../contract.js";
 import { C64ImportError } from "../import.js";
+import { RENDERERS } from "../controller.js";
+import { DEFAULT_COMPONENT_SETTINGS, normalizeComponentSettings } from "./settings.js";
 
+// Each renderer's settings carry its name; the chip revision is shared.
 export const SETTING_ATTRIBUTES = Object.freeze({
-  brightness: "brightness",
-  contrast: "contrast",
-  saturation: "saturation",
-  scanlines: "scanLines",
-  "hanover-bars": "hanoverBars",
-  "chroma-subsampling": "chromaSubsampling",
-  "delay-line": "delayLine",
-  "delay-type": "delayType",
   "chip-revision": "chipRevision",
+  "colodore-brightness": "colodoreBrightness",
+  "colodore-contrast": "colodoreContrast",
+  "colodore-saturation": "colodoreSaturation",
+  "colodore-scanlines": "colodoreScanLines",
+  "colodore-hanover-bars": "colodoreHanoverBars",
+  "colodore-chroma-subsampling": "colodoreChromaSubsampling",
+  "colodore-delay-line": "colodoreDelayLine",
+  "colodore-delay-type": "colodoreDelayType",
+  "vice-brightness": "viceBrightness",
+  "vice-contrast": "viceContrast",
+  "vice-saturation": "viceSaturation",
+  "vice-tint": "viceTint",
+  "vice-gamma": "viceGamma",
+  "vice-blur": "viceBlur",
+  "vice-scanline-shade": "viceScanlineShade",
+  "vice-odd-line-offset": "viceOddLineOffset",
+  "vice-u-only-delay-line": "viceUOnlyDelayLine",
 });
 export const CONTROL_ATTRIBUTES = Object.freeze({
+  renderer: "renderer",
   output: "output",
   mode: "mode",
   "aspect-correction": "aspectCorrection",
@@ -26,6 +34,7 @@ export const CONTROL_ATTRIBUTES = Object.freeze({
   "phase-duration": "phaseDurationMilliseconds",
 });
 export const CONTROL_DEFAULTS = Object.freeze({
+  renderer: "vice",
   output: DEFAULT_OUTPUT,
   mode: "display",
   aspectCorrection: true,
@@ -59,7 +68,7 @@ export function parseAttribute(name, value) {
     throw componentError("invalidAttribute", { attribute: name });
   }
   const defaultValue = SETTING_ATTRIBUTES[name]
-    ? DEFAULT_SETTINGS[property]
+    ? DEFAULT_COMPONENT_SETTINGS[property]
     : CONTROL_DEFAULTS[property];
   if (value === null) {
     return defaultValue;
@@ -76,7 +85,9 @@ export function parseAttribute(name, value) {
       parsed = Number(value);
     }
     if (SETTING_ATTRIBUTES[name]) {
-      normalizeSettings({ [property]: parsed });
+      normalizeComponentSettings({ [property]: parsed });
+    } else if (property === "renderer" && !RENDERERS.includes(parsed)) {
+      throw Error("invalid renderer");
     } else if (property === "output") {
       outputDimensions(parsed, { width: 1, height: 1 });
     } else if (property === "mode" && !["pixels", "display"].includes(parsed)) {

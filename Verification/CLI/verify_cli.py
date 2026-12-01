@@ -11,14 +11,19 @@ import subprocess
 import tempfile
 import zlib
 
-PALETTE = bytes.fromhex(
+COLODORE_PALETTE = bytes.fromhex(
     "000000 ffffff 813338 75cec8 8e3c97 56ac4d 2e2c9b edf171 "
     "8e5029 553800 c46c71 4a4a4a 7b7b7b a9ff9f 706deb b2b2b2"
 )
+PALETTE = bytes.fromhex(
+    "000000 ffffff af3c58 7ef3d6 aa40f5 62d532 2c3dec ffff46 "
+    "b7631e 775300 ee7b95 626262 949494 b7ff86 7385ff cdcdcd"
+)
+
 DEFAULTS = {
     "version": 1, "brightness": 50, "contrast": 100, "saturation": 50,
     "scan_lines": True, "hanover_bars": False, "chroma_subsampling": True,
-    "delay_line": True, "delay_type": "full-chroma", "chip_revision": "vicii-normal",
+    "delay_line": True, "delay_type": "u-only-1084", "chip_revision": "vicii-normal",
 }
 
 
@@ -160,7 +165,7 @@ def main():
     overridden = image_case("config-override", ["--render", "2x", "--config", config_path, "--brightness", "55", source], (600, 399))
     direct = image_case("direct-override", ["--render", "2x", "--brightness", "55", source], (600, 399))
     assert overridden[:3] == direct[:3]
-    image_case("calibrated", ["--render", "3x", "--brightness", "55", "--contrast", "95", "--saturation", "60", "--vicii-first-revision", "--hanover-bars", "--delay-type", "u-only-1084", source], (900, 598))
+    image_case("calibrated", ["--render", "3x", "--brightness", "55", "--contrast", "95", "--saturation", "60", "--vicii-first-revision", "--hanover-bars", "--delay-type", "full-chroma", source], (900, 598))
 
     clash_report = work / "multicolor.json"
     checked_png = work / "multicolor.png"
@@ -232,7 +237,7 @@ def main():
     invoke(["--palette", palette_path])
     width, height, rgba, _ = decode_png(palette_path)
     assert (width, height) == (256, 20)
-    assert bytes(channel for index in range(16) for channel in rgba[index * 16 * 4:index * 16 * 4 + 3]) == PALETTE
+    assert bytes(channel for index in range(16) for channel in rgba[index * 16 * 4:index * 16 * 4 + 3]) == COLODORE_PALETTE
     if reference:
         reference_palette = work / "reference-palette.png"
         invoke(["--palette", reference_palette], binary=reference)

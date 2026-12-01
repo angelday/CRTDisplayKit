@@ -1,8 +1,8 @@
 import {createColodoreRenderer, normalizeSettings,
-  COLODORE_REFERENCE_SETTINGS, configurationFromSettings, settingsFromConfiguration} from "/JavaScript/test/api.js";
+  configurationFromSettings, settingsFromConfiguration} from "/JavaScript/test/api.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, imageFromPattern, png, canonicalIndices} from "./comparison-support.js";
-import {patterns, outputs, settingProfiles, sequence} from "./comparison-cases.js";
+import {patterns, outputs, referenceSettings, settingProfiles, sequence} from "./comparison-cases.js";
 
 const status = document.getElementById("status");
 const result = document.getElementById("result");
@@ -92,7 +92,7 @@ try {
       }
     }
     for (const {name, image} of goldenInputs) {
-      for (const output of outputs) compare(`golden/${name}`, image, COLODORE_REFERENCE_SETTINGS, output);
+      for (const output of outputs) compare(`golden/${name}`, image, referenceSettings, output);
     }
     for (let repeat = 0; repeat < 2; repeat++) {
       for (const [pattern, overrides, output] of sequence) {

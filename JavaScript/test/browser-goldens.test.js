@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {COLODORE_REFERENCE_SETTINGS} from "../src/internal/contract.js";
 
 const root = new URL("../../", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("Verification/Browser/golden-fixtures.json", root)));
+const reference = JSON.parse(readFileSync(new URL("Verification/Browser/reference.json", root)));
 
 test("browser goldens preserve native fixture bytes, dimensions, and credits", () => {
   assert.equal(manifest.fixtures.length, 3);
@@ -27,7 +27,7 @@ test("browser goldens preserve native fixture bytes, dimensions, and credits", (
 
 test("browser historical limits and capture settings remain unchanged", () => {
   assert.deepEqual(manifest.historicalLimits, {maximumRGB: 4, meanRGB: 0.6, maximumAlpha: 0});
-  assert.deepEqual(manifest.referenceSettings, COLODORE_REFERENCE_SETTINGS);
+  assert.deepEqual(manifest.referenceSettings, reference.referenceDefaults);
   assert.deepEqual(manifest.requiredEngines, ["chromium", "webkit"]);
   assert.deepEqual(manifest.devicePixelRatios, [1, 2]);
   assert.equal(manifest.publicCanvasMode, "willReadFrequently=false");

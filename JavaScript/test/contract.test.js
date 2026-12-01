@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {
   createIndexedImage, outputDimensions, normalizeSettings,
   configurationFromSettings, settingsFromConfiguration,
-  DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS,
+  DEFAULT_SETTINGS,
 } from "../src/internal/contract.js";
 
 function input() {
@@ -55,12 +55,8 @@ test("aspect correction is independent of the selected scale and validates both 
   assert.deepEqual(outputDimensions("2x", {width: 384, height: 272}, true), {width: 720, height: 543});
 });
 
-test("public defaults and Pepto's source profile stay distinct", () => {
+test("omitted settings use the public defaults", () => {
   assert.deepEqual(normalizeSettings(), DEFAULT_SETTINGS);
-  assert.equal(DEFAULT_SETTINGS.hanoverBars, false);
-  assert.equal(DEFAULT_SETTINGS.delayType, "full-chroma");
-  assert.equal(COLODORE_REFERENCE_SETTINGS.hanoverBars, true);
-  assert.equal(COLODORE_REFERENCE_SETTINGS.delayType, "u-only-1084");
 });
 
 test("partial settings accept endpoints and fractional controls without mutating defaults", () => {
@@ -97,7 +93,7 @@ test("unsupported options fail explicitly rather than disappearing", () => {
 test("version-1 configuration round-trips every supported setting", () => {
   const settings = normalizeSettings({brightness: 0, contrast: 74.25, saturation: 100,
     scanLines: false, hanoverBars: true, chromaSubsampling: false,
-    delayLine: false, delayType: "u-only-1084", chipRevision: "vicii-first"});
+    delayLine: false, delayType: "full-chroma", chipRevision: "vicii-first"});
   const configuration = configurationFromSettings(settings);
   assert.deepEqual(settingsFromConfiguration(JSON.parse(JSON.stringify(configuration))), settings);
   assert.equal(configuration.scan_lines, false);

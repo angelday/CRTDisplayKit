@@ -3,6 +3,24 @@
 
 enum C64KnownPaletteData {
     static let palettes: [C64KnownPalette] = [
+        C64KnownPalette(id: "vice-default", mappings: [
+            C64RGBColor(r: 0, g: 0, b: 0): 0,
+            C64RGBColor(r: 255, g: 255, b: 255): 1,
+            C64RGBColor(r: 175, g: 60, b: 88): 2,
+            C64RGBColor(r: 126, g: 243, b: 214): 3,
+            C64RGBColor(r: 170, g: 64, b: 245): 4,
+            C64RGBColor(r: 98, g: 213, b: 50): 5,
+            C64RGBColor(r: 44, g: 61, b: 236): 6,
+            C64RGBColor(r: 255, g: 255, b: 70): 7,
+            C64RGBColor(r: 183, g: 99, b: 30): 8,
+            C64RGBColor(r: 119, g: 83, b: 0): 9,
+            C64RGBColor(r: 238, g: 123, b: 149): 10,
+            C64RGBColor(r: 98, g: 98, b: 98): 11,
+            C64RGBColor(r: 148, g: 148, b: 148): 12,
+            C64RGBColor(r: 183, g: 255, b: 134): 13,
+            C64RGBColor(r: 115, g: 133, b: 255): 14,
+            C64RGBColor(r: 205, g: 205, b: 205): 15,
+        ]),
         C64KnownPalette(id: "hawkeye", mappings: [
             C64RGBColor(r: 198, g: 146, b: 50): 8,
             C64RGBColor(r: 255, g: 255, b: 123): 7,

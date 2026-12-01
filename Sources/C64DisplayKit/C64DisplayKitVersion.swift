@@ -5,5 +5,5 @@
 /// they are released together. `JavaScript/package.json` declares the same
 /// version, and `PackageVersionTests` keeps the two equal.
 public enum C64DisplayKitVersion {
-    public static let current = "0.1.0"
+    public static let current = "0.2.0"
 }

@@ -6,7 +6,7 @@ final class DisplayConfigurationTests: XCTestCase {
     private var defaultObject: [String: Any] {
         ["version": 1, "brightness": 50, "contrast": 100, "saturation": 50,
          "scan_lines": true, "hanover_bars": false, "chroma_subsampling": true,
-         "delay_line": true, "delay_type": "full-chroma", "chip_revision": "vicii-normal"]
+         "delay_line": true, "delay_type": "u-only-1084", "chip_revision": "vicii-normal"]
     }
 
     private func decode(_ object: [String: Any]) throws -> C64DisplayConfiguration {
@@ -25,7 +25,7 @@ final class DisplayConfigurationTests: XCTestCase {
         let settings = C64DisplaySettings(brightness: 55, contrast: 95, saturation: 60,
                                           scanLines: false, hanoverBars: true,
                                           chromaSubsampling: false, delayLine: false,
-                                          delayType: .uOnly1084, chipRevision: .vicIIFirst)
+                                          delayType: .fullChroma, chipRevision: .vicIIFirst)
         let data = try JSONEncoder().encode(C64DisplayConfiguration(settings: settings))
         let result = try JSONDecoder().decode(C64DisplayConfiguration.self, from: data)
         XCTAssertEqual(try result.displaySettings(), settings)

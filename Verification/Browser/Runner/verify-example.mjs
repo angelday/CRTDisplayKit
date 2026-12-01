@@ -121,8 +121,19 @@ try {
                 const prepared = await api.preparePNG(await (await fetch(image.name)).blob());
                 if (prepared.sourcePaletteRecognition.kind !== (image.palette ? "known" : "inferred") || (image.palette && !prepared.sourcePaletteRecognition.paletteIDs.includes(image.palette))) throw Error("Unexpected palette recognition for " + image.name);
                 await normalized.ready;
-                if (normalized.mode !== "display" || normalized.output !== "2x" || normalized.state.display.animating || JSON.stringify(normalized.settings) !== JSON.stringify(api.DEFAULT_SETTINGS)) throw Error("Normalized column must use default CRT rendering at 2x");
-                const reference = api.createColodoreRenderer();
+                if (normalized.mode !== "display" || normalized.output !== "2x" || normalized.state.display.animating || JSON.stringify(normalized.settings) !== JSON.stringify(api.DEFAULT_COMPONENT_SETTINGS)) throw Error("Normalized column must use default CRT rendering at 2x");
+                const reference = ({
+                  render(image, options) {
+                    this.frame = api.renderVICE(image, {
+                      settings: api.DEFAULT_VICE_SETTINGS,
+                      chipRevision: "vicii-normal",
+                      aspectCorrection: true,
+                      ...options
+                    });
+                  },
+                  readback() { return this.frame; },
+                  dispose() {}
+                });
                 try {
                   reference.render(prepared.accept().indexedImage, {output: "2x"});
                   const expected = reference.readback(), normalizedFrame = normalized.readback();
@@ -144,7 +155,18 @@ try {
               const frames = [];
               for (const [index, name] of names.entries()) {
                 const prepared = await api.preparePNG(await (await fetch(name)).blob());
-                const reference = api.createColodoreRenderer();
+                const reference = ({
+                  render(image, options) {
+                    this.frame = api.renderVICE(image, {
+                      settings: api.DEFAULT_VICE_SETTINGS,
+                      chipRevision: "vicii-normal",
+                      aspectCorrection: true,
+                      ...options
+                    });
+                  },
+                  readback() { return this.frame; },
+                  dispose() {}
+                });
                 try {
                   reference.render(prepared.accept().indexedImage, {output: outputs[index]});
                   const expected = reference.readback(), canvas = canvases[index];
@@ -160,9 +182,9 @@ try {
             assert.equal(frames.length, 3);
             const controls = [];
             for (const [label, key, value, arrow] of [
-              ["Brightness", "brightness", 51, "ArrowRight"],
-              ["Contrast", "contrast", 99, "ArrowLeft"],
-              ["Color", "saturation", 51, "ArrowRight"]
+              ["Brightness", "viceBrightness", 101, "ArrowRight"],
+              ["Contrast", "viceContrast", 109, "ArrowLeft"],
+              ["Color", "viceSaturation", 111, "ArrowRight"]
             ]) {
               const slider = page.getByLabel(label, {exact: true});
               await slider.focus();
@@ -173,9 +195,20 @@ try {
                 const element = document.querySelector("#adjustable");
                 if (element[key] !== value) throw Error(key + " slider did not update component");
                 const prepared = await api.preparePNG(await (await fetch("129117.png")).blob());
-                const reference = api.createColodoreRenderer();
+                const reference = ({
+                  render(image, options) {
+                    this.frame = api.renderVICE(image, {
+                      settings: api.DEFAULT_VICE_SETTINGS,
+                      chipRevision: "vicii-normal",
+                      aspectCorrection: true,
+                      ...options
+                    });
+                  },
+                  readback() { return this.frame; },
+                  dispose() {}
+                });
                 try {
-                  reference.render(prepared.accept().indexedImage, {settings: element.settings, output: "3x"});
+                  reference.render(prepared.accept().indexedImage, {settings: api.controllerSettings(element.settings).viceSettings, output: "3x"});
                   const expected = reference.readback();
                   const actual = element.canvas.getContext("2d").getImageData(0, 0, expected.width, expected.height).data;
                   if (actual.some((value, i) => value !== expected.rgba[i])) throw Error(key + " adjusted output differs from direct rendering");
@@ -189,14 +222,14 @@ try {
             const reset = await page.evaluate(async () => {
               const api = await import("/JavaScript/test/api.js");
               const image = document.querySelector("#adjustable"), canvas = image.canvas;
-              if (JSON.stringify(image.settings) !== JSON.stringify(api.DEFAULT_SETTINGS)) throw Error("Reset did not restore picture defaults");
+              if (JSON.stringify(image.settings) !== JSON.stringify(api.DEFAULT_COMPONENT_SETTINGS)) throw Error("Reset did not restore picture defaults");
               if (image.output !== "3x" || image.mode !== "display") throw Error("Reset changed example presentation");
               const rgba = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
               return [...new Uint8Array(await crypto.subtle.digest("SHA-256", rgba))].map(value => value.toString(16).padStart(2, "0")).join("");
             });
             assert.equal(reset, frames[1].sha256, "Reset must restore the original default rendering");
             assert.deepEqual(await page.locator("#display-controls input").evaluateAll(inputs => inputs.map(input => ({name: input.name, value: input.value}))), [
-              {name: "saturation", value: "50"}, {name: "contrast", value: "100"}, {name: "brightness", value: "50"}
+              {name: "viceSaturation", value: "110"}, {name: "viceContrast", value: "110"}, {name: "viceBrightness", value: "100"}
             ]);
             assert.deepEqual(await page.locator("#display-controls use").evaluateAll(icons => icons.map(icon => icon.getAttribute("href"))), [
               "monitor-controls.svg#color", "monitor-controls.svg#contrast", "monitor-controls.svg#brightness"
@@ -216,7 +249,18 @@ try {
               const accepted = api.prepareRelatedPhases({phaseA, phaseB, evenColumnPhase: role === 0 ? "phaseA" : "phaseB"}).accept();
               const expected = {};
               for (const phase of ["phaseA", "phaseB"]) {
-                const renderer = api.createColodoreRenderer();
+                const renderer = ({
+                  render(image, options) {
+                    this.frame = api.renderVICE(image, {
+                      settings: api.DEFAULT_VICE_SETTINGS,
+                      chipRevision: "vicii-normal",
+                      aspectCorrection: true,
+                      ...options
+                    });
+                  },
+                  readback() { return this.frame; },
+                  dispose() {}
+                });
                 try {
                   renderer.render(accepted[phase].indexedImage, {output: "2x"});
                   expected[phase] = renderer.readback();
@@ -253,7 +297,7 @@ try {
               }
               if (phases[0].sha256 === phases[1].sha256) throw Error("Laced phases are identical");
               const {pixelPreview} = await import("/Verification/Browser/comparison-support.js");
-              const intent = pixelPreview(accepted.intent.canonicalPreview(), 2, undefined, false);
+              const intent = pixelPreview(accepted.intent.canonicalPreview(), 2, api.createVICEPalette(api.viceResourceSettings(api.DEFAULT_VICE_SETTINGS, "vicii-normal")), false);
               const intentHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", intent.rgba))].map(value => value.toString(16).padStart(2, "0")).join("");
               return {evenColumnPhase: accepted.evenColumnPhase, phases, intent: {width: intent.width, height: intent.height, sha256: intentHash}};
             }, phaseImages);
@@ -264,7 +308,7 @@ try {
               if (element.mode !== "pixels" || element.aspectCorrection !== false || element.state.display.animating) throw Error("Intent view must be static square pixels");
               return {width: canvas.width, height: canvas.height, sha256};
             });
-            assert.deepEqual(intent, laced.intent, "Reconstructed component must show exact canonical intent without CRT rendering");
+            assert.deepEqual(intent, laced.intent, "Reconstructed component must show exact intent with the default VICE palette");
             assert.ok(await page.evaluate(() => {
               const canvas = document.querySelector("#intent").canvas, bounds = canvas.getBoundingClientRect();
               return bounds.width === canvas.width && bounds.height === canvas.height && getComputedStyle(canvas).imageRendering === "pixelated";

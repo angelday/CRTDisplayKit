@@ -1,12 +1,14 @@
-import {normalizeSettings, DEFAULT_SETTINGS, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/internal/contract.js";
+import {normalizeSettings} from "/JavaScript/src/internal/contract.js";
+import reference from "./reference.json" with {type: "json"};
 
 export const patterns = ["all-color-bands", "alternating-chroma", "edges", "impulses"];
 export const outputs = ["signal-rgb", "2x", "3x"];
+export const referenceSettings = Object.freeze(reference.referenceDefaults);
 
 export function settingProfiles() {
   const profiles = [
-    {name: "public-defaults", settings: DEFAULT_SETTINGS},
-    {name: "original-reference", settings: COLODORE_REFERENCE_SETTINGS},
+    {name: "public-defaults"},
+    {name: "original-reference", settings: referenceSettings},
   ];
   for (const chipRevision of ["vicii-normal", "vicii-first"]) {
     for (const hanoverBars of [false, true]) {
@@ -43,5 +45,5 @@ export const sequence = [
     ["impulses", {brightness: 0, contrast: 0}, "signal-rgb"],
     ["all-color-bands", {}, "3x"],
     ["edges", {scanLines: false}, "signal-rgb"],
-    ["alternating-chroma", COLODORE_REFERENCE_SETTINGS, "2x"],
+    ["alternating-chroma", referenceSettings, "2x"],
   ];

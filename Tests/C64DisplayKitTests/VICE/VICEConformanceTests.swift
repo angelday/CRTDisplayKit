@@ -24,7 +24,7 @@ final class VICEConformanceTests: XCTestCase {
              "4c4d5163044d7a66311287649a8d654cf9261409cf13be0132a0d245220fcdde"),
             ("contrast and saturation 1000, U-only delay line", pulledBackUOnly,
              "d7e99da5de073ca529ae142559d986904cea36944998816f17bfe41dd74d67fa"),
-            ("VICE defaults", .default, "7a63b1d678597471d832216c91f27137ae970bb67ef9a983d38ffb3cbf60ab2a"),
+            ("VICE defaults", C64VICESettings(contrast: 1250, saturation: 1250), "7a63b1d678597471d832216c91f27137ae970bb67ef9a983d38ffb3cbf60ab2a"),
         ]
         let frame = try VICEConformance.strikeforceFrame()
         for (name, settings, hash) in vectors {

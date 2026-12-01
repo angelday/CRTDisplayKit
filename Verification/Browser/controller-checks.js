@@ -10,7 +10,7 @@ export async function runControllerChecks(api, fixtures) {
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const pixels=c=>({width:c.width,height:c.height,rgba:Array.from(c.getContext("2d").getImageData(0,0,c.width,c.height).data)});
   const held=d=>{const f=d.readback();return {...f,rgba:Array.from(f.rgba)};};
-  const display=options=>{const d=api.createColodoreDisplay(options);displays.push(d);return d;};
+  const display=options=>{const d=api.createDisplayController(options);displays.push(d);return d;};
   const expected=(accepted,options={})=>{const r=api.createColodoreRenderer();try{r.render(accepted.indexedImage,options);const f=r.readback();return {...f,rgba:Array.from(f.rgba)};}finally{r.dispose();}};
   const pixelExpected=(preview,scale=3,settings={},aspectCorrection=true)=>{const f=pixelPreview(preview,scale,paletteOracle.rgbPalette(api.normalizeSettings(settings)),aspectCorrection);return {...f,rgba:Array.from(f.rgba)};};
   const frame=(d,e,label)=>{const actual=held(d);require(equal(actual,e),label+" dimensions="+[actual.width,actual.height]+" expected="+[e.width,e.height]+" firstMismatch="+actual.rgba.findIndex((v,i)=>v!==e.rgba[i])+" maxDiff="+actual.rgba.reduce((max,v,i)=>Math.max(max,Math.abs(v-e.rgba[i])),0));require(equal(pixels(d.canvas),e),label+" canvas");frames.push({label,...actual});};
@@ -20,7 +20,11 @@ export async function runControllerChecks(api, fixtures) {
   const raw=raster(7,5),accepted=prep(raw).accept();
   const reused=api.createColodoreRenderer(),fresh=api.createColodoreRenderer();let historyDiagnostic;
   try {
-    for(const {name,settings} of settingProfiles())require(equal(createRGBPalette(settings).map(rgb=>Array.from(rgb)),paletteOracle.rgbPalette(settings)),`16 palette colors match original generator: ${name}`);
+    for (const {name, settings} of settingProfiles()) {
+      const actual = createRGBPalette(settings).map(rgb => Array.from(rgb));
+      const expected = paletteOracle.rgbPalette(api.normalizeSettings(settings));
+      require(equal(actual, expected), `16 palette colors match original generator: ${name}`);
+    }
     const first={brightness:55,saturation:72},second={...first,brightness:63};
     reused.render(accepted.indexedImage,{settings:first,output:"2x"});
     reused.render(accepted.indexedImage,{settings:second,output:"2x"});
@@ -217,7 +221,7 @@ export async function runControllerChecks(api, fixtures) {
   } finally {for(const d of displays)d.dispose();paletteOracle.dispose();window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;if(ownNow)Object.defineProperty(performance,"now",ownNow);else delete performance.now;}
   require(scheduled.size===0,"all controller-owned animation requests canceled");
   // Exercise the real browser clock too; deterministic clock tests establish boundary behavior above.
-  const live=api.createColodoreDisplay({output:"signal-rgb",phaseDurationMilliseconds:1});
+  const live=api.createDisplayController({output:"signal-rgb",phaseDurationMilliseconds:1});
   try {const pair=api.prepareRelatedPhases({phaseA:prep(raster(3,2)),phaseB:prep(raster(3,2,1))});let stop;const switched=new Promise(resolve=>{stop=event=>{if(event.detail.reason==="phase")resolve();};live.addEventListener("render",stop);});await live.setImage(pair);
     let timeout;try{await Promise.race([switched,new Promise((_,reject)=>timeout=setTimeout(()=>reject(Error("real playback did not advance")),2000))]);}finally{clearTimeout(timeout);live.removeEventListener("render",stop);}require(live.state.animating,"real requestAnimationFrame advances laced presentation");live.pause();require(!live.state.animating,"real playback pause cancels scheduling");
   } finally {live.dispose();}

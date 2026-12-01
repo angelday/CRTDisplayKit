@@ -33,7 +33,8 @@ public struct C64VICESettings: Equatable, Hashable, Sendable {
         self.model = model
     }
 
-    /// VICE's defaults, with x64sc's default VIC-II model, the 8565.
+    /// VICE's factory color settings, with x64sc's default VIC-II model, the 8565. The canonical palette is
+    /// these settings' CRT-off colors.
     public static let `default` = C64VICESettings()
 
     public subscript(setting: Setting) -> Int {

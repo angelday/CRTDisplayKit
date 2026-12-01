@@ -14,6 +14,15 @@ final class ColodoreGoldenTests: XCTestCase {
     private static let acceptedMetalScanlinePresentationMeanChannelDifference = 0.02
 
     private let renderer = C64DisplayCPUReferenceRenderer()
+    private let peptoFixtureSettings = C64DisplaySettings(brightness: 50,
+                                                          contrast: 100,
+                                                          saturation: 50,
+                                                          scanLines: true,
+                                                          hanoverBars: true,
+                                                          chromaSubsampling: true,
+                                                          delayLine: true,
+                                                          delayType: .uOnly1084,
+                                                          chipRevision: .vicIINormal)
     private let fixtures = [
         GoldenFixture(name: "Strikeforce",
                       inputResource: "strikeforce-canonical-display-input-320x200",
@@ -43,15 +52,6 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     func testSignalRGBStageMatchesPeptoGoldens() throws {
-        let peptoFixtureSettings = C64DisplaySettings(brightness: 50,
-                                                      contrast: 100,
-                                                      saturation: 50,
-                                                      scanLines: true,
-                                                      hanoverBars: true,
-                                                      chromaSubsampling: true,
-                                                      delayLine: true,
-                                                      delayType: .uOnly1084,
-                                                      chipRevision: .vicIINormal)
         for fixture in fixtures {
             let indexedImage = try indexedImage(for: fixture)
             let candidate = try renderer.render(c64Image(from: indexedImage),
@@ -68,15 +68,6 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     func testPresentationOutputMatchesPeptoGoldens() throws {
-        let peptoFixtureSettings = C64DisplaySettings(brightness: 50,
-                                                      contrast: 100,
-                                                      saturation: 50,
-                                                      scanLines: true,
-                                                      hanoverBars: true,
-                                                      chromaSubsampling: true,
-                                                      delayLine: true,
-                                                      delayType: .uOnly1084,
-                                                      chipRevision: .vicIINormal)
         for fixture in fixtures {
             let indexedImage = try indexedImage(for: fixture)
             let candidate = try renderer.render(c64Image(from: indexedImage),
@@ -114,7 +105,7 @@ final class ColodoreGoldenTests: XCTestCase {
                        C64DisplayImageSize(width: 768, height: 544))
     }
 
-    func testDisplayKitDefaultsMatchPublicContract() {
+    func testDisplayKitDefaultsUseUOnlyDelayWithoutHanoverBars() {
         XCTAssertEqual(C64DisplaySettings.default,
                        C64DisplaySettings(brightness: 50,
                                           contrast: 100,
@@ -123,7 +114,7 @@ final class ColodoreGoldenTests: XCTestCase {
                                           hanoverBars: false,
                                           chromaSubsampling: true,
                                           delayLine: true,
-                                          delayType: .fullChroma,
+                                          delayType: .uOnly1084,
                                           chipRevision: .vicIINormal))
     }
 

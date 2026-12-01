@@ -1,6 +1,9 @@
 // Owns prepared images, rendered frame caches, and the laced playback clock.
 import { normalizeSettings, outputDimensions, DEFAULT_OUTPUT } from "./contract.js";
-import { createColodoreRenderer, renderPixelFrame } from "./renderer.js";
+import { createColodoreRenderer, renderPixelFrame, renderPixels } from "./renderer.js";
+import { normalizeVICESettings, viceResourceSettings } from "./vice/settings.js";
+import { renderVICE, viceOutputDimensions } from "./vice/renderer.js";
+import { createVICEPalette } from "./vice/palette.js";
 import { preparePNG, encodeIndexedPNG, encodeRenderedPNG } from "./png.js";
 import { prepareImageImport, createPaletteMappingState, C64ImportError } from "./import.js";
 import { importValueKinds, validateLimits, ownColor } from "./import/shared.js";
@@ -35,6 +38,22 @@ function validateOptions(value, keys) {
 function validateOutput(value) {
   withControllerError("invalidOutput", () => outputDimensions(value, { width: 1, height: 1 }));
   return value;
+}
+
+export const RENDERERS = Object.freeze(["colodore", "vice"]);
+
+function validateRenderer(value) {
+  if (!RENDERERS.includes(value)) {
+    throw controllerError("invalidRenderer");
+  }
+  return value;
+}
+
+// VICE renders its CRT only at double size, so it has no signal-rgb output.
+function validateCombination(renderer, output) {
+  if (renderer === "vice" && output === "signal-rgb") {
+    throw controllerError("unsupportedOutput", { renderer, output });
+  }
 }
 
 function validateMode(value) {
@@ -148,18 +167,24 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
   return { kind: related ? "related" : "still", values, images, frameKey: null, displayFrames: {} };
 }
 
-export function createColodoreDisplay(options = {}) {
+export function createDisplayController(options = {}) {
   validateOptions(options, [
     "canvas",
+    "renderer",
     "settings",
+    "viceSettings",
     "output",
     "mode",
     "aspectCorrection",
     "playing",
     "phaseDurationMilliseconds",
   ]);
+  let renderer = validateRenderer(options.renderer === undefined ? "colodore" : options.renderer);
+  // Colodore's settings, whose chipRevision both renderers share, and VICE's in its dialog units.
   let settings = withControllerError("invalidSettings", () => normalizeSettings(options.settings));
+  let viceSettings = withControllerError("invalidSettings", () => normalizeVICESettings(options.viceSettings));
   let output = validateOutput(options.output === undefined ? DEFAULT_OUTPUT : options.output);
+  validateCombination(renderer, output);
   let mode = validateMode(options.mode === undefined ? "display" : options.mode);
   let aspectCorrection = validateAspectCorrection(
     options.aspectCorrection === undefined ? true : options.aspectCorrection,
@@ -217,7 +242,9 @@ export function createColodoreDisplay(options = {}) {
     Object.freeze({
       hasImage: source !== null,
       sourceKind: source?.kind ?? null,
+      renderer,
       settings,
+      viceSettings,
       output,
       mode,
       aspectCorrection,
@@ -254,46 +281,73 @@ export function createColodoreDisplay(options = {}) {
     scheduleLoop();
   }
 
-  function renderFrame(
-    candidate,
-    nextSettings,
-    nextOutput,
-    nextMode,
-    nextPhase,
-    nextAspectCorrection = aspectCorrection,
-  ) {
-    const key = candidate.kind === "related" && nextMode === "display" ? nextPhase : "intent";
-    if (nextMode === "pixels") {
-      return withControllerError("renderFailed", () =>
-        renderPixelFrame(candidate.images.intent, {
-          output: nextOutput,
-          settings: nextSettings,
-          aspectCorrection: nextAspectCorrection,
-          transparentPixels: candidate.values.intent.transparentPixelMask,
-        }),
-      );
+  // The current display parameters; changes build a modified copy.
+  const parameters = () => ({ renderer, settings, viceSettings, output, mode, aspectCorrection });
+
+  function renderPixelMode(candidate, next) {
+    const image = candidate.images.intent;
+    const transparentPixels = candidate.values.intent.transparentPixelMask;
+    if (next.renderer === "vice") {
+      const size = viceOutputDimensions(next.output, image, next.aspectCorrection);
+      const palette = createVICEPalette(viceResourceSettings(next.viceSettings, next.settings.chipRevision));
+      return renderPixels(image, { palette, ...size, transparentPixels });
     }
-    const frameKey = JSON.stringify([nextSettings, nextOutput, nextAspectCorrection]);
+    return renderPixelFrame(image, {
+      output: next.output,
+      settings: next.settings,
+      aspectCorrection: next.aspectCorrection,
+      transparentPixels,
+    });
+  }
+
+  function renderDisplayMode(image, next) {
+    if (next.renderer === "vice") {
+      return renderVICE(image, {
+        settings: next.viceSettings,
+        chipRevision: next.settings.chipRevision,
+        output: next.output,
+        aspectCorrection: next.aspectCorrection,
+      });
+    }
+    // Retain imported indices, but begin a fresh Canvas pipeline per draw.
+    // A retained Chromium core can diverge from a fresh render after parameter
+    // changes. Keep this managed API identical to the one-shot path instead.
+    const colodore = createColodoreRenderer({ canvas: renderCanvas });
+    try {
+      colodore.render(image, {
+        settings: next.settings,
+        output: next.output,
+        aspectCorrection: next.aspectCorrection,
+      });
+      return colodore.readback();
+    } finally {
+      colodore.dispose();
+      renderCanvas.width = renderCanvas.height = 0;
+    }
+  }
+
+  // The key of a display frame: everything its pixels depend on. The renderer
+  // that is not selected contributes nothing, apart from the shared chip revision.
+  function displayFrameKey(next) {
+    const active =
+      next.renderer === "vice"
+        ? [next.viceSettings, next.settings.chipRevision]
+        : [next.settings];
+    return JSON.stringify([next.renderer, ...active, next.output, next.aspectCorrection]);
+  }
+
+  function renderFrame(candidate, next, nextPhase) {
+    const key = candidate.kind === "related" && next.mode === "display" ? nextPhase : "intent";
+    if (next.mode === "pixels") {
+      return withControllerError("renderFailed", () => renderPixelMode(candidate, next));
+    }
+    const frameKey = displayFrameKey(next);
     if (candidate.frameKey === frameKey && candidate.displayFrames[key]) {
       return candidate.displayFrames[key];
     }
-    const rendered = withControllerError("renderFailed", () => {
-      // Retain imported indices, but begin a fresh Canvas pipeline per draw.
-      // A retained Chromium core can diverge from a fresh render after parameter
-      // changes. Keep this managed API identical to the one-shot path instead.
-      const renderer = createColodoreRenderer({ canvas: renderCanvas });
-      try {
-        renderer.render(candidate.images[key], {
-          settings: nextSettings,
-          output: nextOutput,
-          aspectCorrection: nextAspectCorrection,
-        });
-        return renderer.readback();
-      } finally {
-        renderer.dispose();
-        renderCanvas.width = renderCanvas.height = 0;
-      }
-    });
+    const rendered = withControllerError("renderFailed", () =>
+      renderDisplayMode(candidate.images[key], next),
+    );
     // Cache at most one still frame or the two related phases for one parameter
     // set. A failed draw preserves the prior cache and visible frame. Playback
     // reuses these owned pixels; controls invalidate them after a valid draw.
@@ -327,7 +381,7 @@ export function createColodoreDisplay(options = {}) {
       }
       if (steps % 2 === 1) {
         const nextPhase = phase === "phaseA" ? "phaseB" : "phaseA";
-        const next = renderFrame(source, settings, output, mode, nextPhase);
+        const next = renderFrame(source, parameters(), nextPhase);
         commit(next);
         phase = nextPhase;
         scheduleLoop();
@@ -372,7 +426,7 @@ export function createColodoreDisplay(options = {}) {
       requireCurrentRequest(request);
       const candidate = await acceptSource(input, sourceParameters, request.abort.signal);
       requireCurrentRequest(request);
-      const next = renderFrame(candidate, settings, output, mode, "phaseA");
+      const next = renderFrame(candidate, parameters(), "phaseA");
       requireCurrentRequest(request);
       commit(next);
       source = candidate;
@@ -402,77 +456,120 @@ export function createColodoreDisplay(options = {}) {
     }
   }
 
-  function applyParameters(
-    nextSettings,
-    nextOutput,
-    nextMode,
-    reason,
-    nextAspectCorrection = aspectCorrection,
-  ) {
-    requireActive();
+  const sameValues = (a, b) => Object.keys(a).every((key) => a[key] === b[key]);
+
+  // Whether the visible frame depends on a change: the renderer that is not
+  // selected keeps its settings for a later switch without drawing anything.
+  function changesOutput(next) {
     if (
-      nextOutput === output &&
-      nextMode === mode &&
-      nextAspectCorrection === aspectCorrection &&
-      Object.keys(settings).every((key) => settings[key] === nextSettings[key])
+      next.renderer !== renderer ||
+      next.output !== output ||
+      next.mode !== mode ||
+      next.aspectCorrection !== aspectCorrection
+    ) {
+      return true;
+    }
+    if (next.renderer === "vice") {
+      return (
+        next.settings.chipRevision !== settings.chipRevision ||
+        !sameValues(viceSettings, next.viceSettings)
+      );
+    }
+    return !sameValues(settings, next.settings);
+  }
+
+  function applyParameters(changes, reason) {
+    requireActive();
+    const next = { ...parameters(), ...changes };
+    if (
+      !changesOutput(next) &&
+      sameValues(settings, next.settings) &&
+      sameValues(viceSettings, next.viceSettings)
     ) {
       return canvas;
     }
-    const next =
-      source &&
-      renderFrame(source, nextSettings, nextOutput, nextMode, phase, nextAspectCorrection);
-    if (next) {
-      withControllerError("renderFailed", () => commit(next));
+    validateCombination(next.renderer, next.output);
+    const rendered = source && changesOutput(next) ? renderFrame(source, next, phase) : null;
+    if (rendered) {
+      withControllerError("renderFailed", () => commit(rendered));
     }
-    const changedMode = mode !== nextMode;
-    settings = nextSettings;
-    output = nextOutput;
-    mode = nextMode;
-    aspectCorrection = nextAspectCorrection;
+    const changedMode = mode !== next.mode;
+    ({ renderer, settings, viceSettings, output, mode, aspectCorrection } = next);
     if (changedMode) {
       restartLoop();
     }
-    if (next) {
+    if (rendered) {
       emit("render", { reason });
     }
     emit("statechange");
     return canvas;
   }
 
-  function updateSettings(patch) {
-    requireActive();
+  function requirePatch(patch) {
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
       throw controllerError("invalidSettings");
     }
+    return patch;
+  }
+
+  function updateSettings(patch) {
+    requireActive();
+    requirePatch(patch);
     const next = withControllerError("invalidSettings", () =>
       normalizeSettings({ ...settings, ...patch }),
     );
-    return applyParameters(next, output, mode, "settings");
+    return applyParameters({ settings: next }, "settings");
+  }
+
+  function updateVICESettings(patch) {
+    requireActive();
+    requirePatch(patch);
+    const next = withControllerError("invalidSettings", () =>
+      normalizeVICESettings({ ...viceSettings, ...patch }),
+    );
+    return applyParameters({ viceSettings: next }, "settings");
+  }
+
+  // Replaces both renderers' settings in one change, restoring omitted fields to defaults.
+  function replaceSettings({ settings: nextSettings, viceSettings: nextVICESettings } = {}) {
+    requireActive();
+    const next = withControllerError("invalidSettings", () => ({
+      settings: normalizeSettings(nextSettings),
+      viceSettings: normalizeVICESettings(nextVICESettings),
+    }));
+    return applyParameters(next, "settings");
   }
 
   function resetSettings() {
     requireActive();
-    return applyParameters(normalizeSettings(), output, mode, "settings");
+    return applyParameters({ settings: normalizeSettings() }, "settings");
+  }
+
+  function resetVICESettings() {
+    requireActive();
+    return applyParameters({ viceSettings: normalizeVICESettings() }, "settings");
+  }
+
+  function setRenderer(value) {
+    requireActive();
+    return applyParameters({ renderer: validateRenderer(value) }, "renderer");
   }
 
   function setOutput(value) {
     requireActive();
-    return applyParameters(settings, validateOutput(value), mode, "output");
+    return applyParameters({ output: validateOutput(value) }, "output");
   }
 
   function setMode(value) {
     requireActive();
-    return applyParameters(settings, output, validateMode(value), "mode");
+    return applyParameters({ mode: validateMode(value) }, "mode");
   }
 
   function setAspectCorrection(value) {
     requireActive();
     return applyParameters(
-      settings,
-      output,
-      mode,
+      { aspectCorrection: validateAspectCorrection(value) },
       "aspectCorrection",
-      validateAspectCorrection(value),
     );
   }
 
@@ -546,7 +643,11 @@ export function createColodoreDisplay(options = {}) {
     },
     setImage,
     updateSettings,
+    updateVICESettings,
+    replaceSettings,
     resetSettings,
+    resetVICESettings,
+    setRenderer,
     setOutput,
     setMode,
     setAspectCorrection,

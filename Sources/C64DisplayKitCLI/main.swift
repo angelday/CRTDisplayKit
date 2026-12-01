@@ -916,6 +916,8 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
 
     --preview opens the input PNG unchanged in a native DisplayKit window.
 
+    Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
+    and contrast), independent of display settings.
     --palette writes the current 16-color DisplayKit calibration palette as a PNG.
 
     PRG options:

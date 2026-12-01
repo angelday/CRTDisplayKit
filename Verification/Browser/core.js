@@ -1,8 +1,8 @@
 import {createCanvasCore} from "/JavaScript/src/internal/colodore-canvas-core.js";
-import {normalizeSettings, COLODORE_REFERENCE_SETTINGS} from "/JavaScript/src/internal/contract.js";
+import {normalizeSettings} from "/JavaScript/src/internal/contract.js";
 import {createOriginalOracle} from "./original-oracle.js";
 import {require, readback, difference, imageFromPattern, png, canonicalIndices} from "./comparison-support.js";
-import {patterns, outputs, settingProfiles, sequence} from "./comparison-cases.js";
+import {patterns, outputs, referenceSettings, settingProfiles, sequence} from "./comparison-cases.js";
 
 const status = document.getElementById("status");
 const result = document.getElementById("result");
@@ -37,7 +37,7 @@ try {
     const image = canonicalIndices(await png(input));
     goldenInputs.push({name, image});
     for (const [output, filename] of [["signal-rgb", signal], ["3x", presentation]]) {
-      const original = oracle.render(image, COLODORE_REFERENCE_SETTINGS, output);
+      const original = oracle.render(image, referenceSettings, output);
       const captured = await png(filename);
       const metrics = difference(original, captured);
       report.captureBaselines.push({fixture: name, output, ...metrics,
@@ -56,7 +56,7 @@ try {
   report.coverage = {patterns, profiles: profiles.length, outputs, matrixExpected: patterns.length * profiles.length * outputs.length};
 
   function compare(name, image, settings, output) {
-    const original = oracle.render(image, settings, output);
+    const original = oracle.render(image, normalizeSettings(settings), output);
     const actual = readback(core.render(image, settings, output));
     const metrics = difference(actual, original);
     report.comparisons.push({name, output, ...metrics});
@@ -70,7 +70,7 @@ try {
     }
   }
   for (const {name, image} of goldenInputs) {
-    for (const output of outputs) compare(`golden/${name}`, image, COLODORE_REFERENCE_SETTINGS, output);
+    for (const output of outputs) compare(`golden/${name}`, image, referenceSettings, output);
   }
 
   // No reset or new core/oracle here. In particular, exercise on -> off while

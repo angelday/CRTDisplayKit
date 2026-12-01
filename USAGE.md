@@ -43,6 +43,8 @@ let png = try edited.indexedPNGData()
 
 `accept(using:)` and `accept(mappings:)` require a complete valid mapping. Accepted snapshots retain `sourceImage`, `pngMetadata`, `acceptedMappings`, `indexedImage`, and `transparentPixelMask`. Subsequent edits do not alter them. `canonicalPreview()` provides canonical DeviceRGB/premultiplied pixels; `indexedPNGData()` preserves indices and binary transparency. Clear renderer storage uses index 0; PNG export alone may reserve index 16. `usedCanonicalIndices` excludes masked placeholders. Decoded export RGB can reflect native rounding; stored PNG indices/palette/mask remain exact.
 
+The canonical identity and indexed PNG palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Indexed export uses the frozen factory palette independently of the selected renderer and calibration. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
+
 ### Recognition And Reopening Review
 
 `sourcePaletteRecognition` reports canonical/known/inferred, agreeing `paletteIDs`, and `isRecognized`. It describes the source match independently of later edits or whether a review dialog is needed. `usesProposedMapping` compares accepted assignments with the proposal; `preparedImport` retains the original preparation.
@@ -73,7 +75,7 @@ Each pixel is an index in `0...15`; the count must equal `width * height`. `C64I
 | `.presentation(scale:)` | Integer-scale aspect-correct presentation |
 | `.squarePixels(scale: 3)` | 960x600 |
 
-Output contains opaque `rgba` bytes. Border-inclusive rasters keep their size; rendering adds no border. Defaults are brightness 50, contrast 100, saturation 50, scanlines/chroma subsampling/delay on, Hanover bars off, full-chroma delay, and normal VIC-II revision. Gamma and phase remain model internals in the normal display contract.
+Output contains opaque `rgba` bytes. Border-inclusive rasters keep their size without adding a border. Brightness, contrast, and saturation default to 50, 100, and 50. Scanlines, chroma subsampling, and the 1084S U-only delay line are enabled by default. Hanover bars default to off, and the VIC-II defaults to the normal revision. Gamma and phase remain model internals in the normal display contract.
 
 ### Metal And Reusable Sessions
 
@@ -114,7 +116,7 @@ Images render as they are: no border is added, removed, or cropped. A 320x200 pi
 
 An image larger than the 408x293 full-border screen (`fitsVICEScreen(width:height:)` is false), such as a multi-screen picture, renders whole. VICE shows such an image one screen at a time; any screen-sized part of the whole render matches VICE's output for that part except at its edges, at the whole render's vertical alignment.
 
-`C64VICESettings` holds brightness, contrast, saturation, tint, gamma, blur, scanline shade, odd-line phase, and odd-line offset as integers on VICE's resource scales, the U-only delay line, and the VIC-II model. `.default` is VICE's defaults with x64sc's default model, the 8565. `C64VICESettings.Setting` lists each integer setting's range and VICE's display format. The odd-line phase is accepted but, as in VICE, has no effect. `C64VICEModel` offers x64sc's PAL models: `.mos6569R1` (the first revision, with five luminance levels), `.mos6569`, and `.mos8565`.
+`C64VICESettings` holds brightness, contrast, saturation, tint, gamma, blur, scanline shade, odd-line phase, and odd-line offset as integers on VICE's resource scales, the U-only delay line, and the VIC-II model. `.default` is VICE's factory settings, with 125% color and contrast, and x64sc's default model, the 8565. `C64VICESettings.Setting` lists each integer setting's range and VICE's display format. The odd-line phase is accepted but, as in VICE, has no effect. `C64VICEModel` offers x64sc's PAL models: `.mos6569R1` (the first revision, with five luminance levels), `.mos6569`, and `.mos8565`.
 
 `displayPalette()` gives the sixteen colors VICE draws with its CRT filter off, and writes into its screenshots, for the settings' model, brightness, contrast, saturation, tint, and gamma. It suits a sharp view of the same artwork beside the CRT output; the other settings apply only to the CRT filter.
 
@@ -200,7 +202,7 @@ try program.write(to: outputURL, options: .atomic)
 `C64DisplayConfiguration` uses schema version 1. Decode with `JSONDecoder`, then call `displaySettings()` to validate; encode `C64DisplayConfiguration(settings:)` with `JSONEncoder`. `defaultJSON()` supplies defaults. Required fields/types, unknown keys, finite calibration values in `0...100`, version, delay, and chip values are checked; serialization alone does not validate external settings.
 
 ```json
-{"version":1,"brightness":50,"contrast":100,"saturation":50,"scan_lines":true,"hanover_bars":false,"chroma_subsampling":true,"delay_line":true,"delay_type":"full-chroma","chip_revision":"vicii-normal"}
+{"version":1,"brightness":50,"contrast":100,"saturation":50,"scan_lines":true,"hanover_bars":false,"chroma_subsampling":true,"delay_line":true,"delay_type":"u-only-1084","chip_revision":"vicii-normal"}
 ```
 
 Delay values are `full-chroma`/`u-only-1084`; chip values are `vicii-normal`/`vicii-first`. Errors use `C64DisplayConfigurationError`. Output geometry is separate.
@@ -227,7 +229,7 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --render 2x --renderer vice --config /tmp/vice.json input.png /tmp/vice-configured.png
 ```
 
-Default operation exports canonical indexed PNG, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png`, `<input>-displaykit-2x.png`/`-3x.png`, or with the VICE renderer `<input>-vice-2x.png`/`-3x.png` in the working directory.
+Default operation exports indexed PNG with the frozen VICE 3.10 factory palette, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png`, `<input>-displaykit-2x.png`/`-3x.png`, or with the VICE renderer `<input>-vice-2x.png`/`-3x.png` in the working directory.
 
 `--renderer vice` renders with [the VICE renderer](#vice-renderer) instead of the default `colodore`: `--render 2x` and `3x` write VICE's presentations, and `--square-pixels` at 2x writes the double-size frame itself. Its settings come from a VICE configuration (`config --renderer vice` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`; `--vicii-first-revision` selects the 6569r1. The Colodore calibration and effect options are rejected with it. Reports work with either renderer.
 

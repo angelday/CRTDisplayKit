@@ -1,3 +1,4 @@
+import {KNOWN_PALETTE_DATA} from "./import/known-palette-data.js";
 // Data-only native import/phase contract port. No DOM, codec, renderer, or clock.
 import { rgbToLab, ciede2000, hungarianAssignment } from "./import/math.js";
 import {
@@ -40,7 +41,15 @@ const immutableMappings = (mappings) =>
   );
 
 const canonicalLookup = new Map(CANONICAL_PALETTE.map((c, i) => [colorKey(c), i]));
-const canonicalLabs = CANONICAL_PALETTE.map(rgbToLab);
+// The palettes an unrecognized source is matched against, in Lab, indexed by
+// C64 color index: Pepto's, which earlier imports were matched against alone,
+// and the canonical VICE palette. See C64ImportMapping.swift.
+const peptoPalette = KNOWN_PALETTE_DATA.find(p => p.id === "pepto-default").entries;
+const perceptualReferenceLabs = [
+  [...peptoPalette].sort((a, b) => a[1] - b[1])
+    .map(([rgb]) => rgbToLab({r: rgb >> 16, g: (rgb >> 8) & 255, b: rgb & 255})),
+  CANONICAL_PALETTE.map((color) => rgbToLab(color)),
+];
 const targetIndices = Array.from({ length: 16 }, (_, i) => i);
 
 class DecodedRGBAImage {
@@ -185,13 +194,20 @@ function proposeAvailableMappings(colors, available = targetIndices) {
       colors.map((sourceColor, i) => ({ sourceColor, targetIndex: known[i] })),
     );
   }
-  const costs = colors.map((c) => {
-    const lab = rgbToLab(c);
-    return available.map((index) => ciede2000(lab, canonicalLabs[index]));
-  });
-  const assignment = hungarianAssignment(costs);
+  // Each reference proposes an assignment, and the one whose colors sit closer
+  // overall wins; a tie keeps Pepto's, the earlier sole reference.
+  const labs = colors.map((c) => rgbToLab(c));
+  let best = null;
+  for (const reference of perceptualReferenceLabs) {
+    const costs = labs.map((lab) => available.map((index) => ciede2000(lab, reference[index])));
+    const assignment = hungarianAssignment(costs);
+    // Summed in source order, as the native matcher does, so ties agree.
+    let cost = 0;
+    for (let i = 0; i < costs.length; i += 1) cost += costs[i][assignment[i]];
+    if (best === null || cost < best.cost) best = { cost, assignment };
+  }
   return immutableMappings(
-    colors.map((sourceColor, i) => ({ sourceColor, targetIndex: available[assignment[i]] })),
+    colors.map((sourceColor, i) => ({ sourceColor, targetIndex: available[best.assignment[i]] })),
   );
 }
 

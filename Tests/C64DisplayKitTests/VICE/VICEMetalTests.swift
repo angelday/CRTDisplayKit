@@ -252,5 +252,5 @@ final class VICEMetalTests: XCTestCase {
 
 private extension C64VICESettings {
     /// Contrast and saturation at 1000, the app-style defaults used where the exact values do not matter.
-    static let appDefaultForTests = C64VICESettings(contrast: 1000, saturation: 1000)
+    static let appDefaultForTests = C64VICESettings.default
 }

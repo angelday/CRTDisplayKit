@@ -53,8 +53,10 @@ function serverFor(library) {
         body=await readFile(resolve(library,library===resolve(root,"JavaScript")?"src/component.js":"dist/c64-display.js"));type="text/javascript";
       } else if(path.startsWith("/JavaScript/src/internal/") || path === "/JavaScript/test/api.js") {
         body=await readFile(resolve(root,path.slice(1)));type="text/javascript";
-      } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js","/Verification/Browser/comparison-support.js","/Verification/Browser/original-oracle.js","/Verification/Browser/reference.json","/ReferenceFixtures/Colodore/colodore.html"].includes(path)) {
-        body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":path.endsWith(".json")?"application/json":"text/javascript";
+      } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js","/Verification/Browser/comparison-support.js","/Verification/Browser/original-oracle.js","/Verification/Browser/reference.json","/ReferenceFixtures/Colodore/colodore.html",
+        "/Tests/C64DisplayKitTests/Resources/VICE/renderer-vectors.json","/Tests/C64DisplayKitTests/Resources/VICE/TestImages/strikeforce.png",
+        "/Tests/C64DisplayKitTests/Resources/Goldens/strikeforce-canonical-display-input-320x200.png"].includes(path)) {
+        body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":path.endsWith(".json")?"application/json":path.endsWith(".png")?"image/png":"text/javascript";
       } else throw Error("unavailable");
       response.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store"});response.end(body);
     } catch {response.writeHead(404);response.end("Not found");}
@@ -85,11 +87,11 @@ try {
             const result=await page.evaluate(async({fixtures,origin,corsOrigin})=>{
               const api=await import("/JavaScript/test/api.js");
               if(customElements.get("c64-display"))throw Error("Default entry registered component");
-              const preUpgrade=document.createElement("c64-display");
+              const preUpgrade=document.createElement("c64-display");preUpgrade.setAttribute("renderer","colodore");
               preUpgrade.image={width:7,height:5,rgba:Uint8Array.from(Array.from({length:35},(_,i)=>{
                 const c=api.CANONICAL_PALETTE[(i*7)%16];return[c.r,c.g,c.b,255];
               }).flat())};
-              preUpgrade.settings={brightness:61};document.body.append(preUpgrade);
+              preUpgrade.settings={colodoreBrightness:61};document.body.append(preUpgrade);
               const component=await import("/JavaScript/src/component.js");
               const {runComponentChecks}=await import("/Verification/Browser/component-checks.js");
               return runComponentChecks(api,component,fixtures,origin,corsOrigin,preUpgrade);

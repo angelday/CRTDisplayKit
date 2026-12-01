@@ -1,0 +1,356 @@
+{
+  "description": "Swift VICE renderer outputs and CRT-off palettes that the JavaScript renderer must reproduce exactly. Settings are VICE resource integers; outputs are SHA-256 hashes of RGBA bytes.",
+  "images": {
+    "strikeforce": "VICE/TestImages/strikeforce.png",
+    "strikeforce-320x200": "Goldens/strikeforce-canonical-display-input-320x200.png"
+  },
+  "outputs": [
+    {
+      "height": 544,
+      "image": "strikeforce",
+      "output": "presentation2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "5a9984c8cfee415a874fcd0e6a0be243acea5a7d78285fd99709ae7254364a40",
+      "width": 720
+    },
+    {
+      "height": 816,
+      "image": "strikeforce",
+      "output": "presentation3x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "24af6003f59b409d0ebf0c9f32be9cd7ff278a8ed8681bf589d878f572ebd805",
+      "width": 1079
+    },
+    {
+      "height": 544,
+      "image": "strikeforce",
+      "output": "square2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "0f15bb9e68e3182ec2c9f44ea477f3125398f6b39b8513e8f2e36066493f21c7",
+      "width": 768
+    },
+    {
+      "height": 816,
+      "image": "strikeforce",
+      "output": "square3x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "0347da898e6dcd15c30808be2b41a7c60a10126b44febf4462045d4f35ee78a1",
+      "width": 1152
+    },
+    {
+      "height": 816,
+      "image": "strikeforce",
+      "output": "presentation3x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1006,
+        "contrast": 1032,
+        "gamma": 1000,
+        "model": "6569R1",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1011,
+        "scanlineShade": 750,
+        "tint": 908,
+        "uOnlyDelayLine": true
+      },
+      "sha256": "2df9dcce7573ab49cbdebcd0679c2d9d12600340445e9d1d955c1f5cf9f20e64",
+      "width": 1079
+    },
+    {
+      "height": 544,
+      "image": "strikeforce",
+      "output": "presentation2x",
+      "settings": {
+        "blur": 1000,
+        "brightness": 1300,
+        "contrast": 1800,
+        "gamma": 2200,
+        "model": "6569",
+        "oddLineOffset": 1700,
+        "oddLinePhase": 1250,
+        "saturation": 1900,
+        "scanlineShade": 300,
+        "tint": 1500,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "b13abcff8fd4e4f5bda5a8e8ea55089e4518fbc0b444be6c68d834ee517c8aa1",
+      "width": 720
+    },
+    {
+      "height": 400,
+      "image": "strikeforce-320x200",
+      "output": "presentation2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "1e309b21826c4ce8b72d2317f8f8ca0fc95a5061e797f15c4024353375fbbfe3",
+      "width": 600
+    },
+    {
+      "height": 600,
+      "image": "strikeforce-320x200",
+      "output": "presentation3x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "76d43dc3e3046a4fafe8163330f5ac4beffac1c48ce0b94a0f975743cb91bfa6",
+      "width": 900
+    },
+    {
+      "height": 600,
+      "image": "strikeforce-320x200",
+      "output": "square3x",
+      "settings": {
+        "blur": 1000,
+        "brightness": 1300,
+        "contrast": 1800,
+        "gamma": 2200,
+        "model": "6569R1",
+        "oddLineOffset": 1700,
+        "oddLinePhase": 1250,
+        "saturation": 1900,
+        "scanlineShade": 300,
+        "tint": 1500,
+        "uOnlyDelayLine": true
+      },
+      "sha256": "70b5365310cb2144672d1316d9bb494689ecc671abee13e2365ef447074ff92b",
+      "width": 960
+    }
+  ],
+  "palettes": [
+    {
+      "colors": [
+        "000000",
+        "ffffff",
+        "af3c58",
+        "7ef3d6",
+        "aa40f5",
+        "62d532",
+        "2c3dec",
+        "ffff46",
+        "b7631e",
+        "775300",
+        "ee7b95",
+        "626262",
+        "949494",
+        "b7ff86",
+        "7385ff",
+        "cdcdcd"
+      ],
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      }
+    },
+    {
+      "colors": [
+        "000000",
+        "ffffff",
+        "ab3c65",
+        "87f0cb",
+        "b23def",
+        "5ed638",
+        "3a31ff",
+        "ffff3b",
+        "b76418",
+        "814c00",
+        "ea79a3",
+        "626262",
+        "949494",
+        "b2ff8d",
+        "8178ff",
+        "cdcdcd"
+      ],
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "6569",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      }
+    },
+    {
+      "colors": [
+        "000000",
+        "ffffff",
+        "96264f",
+        "affff3",
+        "dd69ff",
+        "5ed638",
+        "3a31ff",
+        "ffff3b",
+        "e29144",
+        "814c00",
+        "ea79a3",
+        "4c4c4c",
+        "a0a0a0",
+        "b2ff8d",
+        "8d85ff",
+        "f4f4f4"
+      ],
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "6569R1",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      }
+    },
+    {
+      "colors": [
+        "010301",
+        "ffffff",
+        "6d2842",
+        "98e4c9",
+        "ab62d7",
+        "55ab40",
+        "302fbd",
+        "d2df4e",
+        "ad7d47",
+        "604201",
+        "b26d87",
+        "3c4140",
+        "828785",
+        "9bf085",
+        "7574ff",
+        "c7ccca"
+      ],
+      "settings": {
+        "blur": 500,
+        "brightness": 1006,
+        "contrast": 1032,
+        "gamma": 1000,
+        "model": "6569R1",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1011,
+        "scanlineShade": 750,
+        "tint": 908,
+        "uOnlyDelayLine": false
+      }
+    },
+    {
+      "colors": [
+        "380e0e",
+        "ffffff",
+        "ff1f80",
+        "faffff",
+        "ff1bff",
+        "c0ff0e",
+        "662dff",
+        "ffff0e",
+        "ff660e",
+        "ff5f0e",
+        "ff82ff",
+        "ff75a6",
+        "fff6ff",
+        "ffff78",
+        "ffb6ff",
+        "ffffff"
+      ],
+      "settings": {
+        "blur": 1000,
+        "brightness": 1300,
+        "contrast": 1800,
+        "gamma": 2200,
+        "model": "8565",
+        "oddLineOffset": 1700,
+        "oddLinePhase": 1250,
+        "saturation": 1900,
+        "scanlineShade": 300,
+        "tint": 1500,
+        "uOnlyDelayLine": false
+      }
+    }
+  ]
+}

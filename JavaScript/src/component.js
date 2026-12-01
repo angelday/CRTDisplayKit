@@ -1,5 +1,5 @@
 // Declarative sources, reflected controls, and connection lifecycle for <c64-display>.
-import { createColodoreDisplay } from "./internal/controller.js";
+import { createDisplayController } from "./internal/controller.js";
 import {
   createDecodedRGBAImage,
   prepareImageImport,
@@ -8,7 +8,11 @@ import {
   C64ImportError,
 } from "./internal/import.js";
 import { preparePNG } from "./internal/png.js";
-import { normalizeSettings } from "./internal/contract.js";
+import {
+  normalizeComponentSettings,
+  controllerSettings,
+  componentDisplayState,
+} from "./internal/component/settings.js";
 import { importValueKinds, validateLimits } from "./internal/import/shared.js";
 import {
   SETTING_ATTRIBUTES,
@@ -85,7 +89,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   #controller = null;
   #connected = false;
   #upgraded = false;
-  #configuration = { ...CONTROL_DEFAULTS, settings: normalizeSettings() };
+  #configuration = { ...CONTROL_DEFAULTS, settings: normalizeComponentSettings() };
   #source = null;
   #preparedSource = null;
   #sourceAbort = null;
@@ -187,7 +191,12 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     if (this.#controller) {
       return;
     }
-    this.#controller = createColodoreDisplay({ canvas: this.#canvas, ...this.#configuration });
+    const { settings, ...controls } = this.#configuration;
+    this.#controller = createDisplayController({
+      canvas: this.#canvas,
+      ...controls,
+      ...controllerSettings(settings),
+    });
     this.#controller.addEventListener("render", this.#onRender);
     this.#controller.addEventListener("error", this.#onPlaybackError);
   }
@@ -218,7 +227,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#emitEvent("render", {
       reason: event.detail.reason,
       canvas: this.#canvas,
-      state: event.detail.state,
+      state: componentDisplayState(event.detail.state),
     });
   };
 
@@ -404,7 +413,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       this.#error = null;
       this.#updateStatus("ready");
       this.#settleReady(true, this.#canvas);
-      this.#emitEvent("ready", { canvas: this.#canvas, state: controller.state });
+      this.#emitEvent("ready", { canvas: this.#canvas, state: componentDisplayState(controller.state) });
     } catch (error) {
       if (!current()) {
         return;
@@ -476,7 +485,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     if (Object.values(SETTING_ATTRIBUTES).includes(property)) {
       this.#configuration = {
         ...previous,
-        settings: normalizeSettings({ ...previous.settings, [property]: value }),
+        settings: normalizeComponentSettings({ ...previous.settings, [property]: value }),
       };
     } else {
       this.#configuration = { ...previous, [property]: value };
@@ -484,7 +493,14 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     try {
       if (this.#controller) {
         if (Object.values(SETTING_ATTRIBUTES).includes(property)) {
-          this.#controller.updateSettings({ [property]: value });
+          const { settings, viceSettings } = controllerSettings({ [property]: value });
+          if (Object.keys(settings).length) {
+            this.#controller.updateSettings(settings);
+          } else {
+            this.#controller.updateVICESettings(viceSettings);
+          }
+        } else if (property === "renderer") {
+          this.#controller.setRenderer(value);
         } else if (property === "output") {
           this.#controller.setOutput(value);
         } else if (property === "mode") {
@@ -555,7 +571,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     return Object.freeze({
       status: this.#status,
       error: this.#error,
-      display: this.#controller?.state ?? null,
+      display: this.#controller ? componentDisplayState(this.#controller.state) : null,
     });
   }
 
@@ -657,7 +673,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   set settings(value) {
     let next;
     try {
-      next = normalizeSettings(value);
+      next = normalizeComponentSettings(value);
     } catch (cause) {
       const error = componentError("invalidSettings", {}, cause);
       this.#reportError(error);
@@ -666,7 +682,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     const previous = this.#configuration;
     this.#configuration = { ...previous, settings: next };
     try {
-      this.#controller?.updateSettings(next);
+      this.#controller?.replaceSettings(controllerSettings(next));
     } catch (error) {
       this.#configuration = previous;
       this.#reportError(error);

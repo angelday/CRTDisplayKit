@@ -166,7 +166,7 @@ final class KnownPaletteTests: XCTestCase {
 
 
     func testNamedDefaultMatchesPublicCanonicalPaletteAndFastPath() throws {
-        let profile = try XCTUnwrap(C64KnownPaletteData.palettes.first { $0.id == "pepto-default" })
+        let profile = try XCTUnwrap(C64KnownPaletteData.palettes.first { $0.id == "vice-default" })
         let expected = Dictionary(uniqueKeysWithValues: C64ImageImportAnalyzer.canonicalPalette.enumerated().map { ($0.element, UInt8($0.offset)) })
         XCTAssertEqual(profile.mappings, expected)
         let rgba = C64ImageImportAnalyzer.canonicalPalette.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }

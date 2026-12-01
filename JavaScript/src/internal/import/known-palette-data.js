@@ -3,6 +3,27 @@
 
 export const KNOWN_PALETTE_DATA = Object.freeze([
   Object.freeze({
+    id: "vice-default",
+    entries: Object.freeze([
+      Object.freeze([0x000000, 0]),
+      Object.freeze([0xffffff, 1]),
+      Object.freeze([0xaf3c58, 2]),
+      Object.freeze([0x7ef3d6, 3]),
+      Object.freeze([0xaa40f5, 4]),
+      Object.freeze([0x62d532, 5]),
+      Object.freeze([0x2c3dec, 6]),
+      Object.freeze([0xffff46, 7]),
+      Object.freeze([0xb7631e, 8]),
+      Object.freeze([0x775300, 9]),
+      Object.freeze([0xee7b95, 10]),
+      Object.freeze([0x626262, 11]),
+      Object.freeze([0x949494, 12]),
+      Object.freeze([0xb7ff86, 13]),
+      Object.freeze([0x7385ff, 14]),
+      Object.freeze([0xcdcdcd, 15]),
+    ])
+  }),
+  Object.freeze({
     id: "hawkeye",
     entries: Object.freeze([
       Object.freeze([0xc69232, 8]),

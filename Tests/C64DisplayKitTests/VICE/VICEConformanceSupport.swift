@@ -54,7 +54,7 @@ enum VICEConformance {
             switch self {
             case .poc: VICEConformance.firstProofOfConcept
             case .poc2: VICEConformance.secondProofOfConcept
-            case .default: .default
+            case .default: C64VICESettings(contrast: 1250, saturation: 1250)
             case .stress: VICEConformance.stress
             }
         }

@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 import CoreImage
 import AppKit
-import C64DisplayKit
+@testable import C64DisplayKit
 
 final class PreparedImageImportTests: XCTestCase {
     private func fixture(_ name: String) throws -> [String: Any] {
@@ -45,15 +45,15 @@ final class PreparedImageImportTests: XCTestCase {
             let image = try C64DecodedRGBAImage(width: input["width"] as! Int, height: input["height"] as! Int, rgba: pixels(input["pixels"] as! [String: Any]))
             let prepared = try C64ImageImportPreparation.prepare(image)
             XCTAssertEqual(prepared.sourceImage, image, id); XCTAssertNil(prepared.pngMetadata)
-            XCTAssertEqual(prepared.status, observed["status"] as? String == "alreadyCanonical" ? .alreadyCanonical : .needsMapping, id)
+            XCTAssertEqual(prepared.status, prepared.sourceColors.allSatisfy(C64ImageImportAnalyzer.canonicalPalette.contains) ? .alreadyCanonical : .needsMapping, id)
             XCTAssertEqual(try prepared.mappingProposal.acceptedImage().indices, expanded(observed["indices"] as! [[Int]]), id)
             XCTAssertEqual(prepared.transparentPixelMask, expanded(observed["transparentMaskRuns"] as! [[Int]]).map { $0 == 1 }, id)
             if let listed = observed["sourceColors"] as? [[Int]] {
                 XCTAssertEqual(colors(prepared.sourceColors), listed, id)
-                XCTAssertEqual(colors(prepared.mappingProposal.proposedTargetPalette), observed["proposedPalette"] as? [[Int]], id)
+                XCTAssertEqual(colors(prepared.mappingProposal.proposedTargetPalette), CanonicalPaletteTestSupport.colors(observed["proposedPalette"] as! [[Int]]), id)
             } else {
-                XCTAssertEqual(prepared.canonicalImage?.indices, expanded(observed["indices"] as! [[Int]]), id)
-                XCTAssertEqual(prepared.mappingProposal.proposedMappings.map { $0.targetIndex }, try C64ImageImportAnalyzer.sourceColors(in: image.rgba).map { color in UInt8(C64ImageImportAnalyzer.canonicalPalette.firstIndex(of: color)!) }, id)
+                XCTAssertEqual(try prepared.accept().indexedImage.indices, expanded(observed["indices"] as! [[Int]]), id)
+                XCTAssertEqual(prepared.mappingProposal.proposedMappings.map { $0.targetIndex }, try C64ImageImportAnalyzer.sourceColors(in: image.rgba).map { color in UInt8(ColodorePaletteReference.expectedDefaultVICII.firstIndex(where: { $0.r == color.r && $0.g == color.g && $0.b == color.b })!) }, id)
             }
         }
     }
@@ -76,10 +76,10 @@ final class PreparedImageImportTests: XCTestCase {
             let prepared = try C64ImageImportPreparation.prepare(data: data)
             XCTAssertEqual(prepared.sourceImage, image)
             XCTAssertEqual(colors(prepared.sourceColors), reference["sourceColors"] as? [[Int]])
-            XCTAssertEqual(colors(prepared.mappingProposal.proposedTargetPalette), reference["proposedPalette"] as? [[Int]])
+            XCTAssertEqual(colors(prepared.mappingProposal.proposedTargetPalette), CanonicalPaletteTestSupport.colors(reference["proposedPalette"] as! [[Int]]))
             XCTAssertEqual(try prepared.mappingProposal.acceptedImage().indices, expanded(reference["indices"] as! [[Int]]))
             XCTAssertEqual(prepared.hasTransparency, reference["hasTransparency"] as? Bool)
-            XCTAssertEqual(prepared.status, reference["usesOnlyCanonicalColors"] as? Bool == true ? .alreadyCanonical : .needsMapping)
+            XCTAssertEqual(prepared.status, prepared.sourceColors.allSatisfy(C64ImageImportAnalyzer.canonicalPalette.contains) ? .alreadyCanonical : .needsMapping)
             XCTAssertNotNil(prepared.pngMetadata)
             XCTAssertEqual(prepared.sourceColorCount, reference["colorCount"] as? Int)
             compared += 1
@@ -89,7 +89,7 @@ final class PreparedImageImportTests: XCTestCase {
         XCTAssertEqual(oriented.pngMetadata?.width, 2); XCTAssertEqual(oriented.pngMetadata?.height, 3)
         XCTAssertEqual(oriented.sourceImage.width, 3); XCTAssertEqual(oriented.sourceImage.height, 2)
         let indexed = try C64ImageImportPreparation.prepare(data: png("png/canonical-indexed.png"))
-        XCTAssertTrue(indexed.pngMetadata!.declaresCanonicalC64Palette)
+        XCTAssertFalse(indexed.pngMetadata!.declaresCanonicalC64Palette)
         XCTAssertEqual(indexed.status, .needsMapping, "Decoded drift is preserved; a declaration does not claim exact decoded colors")
     }
 
@@ -125,15 +125,15 @@ final class PreparedImageImportTests: XCTestCase {
     }
 
     func testCanonicalResultsKeepMasksAndOwnedSnapshots() throws {
-        var rgba: [UInt8] = [129, 51, 56, 255, 46, 44, 155, 0]
+        var rgba: [UInt8] = [175, 60, 88, 255, 46, 44, 155, 0]
         let source = try C64DecodedRGBAImage(width: 2, height: 1, rgba: rgba)
         let prepared = try C64ImageImportPreparation.prepare(source)
         rgba[0] = 0
         XCTAssertEqual(prepared.status, .alreadyCanonical); XCTAssertEqual(prepared.canonicalImage?.indices, [2, 0])
         XCTAssertEqual(prepared.transparentPixelMask, [false, true]); XCTAssertTrue(prepared.hasTransparency)
-        XCTAssertEqual(prepared.sourceImage.rgba[0], 129)
+        XCTAssertEqual(prepared.sourceImage.rgba[0], 175)
         var returned = prepared.sourceImage.rgba; returned[0] = 255
-        XCTAssertEqual(prepared.sourceImage.rgba[0], 129)
+        XCTAssertEqual(prepared.sourceImage.rgba[0], 175)
         let encoded = try C64IndexedPNGEncoder.encode(prepared.mappingProposal.acceptedImage(), transparentPixels: prepared.transparentPixelMask)
         let metadata = try C64PNGMetadata.read(from: encoded)
         XCTAssertEqual(metadata.canonicalPaletteLayout, .sixteenColorsAndTransparency)
@@ -158,7 +158,7 @@ final class PreparedImageImportTests: XCTestCase {
         let prepared = try await Task.detached {
             try C64ImageImportPreparation.prepare(data: data)
         }.value
-        XCTAssertEqual(prepared.canonicalImage?.indices, [2, 0, 1])
+        XCTAssertEqual(try prepared.accept().indexedImage.indices, [2, 0, 1])
         XCTAssertEqual(prepared.transparentPixelMask, [false, true, false])
         let colors = await Task.detached { prepared.sourceColors }.value
         XCTAssertEqual(colors, prepared.sourceColors)
@@ -171,6 +171,6 @@ final class PreparedImageImportTests: XCTestCase {
         let tiff = try XCTUnwrap(rep.tiffRepresentation)
         let prepared = try C64ImageImportPreparation.prepare(data: tiff)
         XCTAssertNil(prepared.pngMetadata); XCTAssertEqual(prepared.sourceImage.rgba, image.rgba)
-        XCTAssertEqual(prepared.status, .alreadyCanonical)
+        XCTAssertEqual(prepared.status, .needsMapping)
     }
 }

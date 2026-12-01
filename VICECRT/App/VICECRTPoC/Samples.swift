@@ -28,6 +28,6 @@ extension C64VICESettings {
 
     /// VICE's defaults for a VIC-II model.
     static func viceDefaults(model: C64VICEModel = .default) -> C64VICESettings {
-        C64VICESettings(model: model)
+        C64VICESettings(contrast: 1250, saturation: 1250, model: model)
     }
 }
