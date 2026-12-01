@@ -88,6 +88,32 @@ final class VICEMetalTests: XCTestCase {
         }
     }
 
+    func testDeviceScalePresentationsMatchTheCPURenderer() throws {
+        let images = try [
+            image(VICEConformance.strikeforceFrame()),
+            image(randomFrame(width: 101, height: 37, seed: 15)),
+        ]
+        let outputs: [C64DisplayOutput] = [.presentation2x, .presentation3x, .squarePixels(scale: 2),
+                                           .squarePixels(scale: 3)]
+        for image in images {
+            for output in outputs {
+                for deviceScale in [2, 3] {
+                    let expected = try C64VICERenderer().render(image, settings: VICEConformance.stress, output: output,
+                                                                deviceScale: deviceScale)
+                    let actual = try renderer.render(image, settings: VICEConformance.stress, output: output,
+                                                     deviceScale: deviceScale)
+                    guard actual != expected else { continue }
+                    XCTFail("\(image.width)x\(image.height) \(output) @\(deviceScale): "
+                        + VICEConformance.differenceReport(actual, expected))
+                }
+            }
+        }
+        let image = try image(randomFrame(width: 320, height: 200, seed: 16))
+        XCTAssertThrowsError(try renderer.render(image, deviceScale: 0)) {
+            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
+        }
+    }
+
     func testRenderedSizesMatchTheCPURenderer() throws {
         let image = try image(randomFrame(width: 320, height: 200, seed: 9))
         XCTAssertEqual(try renderer.render(image, output: .presentation2x).width, 600)
@@ -102,33 +128,54 @@ final class VICEMetalTests: XCTestCase {
 
     func testTexturesAndSessionsMatchTheMetalBytes() throws {
         let image = try image(VICEConformance.strikeforceFrame())
-        for output: C64DisplayOutput in [.presentation3x, .squarePixels(scale: 2)] {
-            let reference = try renderer.render(image, settings: VICEConformance.firstProofOfConcept, output: output)
+        let cases: [(C64DisplayOutput, Int)] = [(.presentation3x, 1), (.squarePixels(scale: 2), 1),
+                                                (.presentation2x, 2), (.squarePixels(scale: 2), 2)]
+        for (output, deviceScale) in cases {
+            let label = "\(output) @\(deviceScale)"
+            let reference = try renderer.render(image, settings: VICEConformance.firstProofOfConcept, output: output,
+                                                deviceScale: deviceScale)
 
             let rendered = try renderer.renderTexture(image, settings: VICEConformance.firstProofOfConcept,
-                                                      output: output)
+                                                      output: output, deviceScale: deviceScale)
             XCTAssertEqual(rendered.width, reference.width)
             XCTAssertEqual(rendered.height, reference.height)
-            XCTAssertEqual(try pixels(of: rendered.texture), reference.rgba, "\(output) texture")
+            XCTAssertEqual(try pixels(of: rendered.texture), reference.rgba, "\(label) texture")
 
             let session = try renderer.makeSession(for: image)
-            let texture = try renderer.makeTexture(for: image, output: output)
+            let texture = try renderer.makeTexture(for: image, output: output, deviceScale: deviceScale)
             let commandBuffer = try XCTUnwrap(commandQueue.makeCommandBuffer())
             let size = try session.encodeRender(settings: VICEConformance.firstProofOfConcept, output: output,
-                                                into: texture, commandBuffer: commandBuffer)
+                                                deviceScale: deviceScale, into: texture, commandBuffer: commandBuffer)
             commandBuffer.commit()
             commandBuffer.waitUntilCompleted()
             XCTAssertNil(commandBuffer.error)
             XCTAssertEqual(size, C64DisplayImageSize(width: reference.width, height: reference.height))
-            XCTAssertEqual(try pixels(of: texture), reference.rgba, "\(output) session")
+            XCTAssertEqual(try pixels(of: texture), reference.rgba, "\(label) session")
 
-            let encodedTexture = try renderer.makeTexture(for: image, output: output)
+            let encodedTexture = try renderer.makeTexture(for: image, output: output, deviceScale: deviceScale)
             let encodedBuffer = try XCTUnwrap(commandQueue.makeCommandBuffer())
             try renderer.encodeRender(image, settings: VICEConformance.firstProofOfConcept, output: output,
-                                      into: encodedTexture, commandBuffer: encodedBuffer)
+                                      deviceScale: deviceScale, into: encodedTexture, commandBuffer: encodedBuffer)
             encodedBuffer.commit()
             encodedBuffer.waitUntilCompleted()
-            XCTAssertEqual(try pixels(of: encodedTexture), reference.rgba, "\(output) encoded")
+            XCTAssertEqual(try pixels(of: encodedTexture), reference.rgba, "\(label) encoded")
+        }
+    }
+
+    /// A session moved between displays alternates device scales; each keeps its own presentation taps.
+    func testSessionFollowsDeviceScaleChanges() throws {
+        let image = try image(randomFrame(width: 320, height: 200, seed: 17))
+        let session = try renderer.makeSession(for: image)
+        for deviceScale in [1, 2, 1, 2] {
+            let texture = try renderer.makeTexture(for: image, output: .presentation2x, deviceScale: deviceScale)
+            let commandBuffer = try XCTUnwrap(commandQueue.makeCommandBuffer())
+            try session.encodeRender(output: .presentation2x, deviceScale: deviceScale, into: texture,
+                                     commandBuffer: commandBuffer)
+            commandBuffer.commit()
+            commandBuffer.waitUntilCompleted()
+            XCTAssertEqual(try pixels(of: texture),
+                           try renderer.render(image, output: .presentation2x, deviceScale: deviceScale).rgba,
+                           "@\(deviceScale)")
         }
     }
 

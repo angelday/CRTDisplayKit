@@ -168,7 +168,8 @@ try {
                   dispose() {}
                 });
                 try {
-                  reference.render(prepared.accept().indexedImage, {output: outputs[index]});
+                  const deviceScale = devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1;
+                  reference.render(prepared.accept().indexedImage, {output: outputs[index], deviceScale});
                   const expected = reference.readback(), canvas = canvases[index];
                   if (canvas.width !== expected.width || canvas.height !== expected.height) throw Error(name + " dimensions");
                   const actual = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
@@ -183,8 +184,8 @@ try {
             const controls = [];
             for (const [label, key, value, arrow] of [
               ["Brightness", "viceBrightness", 101, "ArrowRight"],
-              ["Contrast", "viceContrast", 109, "ArrowLeft"],
-              ["Color", "viceSaturation", 111, "ArrowRight"]
+              ["Contrast", "viceContrast", 124, "ArrowLeft"],
+              ["Color", "viceSaturation", 126, "ArrowRight"]
             ]) {
               const slider = page.getByLabel(label, {exact: true});
               await slider.focus();
@@ -208,7 +209,8 @@ try {
                   dispose() {}
                 });
                 try {
-                  reference.render(prepared.accept().indexedImage, {settings: api.controllerSettings(element.settings).viceSettings, output: "3x"});
+                  const deviceScale = devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1;
+                  reference.render(prepared.accept().indexedImage, {settings: api.controllerSettings(element.settings).viceSettings, output: "3x", deviceScale});
                   const expected = reference.readback();
                   const actual = element.canvas.getContext("2d").getImageData(0, 0, expected.width, expected.height).data;
                   if (actual.some((value, i) => value !== expected.rgba[i])) throw Error(key + " adjusted output differs from direct rendering");
@@ -229,7 +231,7 @@ try {
             });
             assert.equal(reset, frames[1].sha256, "Reset must restore the original default rendering");
             assert.deepEqual(await page.locator("#display-controls input").evaluateAll(inputs => inputs.map(input => ({name: input.name, value: input.value}))), [
-              {name: "viceSaturation", value: "110"}, {name: "viceContrast", value: "110"}, {name: "viceBrightness", value: "100"}
+              {name: "viceSaturation", value: "125"}, {name: "viceContrast", value: "125"}, {name: "viceBrightness", value: "100"}
             ]);
             assert.deepEqual(await page.locator("#display-controls use").evaluateAll(icons => icons.map(icon => icon.getAttribute("href"))), [
               "monitor-controls.svg#color", "monitor-controls.svg#contrast", "monitor-controls.svg#brightness"
@@ -262,7 +264,7 @@ try {
                   dispose() {}
                 });
                 try {
-                  renderer.render(accepted[phase].indexedImage, {output: "2x"});
+                  renderer.render(accepted[phase].indexedImage, {output: "2x", deviceScale: devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1});
                   expected[phase] = renderer.readback();
                 } finally { renderer.dispose(); }
               }
@@ -338,7 +340,7 @@ try {
             assert.ok(await page.locator("#palette-comparison").evaluate(section => {
               const scroller = section.querySelector(".table-scroll");
               const images = [...section.querySelectorAll("img")];
-              return scroller.scrollWidth > scroller.clientWidth && images.every(image => image.getBoundingClientRect().width === image.naturalWidth * 2) && [...section.querySelectorAll("c64-display")].every(display => display.canvas.getBoundingClientRect().width === display.canvas.width);
+              return scroller.scrollWidth > scroller.clientWidth && images.every(image => image.getBoundingClientRect().width === image.naturalWidth * 2) && [...section.querySelectorAll("c64-display")].every(display => display.canvas.getBoundingClientRect().width === display.readback().width);
             }), "Palette table must scroll on mobile while retaining 2x input, CRT rendering, and swatches");
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Mobile page overflows horizontally");
             assert.ok(await page.evaluate(() => {

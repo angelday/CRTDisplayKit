@@ -86,6 +86,8 @@ VICE renders its CRT only at double size. `2x` is VICE's window at double size a
 
 VICE renders in JavaScript on the CPU. A still image renders once per change, and a laced pair once per phase.
 
+On a high-density display, VICE draws Display mode at the device pixel ratio, rounded to a whole number: VICE filters its frame directly into the display's pixels, so its window on a Retina display is not the standard-density window enlarged. The canvas then holds that many pixels per CSS pixel, 1200x800 for a 320x200 image at `2x` on a ratio-2 display, while the element keeps the 600x400 CSS size. The component redraws when the ratio changes, for example when the window moves to another display or the page is zoomed, with a `render` event whose reason is `devicePixelRatio`. Readback and rendered export keep one pixel per CSS pixel, so they do not depend on the display. Colodore and Pixels mode always draw one pixel per CSS pixel. VICE's window can be up to a CSS pixel wider than the image; at `2x` on a high-density display, the canvas's outermost device-pixel columns can fall outside the image, where VICE shows its gray window background, and the component leaves them transparent so `--c64-display-background` or the page shows there.
+
 ## Laced Artwork And Pixel View
 
 Supply two related phase images instead of `src`:
@@ -195,7 +197,7 @@ The attribute table above also defines settable properties. Additional propertie
 | `image` | Local PNG input or decoded RGBA data. Assigning it clears all source URL attributes; assign `null` to clear the image. |
 | `settings` | Frozen rendering settings. Assignment replaces all rendering settings, restoring omitted fields to defaults. |
 | `ready` | Read-only promise resolving to the canvas when the current image has loaded and rendered. |
-| `canvas` | Read-only access to the component's current `HTMLCanvasElement`. The component owns its drawing and dimensions. |
+| `canvas` | Read-only access to the component's current `HTMLCanvasElement`. The component owns its drawing and dimensions; with VICE in Display mode on a high-density display, it holds device pixels. |
 | `state` | Read-only frozen snapshot containing `status`, `error`, and `display`. |
 
 Change one property to preserve other settings, or assign `settings` to replace them:
@@ -230,7 +232,7 @@ The canonical identity and indexed PNG palette is frozen to VICE 3.10's CRT-off 
 
 Read/export methods require a connected element with a loaded image. Await `ready` first. For a laced pair in Display mode, export captures the current phase; in Pixels mode it captures the reconstructed intent. Export produces a single image, not an animation.
 
-Readback and rendered export include the selected scale, aspect correction, and palette adjustments in both modes. Display mode also includes spatial CRT effects. Rendered export requires opaque pixels; a transparent pixel view rejects with `pngExport/nonOpaqueRenderedPixel`. Indexed export keeps the original raster dimensions and canonical colors, omitting picture controls, scaling, and display effects.
+Readback and rendered export include the selected scale, aspect correction, and palette adjustments in both modes, at one pixel per CSS pixel whatever the display's density. Display mode also includes spatial CRT effects. Rendered export requires opaque pixels; a transparent pixel view rejects with `pngExport/nonOpaqueRenderedPixel`. Indexed export keeps the original raster dimensions and canonical colors, omitting picture controls, scaling, and display effects.
 
 Both export methods accept `{signal, limits}`. `signal` is an `AbortSignal`; `limits` may set positive integer `maximumPixelCount` and `maximumDimension` values. Indexed export also accepts `transparentPixels`, a row-major `Uint8Array` or array with one 0/1 value per source pixel, where 1 marks a transparent pixel; omitting it preserves the image's mask.
 
@@ -256,7 +258,7 @@ Switching to Pixels mode pauses animation while retaining the play preference. R
 |---|---|
 | `loading` | `{status}` when an image load starts. |
 | `ready` | `{status, canvas, state}` after the current source renders successfully. |
-| `render` | `{status, canvas, state, reason}` after a frame changes; reason is `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, or `phase`. |
+| `render` | `{status, canvas, state, reason}` after a frame changes; reason is `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, `phase`, or `devicePixelRatio`. |
 | `error` | `{status, error}` for loading, control, or playback failures. |
 
 All events bubble across shadow boundaries. The `state` in ready/render events is the display snapshot described above. A `render` event can occur while loading; use `ready` or the `ready` event to detect successful source completion.

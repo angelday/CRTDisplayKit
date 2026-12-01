@@ -2,8 +2,9 @@
 import Foundation
 import XCTest
 
-/// `Resources/VICE/renderer-vectors.json` pins this renderer's presented outputs and CRT-off palettes. The
-/// JavaScript renderer's Node tests check the same file, so the two renderers cannot drift apart unnoticed.
+/// `Resources/VICE/renderer-vectors.json` pins this renderer's presented outputs, at one pixel per point and at device
+/// scales above one, and its CRT-off palettes. The JavaScript renderer's Node tests check the same file, so the two
+/// renderers cannot drift apart unnoticed.
 final class VICERendererVectorTests: XCTestCase {
     private struct Settings: Decodable {
         let brightness, contrast, saturation, tint, gamma, blur, scanlineShade, oddLinePhase, oddLineOffset: Int
@@ -22,6 +23,8 @@ final class VICERendererVectorTests: XCTestCase {
         let image: String
         let settings: Settings
         let output: String
+        /// Device pixels per point; absent for one.
+        let deviceScale: Int?
         let width: Int
         let height: Int
         let sha256: String
@@ -54,12 +57,14 @@ final class VICERendererVectorTests: XCTestCase {
         for (name, path) in vectors.images {
             images[name] = try VICEConformance.importImage(resources.appendingPathComponent(path))
         }
-        XCTAssertEqual(vectors.outputs.count, 9)
+        XCTAssertEqual(vectors.outputs.count, 14)
+        XCTAssertEqual(vectors.outputs.filter { $0.deviceScale != nil }.count, 5)
         for vector in vectors.outputs {
             let output = try XCTUnwrap(outputs[vector.output])
+            let deviceScale = vector.deviceScale ?? 1
             let rendered = try C64VICERenderer().render(try XCTUnwrap(images[vector.image]), settings: vector.settings.value,
-                                                        output: output)
-            let label = "\(vector.image) \(vector.output) \(vector.settings.model)"
+                                                        output: output, deviceScale: deviceScale)
+            let label = "\(vector.image) \(vector.output) \(vector.settings.model) @\(deviceScale)"
             XCTAssertEqual(rendered.width, vector.width, label)
             XCTAssertEqual(rendered.height, vector.height, label)
             XCTAssertEqual(VICEConformance.sha256(rendered.rgba), vector.sha256, label)

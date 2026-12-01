@@ -2,11 +2,11 @@
 import { normalizeSettings, outputDimensions, DEFAULT_OUTPUT } from "./contract.js";
 import { createColodoreRenderer, renderPixelFrame, renderPixels } from "./renderer.js";
 import { normalizeVICESettings, viceResourceSettings } from "./vice/settings.js";
-import { renderVICE, viceOutputDimensions } from "./vice/renderer.js";
+import { renderVICEDisplay, viceOutputDimensions } from "./vice/renderer.js";
 import { createVICEPalette } from "./vice/palette.js";
 import { preparePNG, encodeIndexedPNG, encodeRenderedPNG } from "./png.js";
 import { prepareImageImport, createPaletteMappingState, C64ImportError } from "./import.js";
-import { importValueKinds, validateLimits, ownColor } from "./import/shared.js";
+import { importValueKinds, validateLimits, ownColor, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
 
 function controllerError(code, details = {}, cause) {
   const error = new C64ImportError("controller", code, details);
@@ -66,6 +66,14 @@ function validateMode(value) {
 function validateAspectCorrection(value) {
   if (typeof value !== "boolean") {
     throw controllerError("invalidAspectCorrection");
+  }
+  return value;
+}
+
+// Device pixels per CSS pixel that VICE's Display frames are drawn at.
+function validateDeviceScale(value) {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw controllerError("invalidDeviceScale");
   }
   return value;
 }
@@ -178,6 +186,7 @@ export function createDisplayController(options = {}) {
     "aspectCorrection",
     "playing",
     "phaseDurationMilliseconds",
+    "deviceScale",
   ]);
   let renderer = validateRenderer(options.renderer === undefined ? "colodore" : options.renderer);
   // Colodore's settings, whose chipRevision both renderers share, and VICE's in its dialog units.
@@ -196,6 +205,9 @@ export function createDisplayController(options = {}) {
   let phaseDurationMilliseconds = validatePhaseDuration(
     options.phaseDurationMilliseconds === undefined ? 20 : options.phaseDurationMilliseconds,
   );
+  // VICE filters its frame directly into device pixels, so its Display frames draw the canvas at this many pixels
+  // per CSS pixel; readback and export keep one pixel per CSS pixel. Colodore and Pixels mode ignore it.
+  let deviceScale = validateDeviceScale(options.deviceScale === undefined ? 1 : options.deviceScale);
   if (typeof document === "undefined" || !document.createElement) {
     throw controllerError("browserUnavailable");
   }
@@ -282,7 +294,24 @@ export function createDisplayController(options = {}) {
   }
 
   // The current display parameters; changes build a modified copy.
-  const parameters = () => ({ renderer, settings, viceSettings, output, mode, aspectCorrection });
+  const parameters = () => ({ renderer, settings, viceSettings, output, mode, aspectCorrection, deviceScale });
+
+  // The device scale a VICE frame draws at: the requested one while its canvas stays within the output limits,
+  // otherwise one pixel per CSS pixel, which the browser enlarges.
+  function viceDeviceScale(image, next) {
+    if (next.deviceScale === 1) {
+      return 1;
+    }
+    const { width, height } = viceOutputDimensions(next.output, image, next.aspectCorrection);
+    const limits = DEFAULT_IMPORT_LIMITS;
+    const deviceWidth = width * next.deviceScale,
+      deviceHeight = height * next.deviceScale;
+    return deviceWidth <= limits.maximumDimension &&
+      deviceHeight <= limits.maximumDimension &&
+      deviceWidth * deviceHeight <= limits.maximumPixelCount
+      ? next.deviceScale
+      : 1;
+  }
 
   function renderPixelMode(candidate, next) {
     const image = candidate.images.intent;
@@ -302,11 +331,12 @@ export function createDisplayController(options = {}) {
 
   function renderDisplayMode(image, next) {
     if (next.renderer === "vice") {
-      return renderVICE(image, {
+      return renderVICEDisplay(image, {
         settings: next.viceSettings,
         chipRevision: next.settings.chipRevision,
         output: next.output,
         aspectCorrection: next.aspectCorrection,
+        deviceScale: viceDeviceScale(image, next),
       });
     }
     // Retain imported indices, but begin a fresh Canvas pipeline per draw.
@@ -331,7 +361,7 @@ export function createDisplayController(options = {}) {
   function displayFrameKey(next) {
     const active =
       next.renderer === "vice"
-        ? [next.viceSettings, next.settings.chipRevision]
+        ? [next.viceSettings, next.settings.chipRevision, next.deviceScale]
         : [next.settings];
     return JSON.stringify([next.renderer, ...active, next.output, next.aspectCorrection]);
   }
@@ -359,11 +389,13 @@ export function createDisplayController(options = {}) {
     return rendered;
   }
 
+  // Draws a frame: its device pixels when it has them, otherwise its pixels one to one.
   function commit(next) {
-    const pixels = context.createImageData(next.width, next.height);
-    pixels.data.set(next.rgba);
-    canvas.width = next.width;
-    canvas.height = next.height;
+    const drawn = next.device ?? next;
+    const pixels = context.createImageData(drawn.width, drawn.height);
+    pixels.data.set(drawn.rgba);
+    canvas.width = drawn.width;
+    canvas.height = drawn.height;
     context.putImageData(pixels, 0, 0);
     frame = next;
   }
@@ -472,7 +504,8 @@ export function createDisplayController(options = {}) {
     if (next.renderer === "vice") {
       return (
         next.settings.chipRevision !== settings.chipRevision ||
-        !sameValues(viceSettings, next.viceSettings)
+        !sameValues(viceSettings, next.viceSettings) ||
+        (next.mode === "display" && next.deviceScale !== deviceScale)
       );
     }
     return !sameValues(settings, next.settings);
@@ -484,7 +517,8 @@ export function createDisplayController(options = {}) {
     if (
       !changesOutput(next) &&
       sameValues(settings, next.settings) &&
-      sameValues(viceSettings, next.viceSettings)
+      sameValues(viceSettings, next.viceSettings) &&
+      next.deviceScale === deviceScale
     ) {
       return canvas;
     }
@@ -494,7 +528,7 @@ export function createDisplayController(options = {}) {
       withControllerError("renderFailed", () => commit(rendered));
     }
     const changedMode = mode !== next.mode;
-    ({ renderer, settings, viceSettings, output, mode, aspectCorrection } = next);
+    ({ renderer, settings, viceSettings, output, mode, aspectCorrection, deviceScale } = next);
     if (changedMode) {
       restartLoop();
     }
@@ -563,6 +597,11 @@ export function createDisplayController(options = {}) {
   function setMode(value) {
     requireActive();
     return applyParameters({ mode: validateMode(value) }, "mode");
+  }
+
+  function setDeviceScale(value) {
+    requireActive();
+    return applyParameters({ deviceScale: validateDeviceScale(value) }, "devicePixelRatio");
   }
 
   function setAspectCorrection(value) {
@@ -641,6 +680,11 @@ export function createDisplayController(options = {}) {
     get state() {
       return state();
     },
+    // The visible frame's size in CSS pixels, which readback and export report, or null without one. The canvas
+    // holds more pixels when a VICE frame is drawn at a device scale above one.
+    get frameSize() {
+      return frame ? { width: frame.width, height: frame.height } : null;
+    },
     setImage,
     updateSettings,
     updateVICESettings,
@@ -651,6 +695,7 @@ export function createDisplayController(options = {}) {
     setOutput,
     setMode,
     setAspectCorrection,
+    setDeviceScale,
     play,
     pause,
     setPhaseDuration,

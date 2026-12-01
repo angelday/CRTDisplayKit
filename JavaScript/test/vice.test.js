@@ -7,7 +7,7 @@ import { renderVICEFrame } from "../src/internal/vice/engine.js";
 import { presentVICEFrame } from "../src/internal/vice/presentation.js";
 import { createVICEPalette } from "../src/internal/vice/palette.js";
 import { DEFAULT_VICE_SETTINGS, normalizeVICESettings, viceResourceSettings } from "../src/internal/vice/settings.js";
-import { renderVICE, viceOutputDimensions } from "../src/internal/vice/renderer.js";
+import { renderVICE, renderVICEDisplay, viceOutputDimensions } from "../src/internal/vice/renderer.js";
 import { readPNGPixels } from "./png-pixels.js";
 
 const resources = new URL("../../Tests/C64DisplayKitTests/Resources/", import.meta.url);
@@ -68,14 +68,45 @@ test("the CRT frame matches VICE 3.10's conformance hashes for the 6569 and the 
   }
 });
 
-test("presentation matches the Swift renderer's outputs byte for byte", () => {
+test("presentation matches the Swift renderer's outputs byte for byte, at every device scale", () => {
   const presentations = { presentation2x: [2, "true"], presentation3x: [3, "true"], square2x: [2, "off"], square3x: [3, "off"] };
+  assert.equal(vectors.outputs.filter((vector) => vector.deviceScale !== undefined).length, 5);
   for (const vector of vectors.outputs) {
     const [scale, aspectMode] = presentations[vector.output];
-    const output = presentVICEFrame(renderVICEFrame(images[vector.image], vector.settings), scale, aspectMode);
-    const label = `${vector.image} ${vector.output} ${vector.settings.model}`;
+    const deviceScale = vector.deviceScale ?? 1;
+    const output = presentVICEFrame(renderVICEFrame(images[vector.image], vector.settings), scale, aspectMode, deviceScale);
+    const label = `${vector.image} ${vector.output} ${vector.settings.model} @${deviceScale}`;
     assert.deepEqual([output.width, output.height], [vector.width, vector.height], label);
     assert.equal(sha256(output.rgba), vector.sha256, label);
+  }
+});
+
+test("Display frames draw device pixels and report VICE's window at one pixel per point", () => {
+  const image = images["strikeforce-320x200"];
+  const options = { settings: normalizeVICESettings({ contrast: 125, saturation: 125 }), chipRevision: "vicii-normal", output: "2x", aspectCorrection: true };
+  const points = renderVICE(image, options);
+  assert.deepEqual([points.width, points.height], [600, 400]);
+  assert.equal(renderVICEDisplay(image, { ...options, deviceScale: 1 }).device, undefined);
+  for (const deviceScale of [2, 3]) {
+    const display = renderVICEDisplay(image, { ...options, deviceScale });
+    const expected = vectors.outputs.find((v) => v.image === "strikeforce-320x200" && v.output === "presentation2x" && v.deviceScale === deviceScale);
+    assert.deepEqual([display.device.width, display.device.height], [expected.width, expected.height]);
+    assert.equal(sha256(display.device.rgba), expected.sha256, `device pixels @${deviceScale}`);
+    assert.deepEqual([display.width, display.height], [600, 400]);
+    assert.equal(sha256(display.rgba), sha256(points.rgba), `one pixel per point @${deviceScale}`);
+    assert.equal(sha256(renderVICE(image, { ...options, deviceScale }).rgba), expected.sha256);
+  }
+  // The 600-point window holds a 599.36-point image: at 2x its outermost device columns, VICE's background, are
+  // transparent, and every pixel at one pixel per point is opaque.
+  const retina = renderVICE(image, { ...options, deviceScale: 2 });
+  const row = (retina.height / 2) * retina.width * 4;
+  assert.deepEqual([retina.rgba[row + 3], retina.rgba[row + 7], retina.rgba[row + 1199 * 4 + 3], retina.rgba[row + 1198 * 4 + 3]], [0, 255, 0, 255]);
+  assert.deepEqual([...retina.rgba.slice(row, row + 4)], [0, 0, 0, 0]);
+  assert.ok(points.rgba.every((value, i) => i % 4 !== 3 || value === 255));
+  const square = renderVICEDisplay(image, { ...options, aspectCorrection: false, deviceScale: 2 });
+  assert.deepEqual([square.width, square.height, square.device.width, square.device.height], [640, 400, 1280, 800]);
+  for (const deviceScale of [0, 1.5, -1, Number.NaN]) {
+    assert.throws(() => renderVICE(image, { ...options, deviceScale }), RangeError, String(deviceScale));
   }
 });
 

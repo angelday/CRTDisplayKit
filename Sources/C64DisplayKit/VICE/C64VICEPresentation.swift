@@ -115,6 +115,7 @@ public enum C64VICEPresentation {
     public static let windowBackground: UInt8 = 128
     /// The background around the image in full screen.
     public static let fullScreenBackground: UInt8 = 0
+    // A nil background leaves the pixels around the image transparent, for a host to show its own background.
 
     /// The drawing area, in points, of VICE's window showing a rendered frame at an output scale, `scale` points per
     /// source pixel vertically. At scale 2 it is the minimum size VICE's window opens with: the texture's size,
@@ -130,17 +131,26 @@ public enum C64VICEPresentation {
         }
     }
 
-    /// Presents a rendered frame as VICE's window shows it at an output scale, one pixel per point. Scale 2 is the
-    /// window VICE opens with at double size; scale 3 is the same double-size frame scaled up with the bicubic
-    /// filter, as VICE shows it in a window enlarged to 3x, since VICE renders its CRT only at double size. For a
-    /// 320x200 frame in true mode the outputs are 600x400 and 900x600.
-    public static func present(_ frame: C64RenderedImage, scale: Int, aspectMode: C64VICEAspectMode = .trueAspect,
-                               background: UInt8 = windowBackground) -> C64RenderedImage {
+    /// Presents a rendered frame as VICE's window shows it at an output scale on a display with `deviceScale` device
+    /// pixels per point. Scale 2 is the window VICE opens with at double size; scale 3 is the same double-size frame
+    /// scaled up with the bicubic filter, as VICE shows it in a window enlarged to 3x, since VICE renders its CRT
+    /// only at double size. For a 320x200 frame in true mode the windows are 600x400 and 900x600 points, and the
+    /// output has `deviceScale` times as many pixels on each side: VICE filters the frame directly into the device
+    /// pixels, so a Retina window (`deviceScale` 2) is not the one-pixel-per-point output enlarged.
+    ///
+    /// VICE rounds its true-aspect window width up to whole points, so the image is up to a point narrower than the
+    /// window. At one pixel per point no pixel center falls in that slack; at higher device scales the outermost
+    /// columns can, and VICE fills them with its background. They are transparent by default, as the renderers
+    /// output them, so a host's own background shows there; pass `windowBackground` for VICE's window.
+    public static func present(_ frame: C64RenderedImage, scale: Int, deviceScale: Int = 1,
+                               aspectMode: C64VICEAspectMode = .trueAspect,
+                               background: UInt8? = nil) -> C64RenderedImage {
         precondition(scale > 0, "Scale must be positive")
+        precondition(deviceScale > 0, "Device scale must be positive")
         let size = windowSize(textureWidth: frame.width, textureHeight: frame.height, scale: scale,
                               aspectMode: aspectMode)
-        return present(frame, in: C64VICEView(width: size.width, height: size.height, scale: 1), aspectMode: aspectMode,
-                       background: background)!
+        return present(frame, in: C64VICEView(width: size.width, height: size.height, scale: deviceScale),
+                       aspectMode: aspectMode, background: background)!
     }
 
     /// The Mitchell-Netravali cubic with `B = C = 1/3`.
@@ -187,19 +197,20 @@ public enum C64VICEPresentation {
     private static let unitValues: [Float] = (0...255).map { Float($0) / 255 }
 
     /// Presents a rendered frame in a view: a `deviceWidth x deviceHeight` image with the frame where VICE draws
-    /// it and the background elsewhere. Returns nil for an empty view.
+    /// it and an opaque gray `background` elsewhere, or transparent pixels for a nil background. Returns nil for an
+    /// empty view.
     ///
     /// Both axes' weights apply separably, horizontal first, in `f32` on `T / 255` without intermediate rounding;
     /// the GPU sums the 16 bicubic taps in one pass, and its filtering precision is its own.
     public static func present(_ frame: C64RenderedImage, in view: C64VICEView,
                                aspectMode: C64VICEAspectMode = .trueAspect,
-                               background: UInt8 = windowBackground) -> C64RenderedImage? {
+                               background: UInt8? = windowBackground) -> C64RenderedImage? {
         guard let geometry = C64VICEPresentationGeometry(textureWidth: frame.width, textureHeight: frame.height,
                                                          view: view, aspectMode: aspectMode) else { return nil }
         let width = view.deviceWidth
         let height = view.deviceHeight
-        var rgba = [UInt8](repeating: 255, count: width * height * 4)
-        if background != 255 {
+        var rgba = [UInt8](repeating: background == nil ? 0 : 255, count: width * height * 4)
+        if let background, background != 255 {
             for p in 0..<(width * height) {
                 rgba[p * 4] = background
                 rgba[p * 4 + 1] = background
@@ -263,6 +274,7 @@ public enum C64VICEPresentation {
                         target[out] = byte(r)
                         target[out + 1] = byte(g)
                         target[out + 2] = byte(b)
+                        target[out + 3] = 255
                         out += 4
                     }
                 }

@@ -21,29 +21,40 @@ public struct C64VICERenderer {
         return VICERenderEngine.render(VICEFrame(image), settings: settings)
     }
 
-    /// The image as VICE shows it at an output size, one pixel per point of VICE's window.
+    /// The image as VICE shows it at an output size, in a window of VICE's on a display with `deviceScale` device
+    /// pixels per point.
     ///
     /// Presentation outputs use VICE's true aspect: `.presentation2x` is the window VICE opens with at double size
-    /// (600x400 for a 320x200 image) and `.presentation3x` the same double-size frame scaled up with VICE's bicubic
-    /// filter, as VICE shows it in a window enlarged to 3x (900x600), since VICE renders its CRT only at double size.
-    /// `.squarePixels(scale: 2)` is the double-size frame itself, and other square-pixel scales present it with the
-    /// aspect off. `.signalRGB` is not supported. Presentation is computed on the CPU and matches VICE's window on an
-    /// Apple GPU within 1 per channel.
+    /// (600x400 points for a 320x200 image) and `.presentation3x` the same double-size frame scaled up with VICE's
+    /// bicubic filter, as VICE shows it in a window enlarged to 3x (900x600 points), since VICE renders its CRT only
+    /// at double size. Square-pixel outputs present the frame with the aspect off, except that
+    /// `.squarePixels(scale: 2)` at one pixel per point is the double-size frame itself. `.signalRGB` is not
+    /// supported.
+    ///
+    /// The output has `deviceScale` pixels per point on each side. VICE filters its frame directly into the device
+    /// pixels, so the output for `deviceScale` 2 is VICE's window on a Retina display, not the one-pixel-per-point
+    /// output enlarged; show it with one output pixel per device pixel. VICE's window is up to a point wider than
+    /// the image, and at device scales above one its outermost columns can fall outside the image, where VICE shows
+    /// its background; those pixels are transparent, so the host's background shows there. Every other pixel is
+    /// opaque. Presentation is computed on the CPU and matches VICE's window on an Apple GPU within 1 per channel.
     public func render(_ image: C64IndexedImage, settings: C64VICESettings = .default,
-                       output: C64DisplayOutput = .presentation3x) throws -> C64RenderedImage {
-        let presentation = try Self.presentation(for: output)
+                       output: C64DisplayOutput = .presentation3x, deviceScale: Int = 1) throws -> C64RenderedImage {
+        let presentation = try Self.presentation(for: output, deviceScale: deviceScale)
         let frame = try renderFrame(image, settings: settings)
-        if presentation.scale == 2 && presentation.aspectMode == .off { return frame }
-        return C64VICEPresentation.present(frame, scale: presentation.scale, aspectMode: presentation.aspectMode)
+        guard presentation.presents else { return frame }
+        return C64VICEPresentation.present(frame, scale: presentation.scale, deviceScale: deviceScale,
+                                           aspectMode: presentation.aspectMode)
     }
 
-    /// The size `render(_:settings:output:)` produces for an image of the given size.
-    public static func renderedSize(for output: C64DisplayOutput, width: Int, height: Int) throws -> C64DisplayImageSize {
+    /// The size, in pixels, that `render(_:settings:output:deviceScale:)` produces for an image of the given size:
+    /// VICE's window size in points times `deviceScale`.
+    public static func renderedSize(for output: C64DisplayOutput, width: Int, height: Int,
+                                    deviceScale: Int = 1) throws -> C64DisplayImageSize {
         guard width > 0, height > 0 else { throw C64DisplayRendererError.invalidDimensions(width: width, height: height) }
-        let presentation = try presentation(for: output)
+        let presentation = try presentation(for: output, deviceScale: deviceScale)
         let size = C64VICEPresentation.windowSize(textureWidth: 2 * width, textureHeight: 2 * height,
                                                   scale: presentation.scale, aspectMode: presentation.aspectMode)
-        return C64DisplayImageSize(width: size.width, height: size.height)
+        return C64DisplayImageSize(width: size.width * deviceScale, height: size.height * deviceScale)
     }
 
     /// The raster line VICE shows the first row of an image of the given size on.
@@ -63,8 +74,10 @@ public struct C64VICERenderer {
         width <= VICEFrame.fullScreenSize.width && height <= VICEFrame.fullScreenSize.height
     }
 
-    /// The scale and aspect mode of an output; `.squarePixels(scale: 2)` is the double-size frame itself.
-    static func presentation(for output: C64DisplayOutput) throws -> (scale: Int, aspectMode: C64VICEAspectMode) {
+    /// The scale and aspect mode of an output at a device scale, and whether the frame is presented in VICE's window:
+    /// `.squarePixels(scale: 2)` at one pixel per point is the double-size frame itself.
+    static func presentation(for output: C64DisplayOutput, deviceScale: Int = 1) throws
+        -> (scale: Int, aspectMode: C64VICEAspectMode, presents: Bool) {
         let presentation: (scale: Int, aspectMode: C64VICEAspectMode)
         switch output {
         case .signalRGB: throw C64VICERendererError.unsupportedOutput(output)
@@ -74,6 +87,8 @@ public struct C64VICERenderer {
         case .squarePixels(let scale): presentation = (scale, .off)
         }
         guard presentation.scale > 0 else { throw C64DisplayRendererError.invalidScale(presentation.scale) }
-        return presentation
+        guard deviceScale > 0 else { throw C64DisplayRendererError.invalidScale(deviceScale) }
+        let frameItself = presentation.scale == 2 && presentation.aspectMode == .off && deviceScale == 1
+        return (presentation.scale, presentation.aspectMode, !frameItself)
     }
 }

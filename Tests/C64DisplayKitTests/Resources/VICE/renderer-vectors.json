@@ -1,5 +1,5 @@
 {
-  "description": "Swift VICE renderer outputs and CRT-off palettes that the JavaScript renderer must reproduce exactly. Settings are VICE resource integers; outputs are SHA-256 hashes of RGBA bytes.",
+  "description": "Swift VICE renderer outputs and CRT-off palettes that the JavaScript renderer must reproduce exactly. Settings are VICE resource integers; outputs are SHA-256 hashes of RGBA bytes. An output with a deviceScale is VICE's window at that many device pixels per point, transparent where VICE shows its background; the others have one pixel per point.",
   "images": {
     "strikeforce": "VICE/TestImages/strikeforce.png",
     "strikeforce-320x200": "Goldens/strikeforce-canonical-display-input-320x200.png"
@@ -184,6 +184,111 @@
       },
       "sha256": "70b5365310cb2144672d1316d9bb494689ecc671abee13e2365ef447074ff92b",
       "width": 960
+    },
+    {
+      "deviceScale": 2,
+      "height": 1088,
+      "image": "strikeforce",
+      "output": "presentation2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "06b152f5ccb9b3b3a9f258b6ca28600ffce4442749026166198912d550acc190",
+      "width": 1440
+    },
+    {
+      "deviceScale": 2,
+      "height": 1632,
+      "image": "strikeforce",
+      "output": "presentation3x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "3e40de7b856fec5fe1e6ca057291ea32b366ed356c24696fa4d136036885cb54",
+      "width": 2158
+    },
+    {
+      "deviceScale": 2,
+      "height": 1088,
+      "image": "strikeforce",
+      "output": "square2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "ea164b918b9ffe81d96cf56037bbad37166ce1df2a3ed1ea8fc68b1777c6068f",
+      "width": 1536
+    },
+    {
+      "deviceScale": 2,
+      "height": 800,
+      "image": "strikeforce-320x200",
+      "output": "presentation2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "98b01bd74e8318c78714549606995089e8a856ade09cecc3f4564256db771d23",
+      "width": 1200
+    },
+    {
+      "deviceScale": 3,
+      "height": 1200,
+      "image": "strikeforce-320x200",
+      "output": "presentation2x",
+      "settings": {
+        "blur": 500,
+        "brightness": 1000,
+        "contrast": 1250,
+        "gamma": 1000,
+        "model": "8565",
+        "oddLineOffset": 750,
+        "oddLinePhase": 1250,
+        "saturation": 1250,
+        "scanlineShade": 750,
+        "tint": 1000,
+        "uOnlyDelayLine": false
+      },
+      "sha256": "34bfb9112c62cff7d003e69fbe2a9f48989a36f6da5fe70e76056765a08577d5",
+      "width": 1800
     }
   ],
   "palettes": [

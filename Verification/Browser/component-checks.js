@@ -21,10 +21,11 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     try { renderer.render(image.indexedImage,{settings:toColodore(settings),output,aspectCorrection});return renderer.readback(); }
     finally {renderer.dispose();}
   };
-  function expectFrame(element,wanted,label) {
+  // A VICE Display frame's canvas holds device pixels at a device pixel ratio above one; others hold the readback.
+  function expectFrame(element,wanted,label,device=wanted) {
     const actual=element.readback();
     check(actual.width===wanted.width&&actual.height===wanted.height&&equal(Array.from(actual.rgba),Array.from(wanted.rgba)),label);
-    check(equal(frameBytes(element.canvas),Array.from(wanted.rgba)),label+" visible canvas");
+    check(element.canvas.width===device.width&&element.canvas.height===device.height&&equal(frameBytes(element.canvas),Array.from(device.rgba)),label+" visible canvas");
     frames.push({label,width:actual.width,height:actual.height,rgba:actual.rgba});
   }
   async function reject(promise,domain,code,label) {
@@ -62,7 +63,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const config={colodoreBrightness:64,colodoreContrast:86,colodoreSaturation:73,colodoreScanLines:false,colodoreHanoverBars:true,colodoreChromaSubsampling:false,colodoreDelayLine:false,colodoreDelayType:"full-chroma",chipRevision:"vicii-first"};
     e.settings=config;e.output="2x";
     expectFrame(e,expected(accepted(raw()),config,"2x"),"full settings property and output parity");
-    check(e.getAttribute("colodore-scanlines")==="false"&&e.getAttribute("chip-revision")==="vicii-first"&&e.getAttribute("vice-contrast")==="110","settings reflect documented attributes");
+    check(e.getAttribute("colodore-scanlines")==="false"&&e.getAttribute("chip-revision")==="vicii-first"&&e.getAttribute("vice-contrast")==="125","settings reflect documented attributes");
     e.setAttribute("colodore-scanlines","");check(e.colodoreScanLines===true,"bare boolean attribute enables setting");
     e.setAttribute("colodore-scanlines","false");check(e.colodoreScanLines===false,"false boolean attribute disables setting");
     e.removeAttribute("colodore-brightness");check(e.colodoreBrightness===50,"removed numeric attribute restores default");
@@ -297,29 +298,44 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     // VICE: the component's frames must equal the Swift renderer's pinned outputs, through URL loading and import.
     const resources="/Tests/C64DisplayKitTests/Resources/";
     const vectors=await (await fetch(resources+"VICE/renderer-vectors.json")).json();
-    const vector=(image,output,model="8565")=>vectors.outputs.find(v=>v.image===image&&v.output===output&&v.settings.model===model);
+    const vector=(image,output,model="8565",scale)=>vectors.outputs.find(v=>v.image===image&&v.output===output&&v.settings.model===model&&v.deviceScale===scale);
     const sha=async rgba=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",rgba))).map(value=>value.toString(16).padStart(2,"0")).join("");
-    async function expectVector(element,wanted,label){
+    // VICE draws Display frames at the window's device pixel ratio, rounded, and reports them at one pixel per CSS pixel.
+    const deviceScale=devicePixelRatio>1?Math.round(devicePixelRatio):1;
+    const viceDevice=(element,image,scale=deviceScale)=>{
+      const {settings,viceSettings}=api.controllerSettings(element.settings);
+      return api.renderVICE(image,{settings:viceSettings,chipRevision:settings.chipRevision,output:element.output,aspectCorrection:element.aspectCorrection,deviceScale:scale});
+    };
+    async function expectVector(element,wanted,label,image){
       const actual=element.readback();
       check(actual.width===wanted.width&&actual.height===wanted.height&&await sha(actual.rgba)===wanted.sha256,label);
-      check(equal(frameBytes(element.canvas),Array.from(actual.rgba)),label+" visible canvas");
+      const device=deviceScale===1?actual:viceDevice(element,image);
+      check(element.canvas.width===wanted.width*deviceScale&&element.canvas.height===wanted.height*deviceScale&&equal(frameBytes(element.canvas),Array.from(device.rgba)),label+" visible canvas");
+      const box=element.canvas.getBoundingClientRect();
+      check(Math.abs(box.width-wanted.width)<0.01&&Math.abs(box.height-wanted.height)<0.01,label+" keeps its CSS size");
+      const pinned=vector(wanted.image,wanted.output,wanted.settings.model,deviceScale);
+      if(pinned&&JSON.stringify(pinned.settings)===JSON.stringify(wanted.settings)){
+        check(await sha(device.rgba)===pinned.sha256,label+` at device scale ${deviceScale} equals the Swift renderer`);
+      }
       frames.push({label,width:actual.width,height:actual.height,rgba:actual.rgba});
     }
     const strikeforceURL=resources+"VICE/TestImages/strikeforce.png";
     const strikeforce=(await api.preparePNG(await (await fetch(strikeforceURL)).blob())).accept();
     const vice=create({src:strikeforceURL,renderer:null});await vice.ready;
-    check(vice.renderer==="vice"&&vice.state.display.renderer==="vice"&&vice.viceContrast===110&&vice.viceOddLineOffset===-12.5,"markup without a renderer uses VICE with the display defaults");
-    expectFrame(vice,api.renderVICE(strikeforce.indexedImage,{settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"3x",aspectCorrection:true}),"VICE markup renders the 110% defaults");
+    check(vice.renderer==="vice"&&vice.state.display.renderer==="vice"&&vice.viceContrast===125&&vice.viceOddLineOffset===-12.5,"markup without a renderer uses VICE with its factory defaults");
+    const markupOptions={settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"3x",aspectCorrection:true};
+    expectFrame(vice,api.renderVICE(strikeforce.indexedImage,markupOptions),"VICE markup renders the 125% factory defaults",
+      api.renderVICE(strikeforce.indexedImage,{...markupOptions,deviceScale}));
     vice.viceContrast=125;vice.viceSaturation=125;
-    await expectVector(vice,vector("strikeforce","presentation3x"),"VICE 3x equals the Swift renderer's window at 3x");
-    vice.output="2x";await expectVector(vice,vector("strikeforce","presentation2x"),"VICE 2x equals VICE's window at double size");
-    vice.aspectCorrection=false;await expectVector(vice,vector("strikeforce","square2x"),"VICE 2x without aspect correction is the double-size frame");
-    vice.output="3x";await expectVector(vice,vector("strikeforce","square3x"),"VICE 3x without aspect correction");
+    await expectVector(vice,vector("strikeforce","presentation3x"),"VICE 3x equals the Swift renderer's window at 3x",strikeforce.indexedImage);
+    vice.output="2x";await expectVector(vice,vector("strikeforce","presentation2x"),"VICE 2x equals VICE's window at double size",strikeforce.indexedImage);
+    vice.aspectCorrection=false;await expectVector(vice,vector("strikeforce","square2x"),"VICE 2x without aspect correction is the double-size frame",strikeforce.indexedImage);
+    vice.output="3x";await expectVector(vice,vector("strikeforce","square3x"),"VICE 3x without aspect correction",strikeforce.indexedImage);
     vice.aspectCorrection=true;
     const pocAttributes={"chip-revision":"vicii-first","vice-brightness":"100.6","vice-contrast":"103.2","vice-saturation":"101.1",
       "vice-tint":"-2.3","vice-gamma":"1","vice-blur":"50","vice-scanline-shade":"75","vice-odd-line-offset":"-12.5","vice-u-only-delay-line":""};
     for(const [name,value] of Object.entries(pocAttributes))vice.setAttribute(name,value);
-    await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"VICE settings attributes in dialog units reach the 6569R1 renderer exactly");
+    await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"VICE settings attributes in dialog units reach the 6569R1 renderer exactly",strikeforce.indexedImage);
     check(equal(vice.state.display.settings,vice.settings)&&!Object.hasOwn(vice.state.display,"viceSettings")&&vice.state.display.settings.viceTint===-2.3,
       "display state reports settings with the public names");
     const viceExport = await vice.exportIndexedPNG();
@@ -331,7 +347,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(renders.length===0&&equal(Array.from(vice.readback().rgba),Array.from(viceFrame.rgba)),"Colodore settings do not redraw while VICE is selected");
     vice.renderer="colodore";check(renders.at(-1)==="renderer","switching renderer reports a renderer render");
     expectFrame(vice,expected(strikeforce,vice.settings,"3x"),"switching to Colodore applies its retained settings");
-    vice.renderer="vice";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"switching back to VICE restores its retained settings");
+    vice.renderer="vice";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"switching back to VICE restores its retained settings",strikeforce.indexedImage);
     const errors=[];vice.addEventListener("error",event=>errors.push(event.detail.error));
     const thrown=assign=>{try{assign();}catch(error){return error;}return null;};
     check(thrown(()=>{vice.output="signal-rgb";})?.code==="unsupportedOutput"&&errors.at(-1)?.code==="unsupportedOutput"&&vice.output==="3x"&&vice.state.display.output==="3x","VICE rejects signal-rgb and keeps its output");
@@ -344,15 +360,36 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(palette.map(rgb=>Array.from(rgb,v=>v.toString(16).padStart(2,"0")).join("")).join()===vectors.palettes.find(p=>p.settings.model==="6569R1"&&p.settings.tint===908).colors.join(),
       "VICE Pixels palette equals the Swift palette");
     expectFrame(vice,api.renderPixels(strikeforce.indexedImage,{palette,...size}),"VICE Pixels uses VICE's palette at VICE's window size");
-    vice.mode="display";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"Pixels to Display keeps VICE's geometry and settings");
-    const small=create({src:resources+"Goldens/strikeforce-canonical-display-input-320x200.png",renderer:"vice","vice-contrast":"125","vice-saturation":"125","vice-gamma":"2.2"});await small.ready;
-    small.removeAttribute("vice-gamma");await expectVector(small,vector("strikeforce-320x200","presentation3x"),"320x200 starts on the display window's raster line, 900x600 at 3x");
-    small.output="2x";await expectVector(small,vector("strikeforce-320x200","presentation2x"),"320x200 at 2x is VICE's 600x400 window");
+    vice.mode="display";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"Pixels to Display keeps VICE's geometry and settings",strikeforce.indexedImage);
+    const smallURL=resources+"Goldens/strikeforce-canonical-display-input-320x200.png";
+    const smallImage=(await api.preparePNG(await (await fetch(smallURL)).blob())).accept().indexedImage;
+    const small=create({src:smallURL,renderer:"vice","vice-contrast":"125","vice-saturation":"125","vice-gamma":"2.2"});await small.ready;
+    small.removeAttribute("vice-gamma");await expectVector(small,vector("strikeforce-320x200","presentation3x"),"320x200 starts on the display window's raster line, 900x600 at 3x",smallImage);
+    small.output="2x";await expectVector(small,vector("strikeforce-320x200","presentation2x"),"320x200 at 2x is VICE's 600x400 window",smallImage);
+    // A change of device pixel ratio redraws the canvas at the new device scale and keeps the readback.
+    {
+      const other=deviceScale===1?2:1,before=small.readback(),reasons=[],queries=[],matchMedia=window.matchMedia;
+      const ratio=Object.getOwnPropertyDescriptor(window,"devicePixelRatio");
+      window.matchMedia=function(query){const list=matchMedia.call(window,query);queries.push(list);return list;};
+      small.remove();document.body.append(small);await small.ready;
+      window.matchMedia=matchMedia;
+      small.addEventListener("render",event=>reasons.push(event.detail.reason));
+      Object.defineProperty(window,"devicePixelRatio",{configurable:true,get:()=>other});
+      try {queries.at(-1).dispatchEvent(new Event("change"));}
+      finally {if(ratio)Object.defineProperty(window,"devicePixelRatio",ratio);else delete window.devicePixelRatio;}
+      check(queries.length>0&&reasons.at(-1)==="devicePixelRatio","a device pixel ratio change reports a devicePixelRatio render");
+      check(equal(frameBytes(small.canvas),Array.from(viceDevice(small,smallImage,other).rgba))&&small.canvas.width===600*other,
+        `a device pixel ratio change redraws VICE at device scale ${other}`);
+      check(equal(Array.from(small.readback().rgba),Array.from(before.rgba)),"a device pixel ratio change keeps the readback");
+      const box=small.canvas.getBoundingClientRect();
+      check(Math.abs(box.width-600)<0.01&&Math.abs(box.height-400)<0.01,"a device pixel ratio change keeps the CSS size");
+    }
     const vicePair=create({"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],"even-column-phase":"phaseA",playing:"false",renderer:"vice",output:"2x"});
     await vicePair.ready;
     const viceDefaults=api.normalizeVICESettings();
     const viceOptions={settings:viceDefaults,chipRevision:"vicii-normal",output:"2x",aspectCorrection:true};
-    expectFrame(vicePair,api.renderVICE(declarativePair.phaseA.indexedImage,viceOptions),"VICE laced pair shows phase A");
+    expectFrame(vicePair,api.renderVICE(declarativePair.phaseA.indexedImage,viceOptions),"VICE laced pair shows phase A",
+      api.renderVICE(declarativePair.phaseA.indexedImage,{...viceOptions,deviceScale}));
     const phaseB=new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(Error("VICE laced playback did not advance")),2000);
       vicePair.addEventListener("render",event=>{if(event.detail.reason==="phase"){clearTimeout(timer);resolve(event.detail.state.phase);}},{once:false});
@@ -360,7 +397,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     vicePair.playing=true;
     if(await phaseB==="phaseB"){vicePair.playing=false;}
     if(vicePair.state.display.phase!=="phaseB")throw Error("VICE playback did not stop on phase B");
-    expectFrame(vicePair,api.renderVICE(declarativePair.phaseB.indexedImage,viceOptions),"VICE laced playback shows phase B");
+    expectFrame(vicePair,api.renderVICE(declarativePair.phaseB.indexedImage,viceOptions),"VICE laced playback shows phase B",
+      api.renderVICE(declarativePair.phaseB.indexedImage,{...viceOptions,deviceScale}));
     vicePair.mode="pixels";
     expectFrame(vicePair,api.renderPixels(declarativePair.intent.indexedImage,{
       palette:api.createVICEPalette(api.viceResourceSettings(viceDefaults,"vicii-normal")),

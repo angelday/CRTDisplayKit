@@ -5,9 +5,8 @@
 const f = Math.fround;
 
 export const PAL_PIXEL_ASPECT = Math.fround(0.93650794);
-export const WINDOW_BACKGROUND = 128;
 
-// VICE's window drawing area, in pixels, for a texture at an output scale: the texture's size times scale / 2, with
+// VICE's window drawing area, in points, for a texture at an output scale: the texture's size times scale / 2, with
 // the width multiplied by the PAL pixel aspect and rounded up in true mode.
 export function windowSize(textureWidth, textureHeight, scale, aspectMode) {
   const width = Math.trunc((textureWidth * scale) / 2);
@@ -25,8 +24,11 @@ function centers(start, end, limit) {
   return { first, count: last - first };
 }
 
-// Where the frame lands in a view of one device pixel per point, and which texel coordinate each pixel samples.
-function geometry(textureWidth, textureHeight, viewWidth, viewHeight, aspectMode) {
+// Where the frame lands in a view of viewWidth x viewHeight points with deviceScale device pixels per point, and which
+// texel coordinate each device pixel samples.
+function geometry(textureWidth, textureHeight, viewWidth, viewHeight, aspectMode, deviceScale) {
+  const deviceWidth = viewWidth * deviceScale;
+  const deviceHeight = viewHeight * deviceScale;
   const viewAspect = f(viewWidth / viewHeight);
   const aspect = f(f(textureWidth / textureHeight) * PAL_PIXEL_ASPECT);
   let sx = 1;
@@ -38,18 +40,20 @@ function geometry(textureWidth, textureHeight, viewWidth, viewHeight, aspectMode
       sy = f(viewAspect / aspect);
     }
   }
-  const x0 = f(f(viewWidth * f(1 - sx)) / 2);
-  const x1 = f(f(viewWidth * f(1 + sx)) / 2);
-  const y0 = f(f(viewHeight * f(1 - sy)) / 2);
-  const y1 = f(f(viewHeight * f(1 + sy)) / 2);
-  // Image edges sample half a point inside the texture edges.
+  const x0 = f(f(deviceWidth * f(1 - sx)) / 2);
+  const x1 = f(f(deviceWidth * f(1 + sx)) / 2);
+  const y0 = f(f(deviceHeight * f(1 - sy)) / 2);
+  const y1 = f(f(deviceHeight * f(1 + sy)) / 2);
+  // Image edges sample half a point, not half a device pixel, inside the texture edges.
   const coordinate = (center, start, end, points, texels) => {
     const t = f(f(center - start) / f(end - start));
     return f(f(f(0.5 + f(t * (points - 1))) / points) * texels);
   };
   return {
-    columns: centers(x0, x1, viewWidth),
-    rows: centers(y0, y1, viewHeight),
+    width: deviceWidth,
+    height: deviceHeight,
+    columns: centers(x0, x1, deviceWidth),
+    rows: centers(y0, y1, deviceHeight),
     textureX: (x) => coordinate(f(x + 0.5), x0, x1, viewWidth, textureWidth),
     textureY: (y) => coordinate(f(y + 0.5), y0, y1, viewHeight, textureHeight),
   };
@@ -103,19 +107,25 @@ function toByte(value) {
   return Math.round(f(255 * Math.min(1, Math.max(0, value))));
 }
 
-// Presents a double-size frame as VICE's window shows it at an output scale, one pixel per point. Scale 2 with
-// aspect off is the frame itself.
-export function presentVICEFrame(frame, scale, aspectMode) {
-  if (scale === 2 && aspectMode === "off") {
+// Presents a double-size frame as VICE's window shows it at an output scale on a display with deviceScale device
+// pixels per point. VICE filters the frame directly into the device pixels, so the output has deviceScale times the
+// window's size on each side. Scale 2 with aspect off at one pixel per point is the frame itself.
+//
+// VICE rounds its true-aspect window width up to whole points, so at device scales above one the outermost columns
+// can fall outside the image, where VICE shows its window background. They are transparent here, as in the Swift
+// renderers, so the page's background shows there; every other pixel is opaque.
+export function presentVICEFrame(frame, scale, aspectMode, deviceScale = 1) {
+  if (!Number.isSafeInteger(deviceScale) || deviceScale < 1) {
+    throw new RangeError(`invalid device scale: ${deviceScale}`);
+  }
+  if (scale === 2 && aspectMode === "off" && deviceScale === 1) {
     return frame;
   }
-  const { width, height } = windowSize(frame.width, frame.height, scale, aspectMode);
-  const g = geometry(frame.width, frame.height, width, height, aspectMode);
+  const view = windowSize(frame.width, frame.height, scale, aspectMode);
+  const g = geometry(frame.width, frame.height, view.width, view.height, aspectMode, deviceScale);
+  const { width, height } = g;
+  // Transparent until the image's pixels are written.
   const rgba = new Uint8ClampedArray(width * height * 4);
-  for (let p = 0; p < width * height; p++) {
-    rgba[p * 4] = rgba[p * 4 + 1] = rgba[p * 4 + 2] = WINDOW_BACKGROUND;
-    rgba[p * 4 + 3] = 255;
-  }
   const { columns, rows } = g;
   if (columns.count === 0 || rows.count === 0) {
     return { width, height, rgba };
@@ -164,6 +174,7 @@ export function presentVICEFrame(frame, scale, aspectMode) {
       rgba[o] = toByte(r);
       rgba[o + 1] = toByte(gr);
       rgba[o + 2] = toByte(b);
+      rgba[o + 3] = 255;
     }
   }
   return { width, height, rgba };

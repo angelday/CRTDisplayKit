@@ -387,6 +387,77 @@ final class VICERendererTests: XCTestCase {
         XCTAssertThrowsError(try renderer.renderFrame(C64IndexedImage(width: 2, height: 1, indices: [0, 16])))
     }
 
+    /// At more than one pixel per point, outputs are VICE's window filtered directly into the device pixels: the
+    /// same window sizes in points, with a view of that many pixels per point, rather than the one-pixel-per-point
+    /// output enlarged. Square pixels at 2x are presented too, since the frame no longer maps one to one. Columns
+    /// outside the image, where VICE shows its background, are transparent.
+    func testDeviceScaleOutputs() throws {
+        let image = try strikeforce()
+        let renderer = C64VICERenderer()
+        let frame = try renderer.renderFrame(image)
+        for (output, mode, width, height) in [(C64DisplayOutput.presentation2x, C64VICEAspectMode.trueAspect, 600, 400),
+                                              (.presentation3x, .trueAspect, 900, 600),
+                                              (.squarePixels(scale: 2), .off, 640, 400),
+                                              (.squarePixels(scale: 3), .off, 960, 600)] {
+            for deviceScale in [1, 2, 3] {
+                let label = "\(output) @\(deviceScale)"
+                let size = try C64VICERenderer.renderedSize(for: output, width: 320, height: 200,
+                                                            deviceScale: deviceScale)
+                XCTAssertEqual(size, C64DisplayImageSize(width: width * deviceScale, height: height * deviceScale), label)
+                let rendered = try renderer.render(image, output: output, deviceScale: deviceScale)
+                XCTAssertEqual(rendered.width, size.width, label)
+                XCTAssertEqual(rendered.height, size.height, label)
+                let view = C64VICEView(width: width, height: height, scale: deviceScale)
+                let columns = try XCTUnwrap(C64VICEPresentationGeometry(textureWidth: frame.width,
+                                                                        textureHeight: frame.height, view: view,
+                                                                        aspectMode: mode)).columns
+                for x in 0..<rendered.width {
+                    let alpha = rendered.rgba[(rendered.height / 2 * rendered.width + x) * 4 + 3]
+                    XCTAssertEqual(alpha, columns.contains(x) ? 255 : 0, "\(label) column \(x)")
+                }
+                if deviceScale == 1 {
+                    XCTAssertEqual(columns, 0..<width, "\(label): every column is inside the image")
+                    XCTAssertEqual(rendered, try renderer.render(image, output: output), label)
+                    continue
+                }
+                XCTAssertEqual(rendered, C64VICEPresentation.present(frame, in: view, aspectMode: mode, background: nil),
+                               label)
+            }
+        }
+        let retina = try renderer.render(image, output: .squarePixels(scale: 2), deviceScale: 2)
+        XCTAssertNotEqual(retina.rgba, enlarged(frame, by: 2).rgba,
+                          "the double-size frame is filtered into device pixels, not repeated")
+        // The 600-point window holds a 599.36-point image, so at 2x its outermost device columns are VICE's
+        // background, which VICE's own window shows as gray.
+        let window = try renderer.render(image, output: .presentation2x, deviceScale: 2)
+        let row = window.height / 2 * window.width
+        XCTAssertEqual(Array(window.rgba[(row * 4)..<(row * 4 + 8)]), [0, 0, 0, 0, window.rgba[row * 4 + 4],
+                                                                       window.rgba[row * 4 + 5],
+                                                                       window.rgba[row * 4 + 6], 255])
+        let gray = try XCTUnwrap(C64VICEPresentation.present(frame, in: C64VICEView(width: 600, height: 400, scale: 2)))
+        XCTAssertEqual(Array(gray.rgba[(row * 4)..<(row * 4 + 4)]), [128, 128, 128, 255])
+        XCTAssertThrowsError(try renderer.render(image, output: .presentation2x, deviceScale: 0)) {
+            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
+        }
+        XCTAssertThrowsError(try C64VICERenderer.renderedSize(for: .presentation2x, width: 320, height: 200,
+                                                              deviceScale: -1)) {
+            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(-1))
+        }
+    }
+
+    private func enlarged(_ image: C64RenderedImage, by factor: Int) -> C64RenderedImage {
+        var rgba = [UInt8](repeating: 0, count: image.rgba.count * factor * factor)
+        let width = image.width * factor
+        for y in 0..<(image.height * factor) {
+            for x in 0..<width {
+                let source = ((y / factor) * image.width + x / factor) * 4
+                let target = (y * width + x) * 4
+                for channel in 0..<4 { rgba[target + channel] = image.rgba[source + channel] }
+            }
+        }
+        return C64RenderedImage(width: width, height: image.height * factor, rgba: rgba)
+    }
+
     /// The VICE screenshot sizes keep VICE's screens; the renderer uses the settings' model.
     func testScreensAndModel() throws {
         XCTAssertEqual(C64VICERenderer.firstRasterLine(width: 384, height: 272), 16)

@@ -41,6 +41,7 @@ struct VICEPresentationParameters {
     uint columnCount;
     uint firstRow;
     uint rowCount;
+    // The RGBA bytes outside the image, packed with red in the low byte; 0 is transparent.
     uint background;
 };
 
@@ -226,8 +227,7 @@ kernel void vice_present(device const uchar4 *frame [[buffer(0)]],
     uint target = position.y * parameters.outputWidth + position.x;
     if (position.x < parameters.firstColumn || position.x >= parameters.firstColumn + parameters.columnCount
         || position.y < parameters.firstRow || position.y >= parameters.firstRow + parameters.rowCount) {
-        uchar background = uchar(parameters.background);
-        output[target] = uchar4(background, background, background, 255);
+        output[target] = as_type<uchar4>(parameters.background);
         return;
     }
 

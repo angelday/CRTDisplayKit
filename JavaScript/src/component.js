@@ -100,6 +100,8 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   #hasRenderedImage = false;
   #reflecting = false;
   #phaseRole = "auto";
+  #sizeStyle;
+  #resolution = null;
 
   constructor() {
     super();
@@ -111,9 +113,10 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       :host([mode="pixels"]) canvas { image-rendering:var(--c64-display-image-rendering,pixelated); }
       [hidden] { display:none; }
       .status { color:var(--c64-display-status-color,inherit); font:inherit; padding:0.5em 0; }
-    </style><canvas part="canvas" hidden role="img"></canvas>
+    </style><style></style><canvas part="canvas" hidden role="img"></canvas>
     <div class="status" part="status" role="status" aria-live="polite"><slot name="fallback"><span></span></slot></div>`;
     this.#canvas = shadow.querySelector("canvas");
+    this.#sizeStyle = shadow.querySelectorAll("style")[1];
     this.#statusBox = shadow.querySelector(".status");
     this.#statusText = shadow.querySelector("span");
   }
@@ -143,6 +146,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       }
     }
     this.#connected = true;
+    this.#watchResolution();
     this.#ensureController();
     this.#updateAccessibleLabel();
     if (this.#source) {
@@ -196,13 +200,63 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       canvas: this.#canvas,
       ...controls,
       ...controllerSettings(settings),
+      deviceScale: this.#deviceScale(),
     });
     this.#controller.addEventListener("render", this.#onRender);
     this.#controller.addEventListener("error", this.#onPlaybackError);
   }
 
+  // Device pixels per CSS pixel for VICE's Display frames: the window's device pixel ratio, rounded to a whole
+  // number as VICE's own window scales are. A ratio below 1.5 draws one pixel per CSS pixel.
+  #deviceScale() {
+    const ratio = this.ownerDocument.defaultView?.devicePixelRatio;
+    return Number.isFinite(ratio) && ratio > 1 ? Math.round(ratio) : 1;
+  }
+
+  // Follows the device pixel ratio, which changes when the window moves to another display or the page is zoomed.
+  #watchResolution() {
+    this.#unwatchResolution();
+    const view = this.ownerDocument.defaultView;
+    if (typeof view?.matchMedia === "function" && Number.isFinite(view.devicePixelRatio)) {
+      this.#resolution = view.matchMedia(`(resolution: ${view.devicePixelRatio}dppx)`);
+      this.#resolution.addEventListener("change", this.#onResolutionChange);
+    }
+  }
+
+  #unwatchResolution() {
+    this.#resolution?.removeEventListener("change", this.#onResolutionChange);
+    this.#resolution = null;
+  }
+
+  #onResolutionChange = () => {
+    if (!this.#connected) {
+      return;
+    }
+    this.#watchResolution();
+    try {
+      this.#controller?.setDeviceScale(this.#deviceScale());
+    } catch (error) {
+      this.#reportError(error);
+    }
+  };
+
+  // A VICE frame drawn at a device scale above one has more canvas pixels than CSS pixels. The element then takes
+  // the frame's CSS width as its intrinsic width, as a canvas of that size would give it, so the device pixels map
+  // one to one onto the display while page CSS can still resize the element.
+  #updateIntrinsicSize() {
+    const size = this.#hasRenderedImage ? this.#controller?.frameSize : null;
+    const text =
+      size && this.#canvas.width !== size.width
+        ? `:host { contain: inline-size; contain-intrinsic-inline-size: ${size.width}px; }`
+        : "";
+    if (this.#sizeStyle.textContent !== text) {
+      this.#sizeStyle.textContent = text;
+    }
+  }
+
   #disconnect() {
     this.#connected = false;
+    this.#unwatchResolution();
     this.#sourceRevision++;
     this.#sourceAbort?.abort();
     this.#sourceAbort = null;
@@ -224,6 +278,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
     this.#hasRenderedImage = true;
     this.#canvas.hidden = false;
+    this.#updateIntrinsicSize();
     this.#emitEvent("render", {
       reason: event.detail.reason,
       canvas: this.#canvas,
@@ -438,6 +493,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       }
       this.#canvas.width = this.#canvas.height = 0;
       this.#hasRenderedImage = false;
+      this.#updateIntrinsicSize();
       this.#settleReady(false, componentError("noSource"));
       this.#updateStatus(this.#connected ? "idle" : "disconnected");
       if (this.#connected) {
