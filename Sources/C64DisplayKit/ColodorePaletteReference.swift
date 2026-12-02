@@ -1,35 +1,35 @@
 import Foundation
 
-public struct ColodoreRGB: Equatable {
-    public let r: UInt8
-    public let g: UInt8
-    public let b: UInt8
+struct ColodoreRGB: Equatable {
+    let r: UInt8
+    let g: UInt8
+    let b: UInt8
 
-    public init(r: UInt8, g: UInt8, b: UInt8) {
+    init(r: UInt8, g: UInt8, b: UInt8) {
         self.r = r
         self.g = g
         self.b = b
     }
 
-    public var hexString: String {
+    var hexString: String {
         String(format: "#%02x%02x%02x", r, g, b)
     }
 }
 
-public struct ColodoreSettingsReference: Equatable {
-    public var brightness: Double
-    public var contrast: Double
-    public var saturation: Double
-    public var sourceGamma: Double
-    public var targetGamma: Double
-    public var phase: Double
-    public var contrastBoost: Double
-    public var invertV: Bool
-    public var earlyLuma: Bool
+struct ColodoreSettingsReference: Equatable {
+    var brightness: Double
+    var contrast: Double
+    var saturation: Double
+    var sourceGamma: Double
+    var targetGamma: Double
+    var phase: Double
+    var contrastBoost: Double
+    var invertV: Bool
+    var earlyLuma: Bool
 
-    public static let `default` = ColodoreSettingsReference()
+    static let `default` = ColodoreSettingsReference()
 
-    public init(brightness: Double = 50,
+    init(brightness: Double = 50,
                 contrast: Double = 100,
                 saturation: Double = 50,
                 sourceGamma: Double = 2.8,
@@ -50,18 +50,18 @@ public struct ColodoreSettingsReference: Equatable {
     }
 }
 
-public struct ColodoreDisplayEffectsReference: Equatable {
-    public var hanoverBars: Bool
-    public var chromaSubsampling: Bool
-    public var delayLine: Bool
-    public var delayType: ColodoreDelayTypeReference
+struct ColodoreDisplayEffectsReference: Equatable {
+    var hanoverBars: Bool
+    var chromaSubsampling: Bool
+    var delayLine: Bool
+    var delayType: ColodoreDelayTypeReference
 
-    public static let `default` = ColodoreDisplayEffectsReference()
-    public static let none = ColodoreDisplayEffectsReference(hanoverBars: false,
+    static let `default` = ColodoreDisplayEffectsReference()
+    static let none = ColodoreDisplayEffectsReference(hanoverBars: false,
                                                             chromaSubsampling: false,
                                                             delayLine: false)
 
-    public init(hanoverBars: Bool = true,
+    init(hanoverBars: Bool = true,
                 chromaSubsampling: Bool = true,
                 delayLine: Bool = true,
                 delayType: ColodoreDelayTypeReference = .uOnly1084) {
@@ -83,11 +83,11 @@ enum ColodoreByteMath {
     }
 }
 
-public enum ColodoreDelayTypeReference: Equatable {
+enum ColodoreDelayTypeReference: Equatable {
     case uOnly1084
     case fullChroma
 
-    public var label: String {
+    var label: String {
         switch self {
         case .uOnly1084:
             return "U Only 1084S"
@@ -254,8 +254,8 @@ enum ColodoreSignalRenderer {
     }
 }
 
-public enum ColodorePaletteReference {
-    public static let expectedDefaultVICII: [ColodoreRGB] = [
+enum ColodorePaletteReference {
+    static let expectedDefaultVICII: [ColodoreRGB] = [
         ColodoreRGB(r: 0x00, g: 0x00, b: 0x00),
         ColodoreRGB(r: 0xff, g: 0xff, b: 0xff),
         ColodoreRGB(r: 0x81, g: 0x33, b: 0x38),
@@ -274,7 +274,7 @@ public enum ColodorePaletteReference {
         ColodoreRGB(r: 0xb2, g: 0xb2, b: 0xb2),
     ]
 
-    public static func generateVICII(settings: ColodoreSettingsReference = .default) -> [ColodoreRGB] {
+    static func generateVICII(settings: ColodoreSettingsReference = .default) -> [ColodoreRGB] {
         ColodoreSignalRenderer.renderRGBPalette(settings: settings)
     }
 }

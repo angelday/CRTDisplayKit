@@ -9,26 +9,26 @@ final class DisplayConfigurationTests: XCTestCase {
          "delay_line": true, "delay_type": "u-only-1084", "chip_revision": "vicii-normal"]
     }
 
-    private func decode(_ object: [String: Any]) throws -> C64DisplayConfiguration {
-        try JSONDecoder().decode(C64DisplayConfiguration.self,
+    private func decode(_ object: [String: Any]) throws -> C64ColodoreConfiguration {
+        try JSONDecoder().decode(C64ColodoreConfiguration.self,
                                  from: JSONSerialization.data(withJSONObject: object))
     }
 
     func testDefaultJSONPreservesVersionOneCLIContract() throws {
-        let data = Data(try C64DisplayConfiguration.defaultJSON().utf8)
+        let data = Data(try C64ColodoreConfiguration.defaultJSON().utf8)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? NSDictionary)
         XCTAssertEqual(object, defaultObject as NSDictionary)
-        XCTAssertEqual(try JSONDecoder().decode(C64DisplayConfiguration.self, from: data).displaySettings(), .default)
+        XCTAssertEqual(try JSONDecoder().decode(C64ColodoreConfiguration.self, from: data).settings(), .default)
     }
 
     func testCustomSettingsRoundTripWithoutLosingEffectsOrRevision() throws {
-        let settings = C64DisplaySettings(brightness: 55, contrast: 95, saturation: 60,
+        let settings = C64ColodoreSettings(brightness: 55, contrast: 95, saturation: 60,
                                           scanLines: false, hanoverBars: true,
                                           chromaSubsampling: false, delayLine: false,
                                           delayType: .fullChroma, chipRevision: .vicIIFirst)
-        let data = try JSONEncoder().encode(C64DisplayConfiguration(settings: settings))
-        let result = try JSONDecoder().decode(C64DisplayConfiguration.self, from: data)
-        XCTAssertEqual(try result.displaySettings(), settings)
+        let data = try JSONEncoder().encode(C64ColodoreConfiguration(settings: settings))
+        let result = try JSONDecoder().decode(C64ColodoreConfiguration.self, from: data)
+        XCTAssertEqual(try result.settings(), settings)
     }
 
     func testUnknownFieldsAreRejectedRatherThanIgnored() throws {
@@ -36,7 +36,7 @@ final class DisplayConfigurationTests: XCTestCase {
         object["gamma"] = 2.2
         object["tint"] = 0
         XCTAssertThrowsError(try decode(object)) { error in
-            guard case .unexpectedKeys(let keys) = error as? C64DisplayConfigurationError else {
+            guard case .unexpectedKeys(let keys) = error as? C64ColodoreConfigurationError else {
                 return XCTFail("Unexpected error: \(error)")
             }
             XCTAssertEqual(keys, ["gamma", "tint"])
@@ -58,8 +58,8 @@ final class DisplayConfigurationTests: XCTestCase {
         var object = defaultObject
         object["version"] = 2
         let configuration = try decode(object)
-        XCTAssertThrowsError(try configuration.displaySettings()) { error in
-            guard case .unsupportedVersion(2) = error as? C64DisplayConfigurationError else {
+        XCTAssertThrowsError(try configuration.settings()) { error in
+            guard case .unsupportedVersion(2) = error as? C64ColodoreConfigurationError else {
                 return XCTFail("Unexpected error: \(error)")
             }
         }
@@ -70,8 +70,8 @@ final class DisplayConfigurationTests: XCTestCase {
             var object = defaultObject
             object[key] = "unknown"
             let configuration = try decode(object)
-            XCTAssertThrowsError(try configuration.displaySettings()) { error in
-                guard case .invalidValue(let actualKey, let value, _) = error as? C64DisplayConfigurationError else {
+            XCTAssertThrowsError(try configuration.settings()) { error in
+                guard case .invalidValue(let actualKey, let value, _) = error as? C64ColodoreConfigurationError else {
                     return XCTFail("Unexpected error: \(error)")
                 }
                 XCTAssertEqual(actualKey, key)
@@ -86,8 +86,8 @@ final class DisplayConfigurationTests: XCTestCase {
                 var object = defaultObject
                 object[key] = value
                 let configuration = try decode(object)
-                XCTAssertThrowsError(try configuration.displaySettings()) { error in
-                    guard case .invalidNumber(let actualKey, _) = error as? C64DisplayConfigurationError else {
+                XCTAssertThrowsError(try configuration.settings()) { error in
+                    guard case .invalidNumber(let actualKey, _) = error as? C64ColodoreConfigurationError else {
                         return XCTFail("Unexpected error: \(error)")
                     }
                     XCTAssertEqual(actualKey, key)
@@ -98,9 +98,9 @@ final class DisplayConfigurationTests: XCTestCase {
 
     func testNonFiniteSettingsCannotBecomeAValidConfiguration() {
         for value in [Double.nan, Double.infinity, -Double.infinity] {
-            let configuration = C64DisplayConfiguration(settings: C64DisplaySettings(brightness: value))
-            XCTAssertThrowsError(try configuration.displaySettings()) { error in
-                guard case .invalidNumber(let key, _) = error as? C64DisplayConfigurationError else {
+            let configuration = C64ColodoreConfiguration(settings: C64ColodoreSettings(brightness: value))
+            XCTAssertThrowsError(try configuration.settings()) { error in
+                guard case .invalidNumber(let key, _) = error as? C64ColodoreConfigurationError else {
                     return XCTFail("Unexpected error: \(error)")
                 }
                 XCTAssertEqual(key, "brightness")

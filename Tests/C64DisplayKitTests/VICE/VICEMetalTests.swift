@@ -7,12 +7,12 @@ import XCTest
 final class VICEMetalTests: XCTestCase {
     private var device: MTLDevice!
     private var commandQueue: MTLCommandQueue!
-    private var renderer: C64VICEMetalRenderer!
+    private var renderer: VICEMetalRenderer!
 
     override func setUpWithError() throws {
         device = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "Metal is required for the VICE Metal tests.")
         commandQueue = try XCTUnwrap(device.makeCommandQueue())
-        renderer = C64VICEMetalRenderer(device: device)
+        renderer = VICEMetalRenderer(device: device)
     }
 
     // MARK: Frames
@@ -228,22 +228,22 @@ final class VICEMetalTests: XCTestCase {
     func testErrors() throws {
         let image = try image(randomFrame(width: 320, height: 200, seed: 14))
         XCTAssertThrowsError(try renderer.render(image, output: .signalRGB)) {
-            XCTAssertEqual($0 as? C64VICERendererError, .unsupportedOutput(.signalRGB))
+            XCTAssertEqual($0 as? C64DisplayRendererError, .unsupportedOutput(.signalRGB))
         }
         XCTAssertThrowsError(try renderer.render(image, output: .presentation(scale: 0))) {
             XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
         }
-        XCTAssertThrowsError(try C64VICEMetalRenderer(device: nil).render(image)) {
+        XCTAssertThrowsError(try VICEMetalRenderer(device: nil).render(image)) {
             XCTAssertEqual($0 as? C64DisplayRendererError, .backendUnavailable)
         }
-        XCTAssertThrowsError(try C64VICEMetalRenderer(device: nil).makeSession(for: image)) {
+        XCTAssertThrowsError(try VICEMetalRenderer(device: nil).makeSession(for: image)) {
             XCTAssertEqual($0 as? C64DisplayRendererError, .backendUnavailable)
         }
         let wrongSize = try renderer.makeTexture(for: image, output: .presentation2x)
         let commandBuffer = try XCTUnwrap(commandQueue.makeCommandBuffer())
         XCTAssertThrowsError(try renderer.encodeRender(image, output: .presentation3x, into: wrongSize,
                                                        commandBuffer: commandBuffer)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .renderFailed)
+            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidDestination(expected: C64DisplayImageSize(width: 900, height: 600)))
         }
         XCTAssertThrowsError(try renderer.render(C64IndexedImage(width: 2, height: 2, indices: [0, 1, 2, 16]))) {
             XCTAssertEqual($0 as? C64DisplayRendererError, .invalidColorIndex(16))

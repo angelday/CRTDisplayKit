@@ -1,14 +1,14 @@
 import AppKit
 import Foundation
 
-public enum ColodorePresentationScalingMode: String, CaseIterable, Identifiable {
+enum ColodorePresentationScalingMode: String, CaseIterable, Identifiable {
     case smooth
     case manualBilinear
     case sharp
 
-    public var id: Self { self }
+    var id: Self { self }
 
-    public var label: String {
+    var label: String {
         switch self {
         case .smooth:
             return "CoreGraphics Smooth"
@@ -19,7 +19,7 @@ public enum ColodorePresentationScalingMode: String, CaseIterable, Identifiable 
         }
     }
 
-    public var filenameSlug: String {
+    var filenameSlug: String {
         switch self {
         case .smooth:
             return "coregraphics-smooth"
@@ -31,20 +31,20 @@ public enum ColodorePresentationScalingMode: String, CaseIterable, Identifiable 
     }
 }
 
-public struct ColodoreRenderSize: Equatable {
-    public let width: Int
-    public let height: Int
+struct ColodoreRenderSize: Equatable {
+    let width: Int
+    let height: Int
 
-    public static let signal = ColodoreRenderSize(width: 320, height: 200)
-    public static let colodorePresentation = ColodoreRenderSize(width: 900, height: 598)
-    public static let squarePresentation = ColodoreRenderSize(width: 960, height: 600)
+    static let signal = ColodoreRenderSize(width: 320, height: 200)
+    static let colodorePresentation = ColodoreRenderSize(width: 900, height: 598)
+    static let squarePresentation = ColodoreRenderSize(width: 960, height: 600)
 
-    public init(width: Int, height: Int) {
+    init(width: Int, height: Int) {
         self.width = width
         self.height = height
     }
 
-    public var filenameSuffix: String {
+    var filenameSuffix: String {
         "\(width)x\(height)"
     }
 }
@@ -122,19 +122,19 @@ private struct ColodoreDrawGeometry {
     }
 }
 
-public struct ColodoreIndexedImage {
-    public let width: Int
-    public let height: Int
-    public let indices: [UInt8]
-    public let sourcePixels: [UInt8]
-    public let uniqueColors: [ColodoreRGB]
-    public let unmatchedColors: [ColodoreRGB]
+struct ColodoreIndexedImage {
+    let width: Int
+    let height: Int
+    let indices: [UInt8]
+    let sourcePixels: [UInt8]
+    let uniqueColors: [ColodoreRGB]
+    let unmatchedColors: [ColodoreRGB]
 
-    public var allColorsMatched: Bool {
+    var allColorsMatched: Bool {
         unmatchedColors.isEmpty
     }
 
-    public init?(resourceName: String, palette: [ColodoreRGB]) {
+    init?(resourceName: String, palette: [ColodoreRGB]) {
         guard let image = NSImage(named: resourceName),
               let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return nil
@@ -143,7 +143,7 @@ public struct ColodoreIndexedImage {
         self.init(cgImage: cgImage, palette: palette)
     }
 
-    public init?(cgImage: CGImage, palette: [ColodoreRGB]) {
+    init?(cgImage: CGImage, palette: [ColodoreRGB]) {
         let width = cgImage.width
         let height = cgImage.height
         guard width > 0, height > 0, !palette.isEmpty else { return nil }
@@ -195,7 +195,7 @@ public struct ColodoreIndexedImage {
         self.unmatchedColors = unmatchedColors.sorted().map(Self.colorFromKey)
     }
 
-    public init?(width: Int, height: Int, indices: [UInt8], palette: [ColodoreRGB]) {
+    init?(width: Int, height: Int, indices: [UInt8], palette: [ColodoreRGB]) {
         guard width > 0,
               height > 0,
               indices.count == width * height,
@@ -223,7 +223,7 @@ public struct ColodoreIndexedImage {
         self.unmatchedColors = []
     }
 
-    public func renderedPixels(settings: ColodoreSettingsReference,
+    func renderedPixels(settings: ColodoreSettingsReference,
                                displayEffects: ColodoreDisplayEffectsReference = .default) -> [UInt8]? {
         guard let signals = renderSignals(settings: settings, displayEffects: displayEffects) else { return nil }
         return renderedPixels(from: signals, settings: settings)
@@ -347,7 +347,7 @@ public struct ColodoreIndexedImage {
         lower + (upper - lower) * blend
     }
 
-    public func sourceImage(outputSize: ColodoreRenderSize = .signal,
+    func sourceImage(outputSize: ColodoreRenderSize = .signal,
                             scalingMode: ColodorePresentationScalingMode = .smooth) -> NSImage? {
         Self.image(from: sourcePixels,
                    width: width,
@@ -357,7 +357,7 @@ public struct ColodoreIndexedImage {
                    scanlineMask: nil)
     }
 
-    public func renderImage(settings: ColodoreSettingsReference,
+    func renderImage(settings: ColodoreSettingsReference,
                             displayEffects: ColodoreDisplayEffectsReference = .default,
                             outputSize: ColodoreRenderSize = .signal,
                             scalingMode: ColodorePresentationScalingMode = .smooth,
@@ -375,7 +375,7 @@ public struct ColodoreIndexedImage {
                           height: output.height)
     }
 
-    public func renderedOutputPixels(settings: ColodoreSettingsReference,
+    func renderedOutputPixels(settings: ColodoreSettingsReference,
                                      displayEffects: ColodoreDisplayEffectsReference = .default,
                                      outputSize: ColodoreRenderSize = .signal,
                                      scalingMode: ColodorePresentationScalingMode = .smooth,
@@ -778,7 +778,7 @@ public struct ColodoreIndexedImage {
                          drawExtent: drawExtent)
     }
 
-    public func compareRenderedPixels(settings: ColodoreSettingsReference,
+    func compareRenderedPixels(settings: ColodoreSettingsReference,
                                       displayEffects: ColodoreDisplayEffectsReference = .default) -> ColodoreRenderComparison? {
         guard let pixels = renderedPixels(settings: settings, displayEffects: displayEffects),
               pixels.count == sourcePixels.count else {
@@ -810,11 +810,11 @@ public struct ColodoreIndexedImage {
     }
 }
 
-public struct ColodoreRenderComparison {
-    public let pixelCount: Int
-    public let mismatchedPixels: Int
+struct ColodoreRenderComparison {
+    let pixelCount: Int
+    let mismatchedPixels: Int
 
-    public var allPixelsMatch: Bool {
+    var allPixelsMatch: Bool {
         mismatchedPixels == 0
     }
 }

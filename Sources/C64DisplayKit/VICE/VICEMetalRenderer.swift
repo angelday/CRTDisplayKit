@@ -1,43 +1,57 @@
 import Foundation
 import Metal
 
-/// An image uploaded for `C64VICEMetalRenderer`, with the buffers its renders reuse.
-public final class C64VICEMetalSession {
-    public let width: Int
-    public let height: Int
+/// An image size's buffers for `VICEMetalRenderer`, rendering the indices it holds. The public front door is
+/// `C64MetalSession`, which renders through this.
+final class VICEMetalSession {
+    let width: Int
+    let height: Int
 
-    private let renderer: C64VICEMetalRenderer
+    private let renderer: VICEMetalRenderer
     private let resources: VICEMetalResources
+    private var indices: [UInt8]
 
-    fileprivate init(renderer: C64VICEMetalRenderer, resources: VICEMetalResources) {
+    fileprivate init(renderer: VICEMetalRenderer, resources: VICEMetalResources, indices: [UInt8]) {
         self.renderer = renderer
         self.resources = resources
+        self.indices = indices
         width = resources.width
         height = resources.height
     }
 
-    /// Replaces the indices this session renders, keeping its buffers. The image must have the session's size.
-    ///
-    /// The caller owns the synchronization: a command buffer that has not completed can still read the indices, so
-    /// cycle a few sessions rather than rewriting the one that just drew.
-    public func update(image: C64IndexedImage) throws {
+    /// Replaces the indices later renders read. A render already encoded keeps the indices it was encoded with:
+    /// each encode copies them into a buffer no command buffer in flight still reads.
+    func update(image: C64IndexedImage) throws {
         try image.validate()
         guard image.width == width, image.height == height else {
             throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
         }
-        resources.updateIndices(image.indices)
+        indices = image.indices
     }
 
-    /// Encodes a render into `texture`, an `.rgba8Unorm` texture of the output's size at `deviceScale`, and returns
-    /// that size.
+    /// Encodes a render of the session's indices into `texture`, an `.rgba8Unorm` texture of the output's size at
+    /// `deviceScale`, and returns that size.
     @discardableResult
-    public func encodeRender(settings: C64VICESettings = .default,
-                             output: C64DisplayOutput = .presentation3x,
-                             deviceScale: Int = 1,
-                             into texture: MTLTexture,
-                             commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
-        try renderer.encode(resources: resources, settings: settings, output: output, deviceScale: deviceScale,
-                            commandBuffer: commandBuffer, destinationTexture: texture).size
+    func encodeRender(settings: C64VICESettings = .default,
+                      output: C64DisplayOutput = .presentation3x,
+                      deviceScale: Int = 1,
+                      into texture: MTLTexture,
+                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+        try encodeRender(indices: indices, settings: settings, output: output, deviceScale: deviceScale,
+                         into: texture, commandBuffer: commandBuffer)
+    }
+
+    /// As `encodeRender(settings:output:deviceScale:into:commandBuffer:)` for the validated indices of an image of
+    /// the session's size, without replacing the session's own.
+    @discardableResult
+    func encodeRender(indices: [UInt8],
+                      settings: C64VICESettings,
+                      output: C64DisplayOutput,
+                      deviceScale: Int,
+                      into texture: MTLTexture,
+                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+        try renderer.encode(resources: resources, indices: indices, settings: settings, output: output,
+                            deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: texture).size
     }
 }
 
@@ -46,40 +60,40 @@ public final class C64VICEMetalSession {
 ///
 /// The CRT filter is integer arithmetic and table lookups, and the presentation applies the CPU's bicubic taps in
 /// the same order in `f32` without fused multiply-adds, so every output equals `C64VICERenderer`'s byte for byte.
-public struct C64VICEMetalRenderer {
+struct VICEMetalRenderer {
     private let device: MTLDevice?
     private let commandQueue: MTLCommandQueue?
     private let pipelines: VICEMetalPipelines?
 
-    public init(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
+    init(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
         self.init(device: device, libraryBundle: .module)
     }
 
     /// Uses the bundle's compiled `default.metallib` when it holds the VICE kernels, otherwise compiles the
     /// package-owned shader source once, here. Renders reuse the pipelines.
-    public init(device: MTLDevice?, libraryBundle: Bundle) {
+    init(device: MTLDevice?, libraryBundle: Bundle) {
         self.device = device
         commandQueue = device?.makeCommandQueue()
         pipelines = device.flatMap { VICEMetalPipelines(device: $0, bundle: libraryBundle) }
     }
 
     /// The double-size CRT frame, `2 * width` by `2 * height`, equal to `C64VICERenderer.renderFrame`.
-    public func renderFrame(_ image: C64IndexedImage, settings: C64VICESettings = .default) throws -> C64RenderedImage {
+    func renderFrame(_ image: C64IndexedImage, settings: C64VICESettings = .default) throws -> C64RenderedImage {
         try render(image, settings: settings, output: .squarePixels(scale: 2))
     }
 
     /// The image as VICE shows it at an output size and device scale, as
     /// `C64VICERenderer.render(_:settings:output:deviceScale:)` describes.
-    public func render(_ image: C64IndexedImage,
-                       settings: C64VICESettings = .default,
-                       output: C64DisplayOutput = .presentation3x,
-                       deviceScale: Int = 1) throws -> C64RenderedImage {
+    func render(_ image: C64IndexedImage,
+                settings: C64VICESettings = .default,
+                output: C64DisplayOutput = .presentation3x,
+                deviceScale: Int = 1) throws -> C64RenderedImage {
         let resources = try makeResources(for: image)
         guard let commandBuffer = commandQueue?.makeCommandBuffer() else {
             throw C64DisplayRendererError.backendUnavailable
         }
-        let plan = try encode(resources: resources, settings: settings, output: output, deviceScale: deviceScale,
-                              commandBuffer: commandBuffer, destinationTexture: nil)
+        let plan = try encode(resources: resources, indices: image.indices, settings: settings, output: output,
+                              deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: nil)
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
         guard commandBuffer.error == nil else { throw C64DisplayRendererError.renderFailed }
@@ -90,76 +104,72 @@ public struct C64VICEMetalRenderer {
         return C64RenderedImage(width: plan.size.width, height: plan.size.height, rgba: Array(bytes))
     }
 
-    /// A private `.rgba8Unorm` texture of the output's size at `deviceScale` for an image, for
-    /// `renderTexture(_:settings:output:deviceScale:into:)`.
-    public func makeTexture(for image: C64IndexedImage, output: C64DisplayOutput = .presentation3x,
-                            deviceScale: Int = 1) throws -> MTLTexture {
+    /// A private `.rgba8Unorm` texture of the output's size at `deviceScale` for an image.
+    func makeTexture(for image: C64IndexedImage, output: C64DisplayOutput = .presentation3x,
+                     deviceScale: Int = 1) throws -> MTLTexture {
         try image.validate()
         let size = try C64VICERenderer.renderedSize(for: output, width: image.width, height: image.height,
                                                     deviceScale: deviceScale)
-        guard let device else { throw C64DisplayRendererError.backendUnavailable }
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: size.width,
-                                                                  height: size.height, mipmapped: false)
-        descriptor.usage = [.shaderRead]
-        descriptor.storageMode = .private
-        guard let texture = device.makeTexture(descriptor: descriptor) else {
+        guard let device, let texture = MetalTextures.make(device: device, size: size) else {
             throw C64DisplayRendererError.backendUnavailable
         }
         return texture
     }
 
-    /// A session that keeps an image's buffers across renders, for repeated rendering of one image or of images of
-    /// one size.
-    public func makeSession(for image: C64IndexedImage) throws -> C64VICEMetalSession {
-        C64VICEMetalSession(renderer: self, resources: try makeResources(for: image))
+    /// A session that keeps an image size's buffers across renders.
+    func makeSession(for image: C64IndexedImage) throws -> VICEMetalSession {
+        VICEMetalSession(renderer: self, resources: try makeResources(for: image), indices: image.indices)
     }
 
-    public func renderTexture(_ image: C64IndexedImage,
-                              settings: C64VICESettings = .default,
-                              output: C64DisplayOutput = .presentation3x,
-                              deviceScale: Int = 1) throws -> C64MetalRenderedTexture {
+    func renderTexture(_ image: C64IndexedImage,
+                       settings: C64VICESettings = .default,
+                       output: C64DisplayOutput = .presentation3x,
+                       deviceScale: Int = 1) throws -> MetalRenderedTexture {
         try renderTexture(image, settings: settings, output: output, deviceScale: deviceScale,
                           into: makeTexture(for: image, output: output, deviceScale: deviceScale))
     }
 
-    public func renderTexture(_ image: C64IndexedImage,
-                              settings: C64VICESettings = .default,
-                              output: C64DisplayOutput = .presentation3x,
-                              deviceScale: Int = 1,
-                              into texture: MTLTexture) throws -> C64MetalRenderedTexture {
+    func renderTexture(_ image: C64IndexedImage,
+                       settings: C64VICESettings = .default,
+                       output: C64DisplayOutput = .presentation3x,
+                       deviceScale: Int = 1,
+                       into texture: MTLTexture) throws -> MetalRenderedTexture {
         let resources = try makeResources(for: image)
         guard let commandBuffer = commandQueue?.makeCommandBuffer() else {
             throw C64DisplayRendererError.backendUnavailable
         }
-        let size = try encode(resources: resources, settings: settings, output: output, deviceScale: deviceScale,
-                              commandBuffer: commandBuffer, destinationTexture: texture).size
+        let size = try encode(resources: resources, indices: image.indices, settings: settings, output: output,
+                              deviceScale: deviceScale, commandBuffer: commandBuffer,
+                              destinationTexture: texture).size
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
         guard commandBuffer.error == nil else { throw C64DisplayRendererError.renderFailed }
-        return C64MetalRenderedTexture(width: size.width, height: size.height, texture: texture)
+        return MetalRenderedTexture(width: size.width, height: size.height, texture: texture)
     }
 
     /// Encodes a render into a caller-owned command buffer and texture and returns the output size.
     @discardableResult
-    public func encodeRender(_ image: C64IndexedImage,
-                             settings: C64VICESettings = .default,
-                             output: C64DisplayOutput = .presentation3x,
-                             deviceScale: Int = 1,
-                             into texture: MTLTexture,
-                             commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
-        try encode(resources: makeResources(for: image), settings: settings, output: output, deviceScale: deviceScale,
-                   commandBuffer: commandBuffer, destinationTexture: texture).size
+    func encodeRender(_ image: C64IndexedImage,
+                      settings: C64VICESettings = .default,
+                      output: C64DisplayOutput = .presentation3x,
+                      deviceScale: Int = 1,
+                      into texture: MTLTexture,
+                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+        try encode(resources: makeResources(for: image), indices: image.indices, settings: settings, output: output,
+                   deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: texture).size
     }
 
     private func makeResources(for image: C64IndexedImage) throws -> VICEMetalResources {
         try image.validate()
-        guard let device, let resources = VICEMetalResources(device: device, image: image) else {
+        guard let device, let resources = VICEMetalResources(device: device, width: image.width,
+                                                             height: image.height) else {
             throw C64DisplayRendererError.backendUnavailable
         }
         return resources
     }
 
     fileprivate func encode(resources: VICEMetalResources,
+                            indices: [UInt8],
                             settings: C64VICESettings,
                             output: C64DisplayOutput,
                             deviceScale: Int,
@@ -173,7 +183,7 @@ public struct C64VICEMetalRenderer {
             guard destinationTexture.pixelFormat == .rgba8Unorm,
                   destinationTexture.width == size.width,
                   destinationTexture.height == size.height else {
-                throw C64DisplayRendererError.renderFailed
+                throw C64DisplayRendererError.invalidDestination(expected: size)
             }
         }
 
@@ -183,16 +193,22 @@ public struct C64VICEMetalRenderer {
                                               aspectMode: presentation.aspectMode)
             : nil
         guard !presents || presentationResources != nil,
-              let encoder = commandBuffer.makeComputeCommandEncoder() else {
+              let slot = resources.indexPool.acquire() else {
             throw C64DisplayRendererError.backendUnavailable
         }
+        guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+            resources.indexPool.release(slot)
+            throw C64DisplayRendererError.backendUnavailable
+        }
+        slot.write(indices)
+        resources.indexPool.release(slot, after: commandBuffer)
 
         var crt = resources.crtState(for: settings)
         let frameWidth = 2 * resources.width
         let frameHeight = 2 * resources.height
 
         encoder.setComputePipelineState(pipelines.channels)
-        encoder.setBuffer(resources.indexBuffer, offset: 0, index: 0)
+        encoder.setBuffer(slot.buffer, offset: 0, index: 0)
         encoder.setBuffer(resources.channelBuffer, offset: 0, index: 1)
         encoder.setBytes(&crt.parameters, length: MemoryLayout<VICECRTParameters>.stride, index: 2)
         crt.tables.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 3) }
@@ -328,7 +344,8 @@ private final class VICEMetalResources {
     let width: Int
     let height: Int
     let firstRasterLine: Int
-    let indexBuffer: MTLBuffer
+    /// The indices of each render in flight.
+    let indexPool: MetalUploadPool<MetalIndexSlot>
     /// One row of channel values per source row and one more, `2 * width` columns of four `Int16`s.
     let channelBuffer: MTLBuffer
     /// The double-size frame.
@@ -343,29 +360,20 @@ private final class VICEMetalResources {
     /// with the same settings repeatedly.
     private var crt: (settings: C64VICESettings, state: (parameters: VICECRTParameters, tables: [UInt8]))?
 
-    init?(device: MTLDevice, image: C64IndexedImage) {
+    init?(device: MTLDevice, width: Int, height: Int) {
         self.device = device
-        width = image.width
-        height = image.height
-        firstRasterLine = VICEFrame.firstRasterLine(width: image.width, height: image.height)
-        guard let indexBuffer = image.indices.withUnsafeBytes({ bytes in
-                  device.makeBuffer(bytes: bytes.baseAddress!, length: bytes.count, options: .storageModeShared)
-              }),
-              let channelBuffer = device.makeBuffer(length: (height + 1) * 2 * width * 8,
+        self.width = width
+        self.height = height
+        firstRasterLine = VICEFrame.firstRasterLine(width: width, height: height)
+        let count = width * height
+        indexPool = MetalUploadPool { MetalIndexSlot(device: device, count: count) }
+        guard let channelBuffer = device.makeBuffer(length: (height + 1) * 2 * width * 8,
                                                     options: .storageModePrivate),
               let frameBuffer = device.makeBuffer(length: 4 * width * height * 4, options: .storageModeShared) else {
             return nil
         }
-        self.indexBuffer = indexBuffer
         self.channelBuffer = channelBuffer
         self.frameBuffer = frameBuffer
-    }
-
-    func updateIndices(_ indices: [UInt8]) {
-        indices.withUnsafeBytes { bytes in
-            guard let base = bytes.baseAddress else { return }
-            indexBuffer.contents().copyMemory(from: base, byteCount: min(bytes.count, indexBuffer.length))
-        }
     }
 
     /// The shader parameters and tables for settings. The tables reach the GPU as bytes copied at encoding, so a

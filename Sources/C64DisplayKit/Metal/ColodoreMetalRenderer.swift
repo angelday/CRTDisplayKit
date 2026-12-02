@@ -1,63 +1,61 @@
 import Foundation
 import Metal
 
-public struct C64MetalRenderedTexture {
-    public let width: Int
-    public let height: Int
-    public let texture: MTLTexture
+/// An image size's buffers for `ColodoreMetalRenderer`, rendering the indices it holds. The public front door is
+/// `C64MetalSession`, which renders through this.
+final class ColodoreMetalSession {
+    let width: Int
+    let height: Int
 
-    public init(width: Int, height: Int, texture: MTLTexture) {
-        self.width = width
-        self.height = height
-        self.texture = texture
-    }
-}
-
-public final class C64DisplayMetalSession {
-    public let width: Int
-    public let height: Int
-
-    private let renderer: C64DisplayMetalRenderer
+    private let renderer: ColodoreMetalRenderer
     private let resources: MetalRenderResources
+    private var indices: [UInt8]
 
-    fileprivate init(renderer: C64DisplayMetalRenderer,
-                     resources: MetalRenderResources) {
+    fileprivate init(renderer: ColodoreMetalRenderer,
+                     resources: MetalRenderResources,
+                     indices: [UInt8]) {
         self.renderer = renderer
         self.resources = resources
+        self.indices = indices
         self.width = resources.width
         self.height = resources.height
     }
 
-    /// Replaces the indices this session renders, reusing every buffer it has
-    /// already built.
+    /// Replaces the indices later renders read, keeping every buffer the session has built.
     ///
-    /// A manifest animation cycles through dozens of frames of one artwork.
-    /// Giving each frame its own session gave each its own copy of the
-    /// settings-derived signal buffers and its own output-sized buffers: tens
-    /// of megabytes for a short loop, and - because no one session was drawn
-    /// twice in a row - a full Colodore signal rebuild on nearly every frame
-    /// for as long as a calibration control was moving, since each session
-    /// found its own cached settings stale. Re-uploading the indices into one
-    /// session keeps all of that shared, and costs a copy of the raster.
-    ///
-    /// The caller owns the synchronization. The buffer written here can still
-    /// be read by a command buffer that has not completed, so cycle a small
-    /// ring of sessions rather than rewriting the one that just drew.
-    public func update(image: C64IndexedImage) throws {
+    /// A manifest animation cycles through dozens of frames of one artwork. Giving each frame its own session gave
+    /// each its own copy of the settings-derived signal buffers and its own output-sized buffers: tens of megabytes
+    /// for a short loop, and a full Colodore signal rebuild on nearly every frame while a calibration control was
+    /// moving. One session keeps all of that shared. A render already encoded keeps the indices and settings it was
+    /// encoded with: each encode copies them into buffers no command buffer in flight still reads.
+    func update(image: C64IndexedImage) throws {
         try image.validate()
         guard image.width == width, image.height == height else {
             throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
         }
-        resources.updateIndices(image.indices)
+        indices = image.indices
     }
 
     @discardableResult
-    public func encodeRender(settings: C64DisplaySettings = .default,
-                             output: C64DisplayOutput = .presentation3x,
-                             into texture: MTLTexture,
-                             commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+    func encodeRender(settings: C64ColodoreSettings = .default,
+                      output: C64DisplayOutput = .presentation3x,
+                      into texture: MTLTexture,
+                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+        try encodeRender(indices: indices, settings: settings, output: output, into: texture,
+                         commandBuffer: commandBuffer)
+    }
+
+    /// As `encodeRender(settings:output:into:commandBuffer:)` for the validated indices of an image of the session's
+    /// size, without replacing the session's own.
+    @discardableResult
+    func encodeRender(indices: [UInt8],
+                      settings: C64ColodoreSettings,
+                      output: C64DisplayOutput,
+                      into texture: MTLTexture,
+                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
         let outputSize = try output.renderedSize(forWidth: width, height: height)
         guard try renderer.encodeRenderPath(resources: resources,
+                                            indices: indices,
                                             settings: settings,
                                             outputSize: outputSize,
                                             commandBuffer: commandBuffer,
@@ -68,7 +66,8 @@ public final class C64DisplayMetalSession {
     }
 }
 
-public struct C64DisplayMetalRenderer: C64DisplayRendering {
+/// Renders indexed images with Colodore on the GPU, within the documented tolerances of `C64ColodoreRenderer`.
+struct ColodoreMetalRenderer {
     private let device: MTLDevice?
     private let libraryBundle: Bundle
     private let commandQueue: MTLCommandQueue?
@@ -77,13 +76,13 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
     private let scanlineMaskPipelineState: MTLComputePipelineState?
     private let scanlineCompositePipelineState: MTLComputePipelineState?
 
-    public init(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
+    init(device: MTLDevice? = MTLCreateSystemDefaultDevice()) {
         self.init(device: device,
                   libraryBundle: .module)
     }
 
-    public init(device: MTLDevice?,
-                libraryBundle: Bundle) {
+    init(device: MTLDevice?,
+         libraryBundle: Bundle) {
         self.device = device
         self.libraryBundle = libraryBundle
         self.commandQueue = device?.makeCommandQueue()
@@ -130,8 +129,8 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
         return try? device.makeComputePipelineState(function: function)
     }
 
-    public func render(_ image: C64IndexedImage,
-                       settings: C64DisplaySettings = .default,
+    func render(_ image: C64IndexedImage,
+                       settings: C64ColodoreSettings = .default,
                        output: C64DisplayOutput = .presentation3x) throws -> C64RenderedImage {
         try image.validate()
         let outputSize = try output.renderedSize(for: image)
@@ -162,36 +161,36 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
         return C64RenderedImage(width: outputSize.width, height: outputSize.height, rgba: rgba)
     }
 
-    public func makeTexture(for image: C64IndexedImage,
-                            output: C64DisplayOutput = .presentation3x) throws -> MTLTexture {
+    func makeTexture(for image: C64IndexedImage,
+                     output: C64DisplayOutput = .presentation3x) throws -> MTLTexture {
         try image.validate()
         let outputSize = try output.renderedSize(for: image)
-        guard let texture = makeTexture(width: outputSize.width, height: outputSize.height) else {
+        guard let device, let texture = MetalTextures.make(device: device, size: outputSize) else {
             throw C64DisplayRendererError.backendUnavailable
         }
         return texture
     }
 
-    public func makeSession(for image: C64IndexedImage) throws -> C64DisplayMetalSession {
+    func makeSession(for image: C64IndexedImage) throws -> ColodoreMetalSession {
         try image.validate()
         guard let device,
-              let resources = MetalRenderResources(device: device, image: image) else {
+              let resources = MetalRenderResources(device: device, width: image.width, height: image.height) else {
             throw C64DisplayRendererError.backendUnavailable
         }
-        return C64DisplayMetalSession(renderer: self, resources: resources)
+        return ColodoreMetalSession(renderer: self, resources: resources, indices: image.indices)
     }
 
-    public func renderTexture(_ image: C64IndexedImage,
-                              settings: C64DisplaySettings = .default,
-                              output: C64DisplayOutput = .presentation3x) throws -> C64MetalRenderedTexture {
+    func renderTexture(_ image: C64IndexedImage,
+                       settings: C64ColodoreSettings = .default,
+                       output: C64DisplayOutput = .presentation3x) throws -> MetalRenderedTexture {
         let texture = try makeTexture(for: image, output: output)
         return try renderTexture(image, settings: settings, output: output, into: texture)
     }
 
-    public func renderTexture(_ image: C64IndexedImage,
-                              settings: C64DisplaySettings = .default,
-                              output: C64DisplayOutput = .presentation3x,
-                              into texture: MTLTexture) throws -> C64MetalRenderedTexture {
+    func renderTexture(_ image: C64IndexedImage,
+                       settings: C64ColodoreSettings = .default,
+                       output: C64DisplayOutput = .presentation3x,
+                       into texture: MTLTexture) throws -> MetalRenderedTexture {
         try image.validate()
         let outputSize = try output.renderedSize(for: image)
 
@@ -212,14 +211,14 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
             throw C64DisplayRendererError.renderFailed
         }
 
-        return C64MetalRenderedTexture(width: outputSize.width,
+        return MetalRenderedTexture(width: outputSize.width,
                                        height: outputSize.height,
                                        texture: texture)
     }
 
     @discardableResult
-    public func encodeRender(_ image: C64IndexedImage,
-                             settings: C64DisplaySettings = .default,
+    func encodeRender(_ image: C64IndexedImage,
+                             settings: C64ColodoreSettings = .default,
                              output: C64DisplayOutput = .presentation3x,
                              into texture: MTLTexture,
                              commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
@@ -238,16 +237,17 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
     }
 
     private func encodeRenderPath(_ image: C64IndexedImage,
-                                  settings: C64DisplaySettings,
+                                  settings: C64ColodoreSettings,
                                   outputSize: C64DisplayImageSize,
                                   commandBuffer: MTLCommandBuffer,
                                   destinationTexture: MTLTexture?) throws -> MetalRenderPlan? {
         guard let device,
-              let resources = MetalRenderResources(device: device, image: image) else {
+              let resources = MetalRenderResources(device: device, width: image.width, height: image.height) else {
             return nil
         }
 
         return try encodeRenderPath(resources: resources,
+                                    indices: image.indices,
                                     settings: settings,
                                     outputSize: outputSize,
                                     commandBuffer: commandBuffer,
@@ -255,7 +255,8 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
     }
 
     fileprivate func encodeRenderPath(resources: MetalRenderResources,
-                                      settings: C64DisplaySettings,
+                                      indices: [UInt8],
+                                      settings: C64ColodoreSettings,
                                       outputSize: C64DisplayImageSize,
                                       commandBuffer: MTLCommandBuffer,
                                       destinationTexture: MTLTexture?) throws -> MetalRenderPlan? {
@@ -295,27 +296,31 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
             guard destinationTexture.pixelFormat == .rgba8Unorm,
                   destinationTexture.width == outputSize.width,
                   destinationTexture.height == outputSize.height else {
-                throw C64DisplayRendererError.renderFailed
+                throw C64DisplayRendererError.invalidDestination(expected: outputSize)
             }
         }
-
-        resources.update(settings: settings)
 
         guard let outputResources = resources.outputResources(outputSize: outputSize,
                                                               usesPresentationPass: usesPresentationPass,
                                                               usesScanlinePass: usesScanlinePass),
-              let encoder = commandBuffer.makeComputeCommandEncoder() else {
+              let slot = resources.uploadPool.acquire() else {
             return nil
         }
+        guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+            resources.uploadPool.release(slot)
+            return nil
+        }
+        resources.upload(indices: indices, settings: settings, into: slot)
+        resources.uploadPool.release(slot, after: commandBuffer)
 
         encoder.setComputePipelineState(signalPipelineState)
-        encoder.setBuffer(resources.indexBuffer, offset: 0, index: 0)
-        encoder.setBuffer(resources.paletteBuffer, offset: 0, index: 1)
+        encoder.setBuffer(slot.indexBuffer, offset: 0, index: 0)
+        encoder.setBuffer(slot.paletteBuffer, offset: 0, index: 1)
         encoder.setBuffer(resources.signalOutputBuffer, offset: 0, index: 2)
         encoder.setC64Bytes(pixelCountValue, index: 3)
         encoder.setC64Bytes(widthValue, index: 4)
         encoder.setC64Bytes(delayLineEnabledValue, index: 5)
-        encoder.setBuffer(resources.signalRowsBuffer, offset: 0, index: 6)
+        encoder.setBuffer(slot.signalRowsBuffer, offset: 0, index: 6)
         encoder.setC64Bytes(chromaSubsamplingEnabledValue, index: 7)
         encoder.setC64Bytes(fullChromaDelayValue, index: 8)
         encoder.setBuffer(resources.sourceScanlineMaskBuffer, offset: 0, index: 9)
@@ -430,17 +435,6 @@ public struct C64DisplayMetalRenderer: C64DisplayRendering {
         return MetalRenderPlan(finalOutputBuffer: outputResources.finalOutputBuffer,
                                outputPixelCount: outputPixelCount)
     }
-
-    private func makeTexture(width: Int, height: Int) -> MTLTexture? {
-        guard let device else { return nil }
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
-                                                                  width: width,
-                                                                  height: height,
-                                                                  mipmapped: false)
-        descriptor.usage = [.shaderRead]
-        descriptor.storageMode = .private
-        return device.makeTexture(descriptor: descriptor)
-    }
 }
 
 private struct MetalRenderPlan {
@@ -448,75 +442,87 @@ private struct MetalRenderPlan {
     let outputPixelCount: Int
 }
 
+/// The buffers the CPU fills for one Colodore render: its indices and the settings-derived signal buffers.
+private final class ColodoreUploadSlot {
+    let indexBuffer: MTLBuffer
+    let paletteBuffer: MTLBuffer
+    let signalRowsBuffer: MTLBuffer
+    /// The settings the signal buffers hold.
+    var settings: C64ColodoreSettings?
+
+    init?(device: MTLDevice, pixelCount: Int, paletteLength: Int, signalRowsLength: Int) {
+        guard let indexBuffer = device.makeBuffer(length: max(pixelCount, 1), options: .storageModeShared),
+              let paletteBuffer = device.makeBuffer(length: paletteLength, options: .storageModeShared),
+              let signalRowsBuffer = device.makeBuffer(length: signalRowsLength, options: .storageModeShared) else {
+            return nil
+        }
+        self.indexBuffer = indexBuffer
+        self.paletteBuffer = paletteBuffer
+        self.signalRowsBuffer = signalRowsBuffer
+    }
+}
+
 fileprivate final class MetalRenderResources {
     let width: Int
     let height: Int
     let pixelCount: Int
-    let indexBuffer: MTLBuffer
-    let paletteBuffer: MTLBuffer
-    let signalRowsBuffer: MTLBuffer
+    /// The indices and signal buffers of each render in flight.
+    let uploadPool: MetalUploadPool<ColodoreUploadSlot>
     let signalOutputBuffer: MTLBuffer
     let sourceScanlineMaskBuffer: MTLBuffer
 
     private let device: MTLDevice
     private var outputResourcesByKey: [MetalOutputResourceKey: MetalOutputResources] = [:]
-    private var uploadedSettings: C64DisplaySettings?
+    /// The signal buffers of the settings rendered last.
+    private var signalBuffers: (settings: C64ColodoreSettings, paletteBytes: [UInt8], signalRows: [MetalYUV])?
 
-    init?(device: MTLDevice, image: C64IndexedImage) {
+    private static let paletteLength = C64ColodoreSettings.default.metalSignalPaletteBytes.count
+    private static let signalRowsLength = C64ColodoreSettings.default.metalSignalRows.count
+        * MemoryLayout<MetalYUV>.stride
+
+    init?(device: MTLDevice, width: Int, height: Int) {
         self.device = device
-        self.width = image.width
-        self.height = image.height
-        self.pixelCount = image.width * image.height
+        self.width = width
+        self.height = height
+        let pixelCount = width * height
+        self.pixelCount = pixelCount
 
-        guard let indexBuffer = image.indices.withUnsafeBytes({ bytes in
-            bytes.baseAddress.map {
-                device.makeBuffer(bytes: $0,
-                                  length: bytes.count,
-                                  options: .storageModeShared)
-            } ?? nil
-        }),
-            let paletteBuffer = device.makeBuffer(length: C64DisplaySettings.default.metalSignalPaletteBytes.count,
-                                                  options: .storageModeShared),
-            let signalRowsBuffer = device.makeBuffer(length: C64DisplaySettings.default.metalSignalRows.count * MemoryLayout<MetalYUV>.stride,
-                                                     options: .storageModeShared),
-            let signalOutputBuffer = device.makeBuffer(length: pixelCount * MemoryLayout<MetalRGBA>.stride,
-                                                       options: .storageModeShared),
-            let sourceScanlineMaskBuffer = device.makeBuffer(length: pixelCount,
-                                                             options: .storageModeShared) else {
+        let paletteLength = Self.paletteLength
+        let signalRowsLength = Self.signalRowsLength
+        uploadPool = MetalUploadPool {
+            ColodoreUploadSlot(device: device, pixelCount: pixelCount, paletteLength: paletteLength,
+                               signalRowsLength: signalRowsLength)
+        }
+        guard let signalOutputBuffer = device.makeBuffer(length: pixelCount * MemoryLayout<MetalRGBA>.stride,
+                                                         options: .storageModeShared),
+              let sourceScanlineMaskBuffer = device.makeBuffer(length: pixelCount,
+                                                               options: .storageModeShared) else {
             return nil
         }
 
-        self.indexBuffer = indexBuffer
-        self.paletteBuffer = paletteBuffer
-        self.signalRowsBuffer = signalRowsBuffer
         self.signalOutputBuffer = signalOutputBuffer
         self.sourceScanlineMaskBuffer = sourceScanlineMaskBuffer
     }
 
-    func updateIndices(_ indices: [UInt8]) {
-        indices.withUnsafeBytes { bytes in
-            guard let baseAddress = bytes.baseAddress else { return }
-            indexBuffer.contents().copyMemory(from: baseAddress,
-                                              byteCount: min(bytes.count, indexBuffer.length))
-        }
-    }
-
-    /// Uploads the settings-derived signal buffers, skipping the work when the
-    /// settings have not changed since the last upload.
+    /// Writes one render's indices into its slot and, when the slot holds other settings, the signal buffers.
     ///
-    /// Both buffers are a pure function of the settings, and rebuilding them
-    /// means running the full Colodore color science: a signal-palette build
-    /// plus 544 RGB conversions for the direct and delay-line entries. Every
-    /// render path calls this, and laced phase playback renders at the
-    /// display's refresh rate, so recomputing per frame spent the main thread
-    /// rebuilding buffers that were almost always identical.
-    func update(settings: C64DisplaySettings) {
-        guard uploadedSettings != settings else { return }
-
-        let buffers = settings.metalSignalBuffers()
-        copy(buffers.paletteBytes, to: paletteBuffer)
-        copy(buffers.signalRows, to: signalRowsBuffer)
-        uploadedSettings = settings
+    /// The signal buffers are a pure function of the settings, and building them runs the full Colodore color
+    /// science: a signal-palette build plus 544 RGB conversions for the direct and delay-line entries. Laced phase
+    /// playback renders at the display's refresh rate, so the buffers of the settings rendered last are kept, and a
+    /// slot that already holds them is not written again.
+    func upload(indices: [UInt8], settings: C64ColodoreSettings, into slot: ColodoreUploadSlot) {
+        copy(indices, to: slot.indexBuffer)
+        guard slot.settings != settings else { return }
+        let buffers: (paletteBytes: [UInt8], signalRows: [MetalYUV])
+        if let signalBuffers, signalBuffers.settings == settings {
+            buffers = (signalBuffers.paletteBytes, signalBuffers.signalRows)
+        } else {
+            buffers = settings.metalSignalBuffers()
+            signalBuffers = (settings, buffers.paletteBytes, buffers.signalRows)
+        }
+        copy(buffers.paletteBytes, to: slot.paletteBuffer)
+        copy(buffers.signalRows, to: slot.signalRowsBuffer)
+        slot.settings = settings
     }
 
     func outputResources(outputSize: C64DisplayImageSize,
@@ -668,7 +674,7 @@ private struct MetalPresentationGeometry {
     }
 }
 
-private extension C64DisplaySettings {
+private extension C64ColodoreSettings {
     /// Both GPU buffers derive from one signal-palette build, so this produces
     /// them together rather than letting each rebuild the palette on its own.
     func metalSignalBuffers() -> (paletteBytes: [UInt8], signalRows: [MetalYUV]) {

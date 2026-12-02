@@ -92,7 +92,7 @@ try {
             await page.goto(origin + "/Examples/");
             await page.waitForFunction(() => [...document.querySelectorAll("c64-display")].every(element => element.state.status === "ready"));
             assert.deepEqual(runtimeRequests, ["/JavaScript/dist/c64-display.js"], "Examples must load only the self-contained bundle before test oracles");
-            const inputs = await page.evaluate(() => [...document.querySelectorAll("body > section:not(#palette-comparison):not(#component-attributes)")].map(example => {
+            const inputs = await page.evaluate(() => [...document.querySelectorAll("body > section:not(#palette-comparison)")].map(example => {
               const [input, output] = example.querySelectorAll(":scope > section");
               const layout = output.querySelector(".example-layout");
               if (input?.querySelector("h3")?.textContent !== "Input RGB" || output?.querySelector("h3")?.textContent !== "Output") throw Error("Expected Input RGB then Output sections");
@@ -318,8 +318,7 @@ try {
             assert.ok(await page.evaluate(() => document.querySelector("#laced").state.display.animating), "Laced playback must continue alongside intent");
             assert.equal(await page.locator("section pre code").count(), 5);
             assert.deepEqual(await page.locator("body > section:not(#palette-comparison) > h2").allTextContents(), [
-              "1. Single image", "2. Laced playback",
-              "3. Picture controls", "Component attributes"
+              "1. Single image", "2. Laced playback", "3. Picture controls"
             ]);
             assert.ok(await page.locator("#laced").getAttribute("src-a"));
             assert.ok(await page.locator("#laced").getAttribute("src-b"));

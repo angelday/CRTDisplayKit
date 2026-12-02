@@ -1,8 +1,8 @@
 import Foundation
 
-/// The versioned JSON display configuration. Decode with JSONDecoder, then
-/// call displaySettings() to validate version, control ranges, and enum values.
-public struct C64DisplayConfiguration: Codable {
+/// Colodore's versioned JSON configuration in snake_case. Decode it with `JSONDecoder`, then call `settings()` to
+/// validate the version, ranges, and values.
+public struct C64ColodoreConfiguration: Codable {
     public static let currentVersion = 1
 
     public let version: Int
@@ -29,7 +29,7 @@ public struct C64DisplayConfiguration: Codable {
         case chipRevision = "chip_revision"
     }
 
-    public init(settings: C64DisplaySettings) {
+    public init(settings: C64ColodoreSettings) {
         version = Self.currentVersion
         brightness = settings.brightness
         contrast = settings.contrast
@@ -48,7 +48,7 @@ public struct C64DisplayConfiguration: Codable {
             .filter { CodingKeys(rawValue: $0) == nil }
             .sorted()
         guard unexpectedKeys.isEmpty else {
-            throw C64DisplayConfigurationError.unexpectedKeys(unexpectedKeys)
+            throw C64ColodoreConfigurationError.unexpectedKeys(unexpectedKeys)
         }
 
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -64,39 +64,39 @@ public struct C64DisplayConfiguration: Codable {
         chipRevision = try container.decode(String.self, forKey: .chipRevision)
     }
 
-    public func displaySettings() throws -> C64DisplaySettings {
+    public func settings() throws -> C64ColodoreSettings {
         guard version == Self.currentVersion else {
-            throw C64DisplayConfigurationError.unsupportedVersion(version)
+            throw C64ColodoreConfigurationError.unsupportedVersion(version)
         }
 
         for (key, value) in [("brightness", brightness),
                              ("contrast", contrast),
                              ("saturation", saturation)] {
             guard value.isFinite, (0...100).contains(value) else {
-                throw C64DisplayConfigurationError.invalidNumber(key: key, value: value)
+                throw C64ColodoreConfigurationError.invalidNumber(key: key, value: value)
             }
         }
 
-        guard let resolvedDelayType = C64DelayType(configurationValue: delayType) else {
-            throw C64DisplayConfigurationError.invalidValue(key: "delay_type",
-                                                         value: delayType,
-                                                         expected: "full-chroma or u-only-1084")
+        guard let resolvedDelayType = C64ColodoreDelayType(configurationValue: delayType) else {
+            throw C64ColodoreConfigurationError.invalidValue(key: "delay_type",
+                                                             value: delayType,
+                                                             expected: "full-chroma or u-only-1084")
         }
-        guard let resolvedChipRevision = C64ChipRevision(configurationValue: chipRevision) else {
-            throw C64DisplayConfigurationError.invalidValue(key: "chip_revision",
-                                                         value: chipRevision,
-                                                         expected: "vicii-normal or vicii-first")
+        guard let resolvedChipRevision = C64ColodoreChipRevision(configurationValue: chipRevision) else {
+            throw C64ColodoreConfigurationError.invalidValue(key: "chip_revision",
+                                                             value: chipRevision,
+                                                             expected: "vicii-normal or vicii-first")
         }
 
-        return C64DisplaySettings(brightness: brightness,
-                                  contrast: contrast,
-                                  saturation: saturation,
-                                  scanLines: scanLines,
-                                  hanoverBars: hanoverBars,
-                                  chromaSubsampling: chromaSubsampling,
-                                  delayLine: delayLine,
-                                  delayType: resolvedDelayType,
-                                  chipRevision: resolvedChipRevision)
+        return C64ColodoreSettings(brightness: brightness,
+                                   contrast: contrast,
+                                   saturation: saturation,
+                                   scanLines: scanLines,
+                                   hanoverBars: hanoverBars,
+                                   chromaSubsampling: chromaSubsampling,
+                                   delayLine: delayLine,
+                                   delayType: resolvedDelayType,
+                                   chipRevision: resolvedChipRevision)
     }
 
     public static func defaultJSON() throws -> String {
@@ -104,7 +104,7 @@ public struct C64DisplayConfiguration: Codable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(Self(settings: .default))
         guard let json = String(data: data, encoding: .utf8) else {
-            throw C64DisplayConfigurationError.couldNotEncodeConfiguration
+            throw C64ColodoreConfigurationError.couldNotEncodeConfiguration
         }
         return json
     }
@@ -125,7 +125,7 @@ private struct AnyCodingKey: CodingKey {
     }
 }
 
-public enum C64DisplayConfigurationError: Error, CustomStringConvertible {
+public enum C64ColodoreConfigurationError: Error, CustomStringConvertible {
     case couldNotEncodeConfiguration
     case unexpectedKeys([String])
     case unsupportedVersion(Int)
@@ -139,7 +139,7 @@ public enum C64DisplayConfigurationError: Error, CustomStringConvertible {
         case .unexpectedKeys(let keys):
             return "unknown key\(keys.count == 1 ? "" : "s") \(keys.joined(separator: ", "))"
         case .unsupportedVersion(let version):
-            return "unsupported version \(version); expected \(C64DisplayConfiguration.currentVersion)"
+            return "unsupported version \(version); expected \(C64ColodoreConfiguration.currentVersion)"
         case .invalidNumber(let key, let value):
             return "\(key) is \(value); expected a finite number from 0 through 100"
         case .invalidValue(let key, let value, let expected):
@@ -148,7 +148,7 @@ public enum C64DisplayConfigurationError: Error, CustomStringConvertible {
     }
 }
 
-public extension C64DelayType {
+public extension C64ColodoreDelayType {
     init?(configurationValue: String) {
         switch configurationValue {
         case "full-chroma":
@@ -170,7 +170,7 @@ public extension C64DelayType {
     }
 }
 
-public extension C64ChipRevision {
+public extension C64ColodoreChipRevision {
     init?(configurationValue: String) {
         switch configurationValue {
         case "vicii-normal":

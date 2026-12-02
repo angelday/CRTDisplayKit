@@ -1,5 +1,5 @@
 import AppKit
-import C64DisplayKit
+@testable import C64DisplayKit
 import Compression
 import ImageIO
 import Metal
@@ -13,8 +13,8 @@ final class ColodoreGoldenTests: XCTestCase {
     private static let acceptedMetalScanlinePresentationMaxChannelDifference = 2
     private static let acceptedMetalScanlinePresentationMeanChannelDifference = 0.02
 
-    private let renderer = C64DisplayCPUReferenceRenderer()
-    private let peptoFixtureSettings = C64DisplaySettings(brightness: 50,
+    private let renderer = C64ColodoreRenderer()
+    private let peptoFixtureSettings = C64ColodoreSettings(brightness: 50,
                                                           contrast: 100,
                                                           saturation: 50,
                                                           scanLines: true,
@@ -106,8 +106,8 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     func testDisplayKitDefaultsUseUOnlyDelayWithoutHanoverBars() {
-        XCTAssertEqual(C64DisplaySettings.default,
-                       C64DisplaySettings(brightness: 50,
+        XCTAssertEqual(C64ColodoreSettings.default,
+                       C64ColodoreSettings(brightness: 50,
                                           contrast: 100,
                                           saturation: 50,
                                           scanLines: true,
@@ -122,11 +122,11 @@ final class ColodoreGoldenTests: XCTestCase {
         let image = C64IndexedImage(width: 320,
                                     height: 200,
                                     indices: [UInt8](repeating: 12, count: 320 * 200))
-        let baseSettings = C64DisplaySettings(scanLines: false,
+        let baseSettings = C64ColodoreSettings(scanLines: false,
                                               hanoverBars: false,
                                               chromaSubsampling: false,
                                               delayLine: false)
-        let scanlineSettings = C64DisplaySettings(scanLines: true,
+        let scanlineSettings = C64ColodoreSettings(scanLines: true,
                                                   hanoverBars: false,
                                                   chromaSubsampling: false,
                                                   delayLine: false)
@@ -154,46 +154,46 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     func testMetalSignalRGBPalettePathMatchesCPUReference() throws {
-        let metalRenderer = C64DisplayMetalRenderer()
+        let metalRenderer = ColodoreMetalRenderer()
         let settingsCases = [
-            ("no display effects", C64DisplaySettings(scanLines: false,
+            ("no display effects", C64ColodoreSettings(scanLines: false,
                                                       hanoverBars: false,
                                                       chromaSubsampling: false,
                                                       delayLine: false)),
-            ("Hanover bars only", C64DisplaySettings(scanLines: false,
+            ("Hanover bars only", C64ColodoreSettings(scanLines: false,
                                                      hanoverBars: true,
                                                      chromaSubsampling: false,
                                                      delayLine: false)),
-            ("delay line only", C64DisplaySettings(scanLines: false,
+            ("delay line only", C64ColodoreSettings(scanLines: false,
                                                    hanoverBars: false,
                                                    chromaSubsampling: false,
                                                    delayLine: true)),
-            ("Hanover bars plus delay line", C64DisplaySettings(scanLines: false,
+            ("Hanover bars plus delay line", C64ColodoreSettings(scanLines: false,
                                                                 hanoverBars: true,
                                                                 chromaSubsampling: false,
                                                                 delayLine: true)),
-            ("full chroma delay line", C64DisplaySettings(scanLines: false,
+            ("full chroma delay line", C64ColodoreSettings(scanLines: false,
                                                           hanoverBars: true,
                                                           chromaSubsampling: false,
                                                           delayLine: true,
                                                           delayType: .fullChroma)),
-            ("chroma subsampling only", C64DisplaySettings(scanLines: false,
+            ("chroma subsampling only", C64ColodoreSettings(scanLines: false,
                                                            hanoverBars: false,
                                                            chromaSubsampling: true,
                                                            delayLine: false)),
-            ("Hanover bars plus chroma subsampling", C64DisplaySettings(scanLines: false,
+            ("Hanover bars plus chroma subsampling", C64ColodoreSettings(scanLines: false,
                                                                         hanoverBars: true,
                                                                         chromaSubsampling: true,
                                                                         delayLine: false)),
-            ("chroma subsampling plus delay line", C64DisplaySettings(scanLines: false,
+            ("chroma subsampling plus delay line", C64ColodoreSettings(scanLines: false,
                                                                       hanoverBars: false,
                                                                       chromaSubsampling: true,
                                                                       delayLine: true)),
-            ("Hanover bars plus chroma subsampling plus delay line", C64DisplaySettings(scanLines: false,
+            ("Hanover bars plus chroma subsampling plus delay line", C64ColodoreSettings(scanLines: false,
                                                                                        hanoverBars: true,
                                                                                        chromaSubsampling: true,
                                                                                        delayLine: true)),
-            ("Hanover bars plus chroma subsampling plus full chroma delay line", C64DisplaySettings(scanLines: false,
+            ("Hanover bars plus chroma subsampling plus full chroma delay line", C64ColodoreSettings(scanLines: false,
                                                                                                    hanoverBars: true,
                                                                                                    chromaSubsampling: true,
                                                                                                    delayLine: true,
@@ -227,18 +227,18 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     func testMetalPresentationPathMatchesCPUReference() throws {
-        let metalRenderer = C64DisplayMetalRenderer()
+        let metalRenderer = ColodoreMetalRenderer()
         let settingsCases = [
-            ("no display effects", C64DisplaySettings(scanLines: false,
+            ("no display effects", C64ColodoreSettings(scanLines: false,
                                                       hanoverBars: false,
                                                       chromaSubsampling: false,
                                                       delayLine: false)),
-            ("default signal effects", C64DisplaySettings(scanLines: false)),
-            ("scanlines only", C64DisplaySettings(scanLines: true,
+            ("default signal effects", C64ColodoreSettings(scanLines: false)),
+            ("scanlines only", C64ColodoreSettings(scanLines: true,
                                                   hanoverBars: false,
                                                   chromaSubsampling: false,
                                                   delayLine: false)),
-            ("default display effects", C64DisplaySettings()),
+            ("default display effects", C64ColodoreSettings()),
         ]
 
         for (settingsLabel, settings) in settingsCases {
@@ -287,7 +287,7 @@ final class ColodoreGoldenTests: XCTestCase {
         let commandQueue = try XCTUnwrap(device.makeCommandQueue(),
                                          "A Metal command queue is required for this test.")
 
-        let metalRenderer = C64DisplayMetalRenderer(device: device)
+        let metalRenderer = ColodoreMetalRenderer(device: device)
         let indexedImage = try c64Image(from: indexedImage(for: fixtures[0]))
         let byteReference = try metalRenderer.render(indexedImage, output: .presentation3x)
         let textureResult = try metalRenderer.renderTexture(indexedImage, output: .presentation3x)
@@ -326,9 +326,9 @@ final class ColodoreGoldenTests: XCTestCase {
         let commandQueue = try XCTUnwrap(device.makeCommandQueue(),
                                          "A Metal command queue is required for this test.")
 
-        let metalRenderer = C64DisplayMetalRenderer(device: device)
+        let metalRenderer = ColodoreMetalRenderer(device: device)
         let indexedImage = try c64Image(from: indexedImage(for: fixtures[0]))
-        var brighter = C64DisplaySettings.default
+        var brighter = C64ColodoreSettings.default
         brighter.brightness = 80
 
         let defaultReference = try metalRenderer.render(indexedImage,
@@ -343,7 +343,7 @@ final class ColodoreGoldenTests: XCTestCase {
         let session = try metalRenderer.makeSession(for: indexedImage)
         let texture = try metalRenderer.makeTexture(for: indexedImage, output: .presentation3x)
 
-        func renderThroughSession(_ settings: C64DisplaySettings) throws -> [UInt8] {
+        func renderThroughSession(_ settings: C64ColodoreSettings) throws -> [UInt8] {
             let commandBuffer = try XCTUnwrap(commandQueue.makeCommandBuffer())
             try session.encodeRender(settings: settings,
                                      output: .presentation3x,
@@ -405,7 +405,7 @@ final class ColodoreGoldenTests: XCTestCase {
         let cpuReference = try renderer.render(acceptedImage,
                                                settings: .default,
                                                output: output)
-        let metalRenderer = C64DisplayMetalRenderer(device: device)
+        let metalRenderer = ColodoreMetalRenderer(device: device)
         let metalBytes = try metalRenderer.render(acceptedImage,
                                                   settings: .default,
                                                   output: output)
@@ -452,11 +452,11 @@ final class ColodoreGoldenTests: XCTestCase {
     }
 
     func testMetalRendererReportsUnavailableForUnsupportedPaths() {
-        let renderer = C64DisplayMetalRenderer(device: nil)
+        let renderer = ColodoreMetalRenderer(device: nil)
         let image = C64IndexedImage(width: 1, height: 1, indices: [0])
 
         XCTAssertThrowsError(try renderer.render(image,
-                                                 settings: C64DisplaySettings(scanLines: false),
+                                                 settings: C64ColodoreSettings(scanLines: false),
                                                  output: .signalRGB)) { error in
             XCTAssertEqual(error as? C64DisplayRendererError, .backendUnavailable)
         }

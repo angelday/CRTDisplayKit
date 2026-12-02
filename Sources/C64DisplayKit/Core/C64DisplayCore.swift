@@ -1,5 +1,6 @@
 import Foundation
 
+/// A C64 picture as color indices, `0...15` in the canonical order, one byte per pixel, rows top first.
 public struct C64IndexedImage: Equatable, Sendable {
     public let width: Int
     public let height: Int
@@ -28,6 +29,10 @@ public struct C64IndexedImage: Equatable, Sendable {
     }
 }
 
+/// Rendered pixels: tightly packed RGBA bytes, rows top first, sRGB-encoded.
+///
+/// Renderer output is opaque except where a renderer documents transparent pixels; transparent pixels are all zero,
+/// so the bytes read the same as straight or premultiplied alpha.
 public struct C64RenderedImage: Equatable, Sendable {
     public let width: Int
     public let height: Int
@@ -40,13 +45,7 @@ public struct C64RenderedImage: Equatable, Sendable {
     }
 }
 
-public protocol C64DisplayRendering {
-    func render(_ image: C64IndexedImage,
-                settings: C64DisplaySettings,
-                output: C64DisplayOutput) throws -> C64RenderedImage
-}
-
-public struct C64DisplayImageSize: Equatable, Sendable {
+public struct C64DisplayImageSize: Equatable, Hashable, Sendable {
     public let width: Int
     public let height: Int
 
@@ -56,58 +55,19 @@ public struct C64DisplayImageSize: Equatable, Sendable {
     }
 }
 
-public struct C64DisplaySettings: Equatable {
-    public var brightness: Double
-    public var contrast: Double
-    public var saturation: Double
-
-    public var scanLines: Bool
-    public var hanoverBars: Bool
-    public var chromaSubsampling: Bool
-    public var delayLine: Bool
-    public var delayType: C64DelayType
-    public var chipRevision: C64ChipRevision
-
-    public static let `default` = C64DisplaySettings()
-
-    public init(brightness: Double = 50,
-                contrast: Double = 100,
-                saturation: Double = 50,
-                scanLines: Bool = true,
-                hanoverBars: Bool = false,
-                chromaSubsampling: Bool = true,
-                delayLine: Bool = true,
-                delayType: C64DelayType = .uOnly1084,
-                chipRevision: C64ChipRevision = .vicIINormal) {
-        self.brightness = brightness
-        self.contrast = contrast
-        self.saturation = saturation
-        self.scanLines = scanLines
-        self.hanoverBars = hanoverBars
-        self.chromaSubsampling = chromaSubsampling
-        self.delayLine = delayLine
-        self.delayType = delayType
-        self.chipRevision = chipRevision
-    }
-}
-
-public enum C64DelayType: Equatable {
-    case uOnly1084
-    case fullChroma
-}
-
-public enum C64ChipRevision: Equatable {
-    case vicIINormal
-    case vicIIFirst
-}
-
-public enum C64DisplayOutput: Equatable, Sendable {
+/// The geometry of a rendered output. Each renderer defines the exact sizes; see `C64Renderer.renderedSize`.
+public enum C64DisplayOutput: Equatable, Hashable, Sendable {
+    /// The signal at source size, without presentation scanlines. Colodore only.
     case signalRGB
     case presentation2x
     case presentation3x
+    /// Aspect-correct presentation at an integer scale.
     case presentation(scale: Int)
+    /// Square pixels at an integer scale.
     case squarePixels(scale: Int)
 
+    /// Colodore's size for this output. VICE uses its window sizes instead; `C64Renderer.renderedSize` answers for
+    /// either renderer.
     public func renderedSize(forWidth width: Int, height: Int) throws -> C64DisplayImageSize {
         guard width > 0, height > 0 else {
             throw C64DisplayRendererError.invalidDimensions(width: width, height: height)
@@ -148,6 +108,13 @@ public enum C64DisplayRendererError: Error, Equatable {
     case invalidIndexCount(expected: Int, actual: Int)
     case invalidColorIndex(UInt8)
     case invalidScale(Int)
+    /// The renderer has no such output, such as VICE's `.signalRGB`.
+    case unsupportedOutput(C64DisplayOutput)
+    /// A palette without exactly sixteen colors.
+    case invalidPaletteCount(Int)
+    /// A destination texture that is not `.rgba8Unorm` at the output's size, which is given.
+    case invalidDestination(expected: C64DisplayImageSize)
+    /// No Metal device, or the shaders, pipelines, or buffers could not be created.
     case backendUnavailable
     case renderFailed
 }

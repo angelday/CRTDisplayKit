@@ -20,7 +20,7 @@ xcodebuild -project VICECRT/App/VICECRTPoC.xcodeproj -scheme VICECRTPoC -configu
 - Its VICE view section has the aspect mode, off or true, starting at VICE's default, true.
 - A selectable readout lists the raw values of every setting.
 - Rendering and scaling run off the main thread, one step at a time, and each step uses the newest settings, so newer changes supersede older ones that have not started.
-- Images are tagged with the display's color space, so output reaches the display without color management.
+- Images are tagged with the display's color space, so output reaches the display without color management, as VICE's own window does. This is deliberate for side-by-side comparison with VICE; applications showing the library's output tag it sRGB, its defined color space.
 - Progress lines go to standard error, shown in Xcode's console or in Terminal: launched, window opened, loaded image, first render with its size and time, and load errors.
 
 To compare with VICE side by side, use the same VIC-II model, CRT settings, and aspect mode in both, and VICE's border mode that matches the image: none for a 320x200 picture, or the mode a screenshot was taken in. Turn on VICE's CRT filter and double size, keep its default bicubic filter and the window size it opens with, and set VICE view to 2x. VICE starts with the 8565 unless its configuration or `-VICIImodel` selects another model. VICE's exit screenshots do not include the CRT filter, so compare its window instead.

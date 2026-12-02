@@ -1,9 +1,15 @@
 import Compression
 import Foundation
 
+/// Writes indexed PNGs whose palette entries are the C64 color indices, in the canonical order.
+///
+/// The palette defaults to the frozen canonical colors, which import recognizes. Pass a renderer's
+/// `displayPalette` to export what a sharp Pixels view of that renderer shows; the indices are the same either way.
 public enum C64IndexedPNGEncoder {
-    public static func encode(_ image: C64IndexedImage) throws -> Data {
+    public static func encode(_ image: C64IndexedImage,
+                              palette: [C64RGBColor] = C64ImageImportAnalyzer.canonicalPalette) throws -> Data {
         try image.validate()
+        guard palette.count == 16 else { throw C64DisplayRendererError.invalidPaletteCount(palette.count) }
 
         let scanlineData = packedIndexedScanlines(width: image.width,
                                                   height: image.height,
@@ -23,8 +29,8 @@ public enum C64IndexedPNGEncoder {
         png.appendPNGChunk(type: "IHDR", payload: header)
 
         var paletteData = Data()
-        paletteData.reserveCapacity(C64ImageImportAnalyzer.canonicalPalette.count * 3)
-        for color in C64ImageImportAnalyzer.canonicalPalette {
+        paletteData.reserveCapacity(palette.count * 3)
+        for color in palette {
             paletteData.append(color.r)
             paletteData.append(color.g)
             paletteData.append(color.b)
@@ -36,18 +42,19 @@ public enum C64IndexedPNGEncoder {
         return png
     }
 
-    /// Encodes the 16 canonical C64 colors plus one reserved PNG-only
-    /// transparent entry at palette index 16. The renderer never receives
-    /// that entry: its C64 index plane remains limited to 0...15.
+    /// Encodes the sixteen colors plus one reserved PNG-only transparent entry at palette index 16 when any pixel is
+    /// transparent. The renderer never receives that entry: its C64 index plane remains limited to 0...15.
     public static func encode(_ image: C64IndexedImage,
-                              transparentPixels: [Bool]) throws -> Data {
+                              transparentPixels: [Bool],
+                              palette: [C64RGBColor] = C64ImageImportAnalyzer.canonicalPalette) throws -> Data {
         try image.validate()
+        guard palette.count == 16 else { throw C64DisplayRendererError.invalidPaletteCount(palette.count) }
         guard transparentPixels.count == image.indices.count else {
             throw C64DisplayRendererError.invalidIndexCount(expected: image.indices.count,
                                                             actual: transparentPixels.count)
         }
         guard transparentPixels.contains(true) else {
-            return try encode(image)
+            return try encode(image, palette: palette)
         }
 
         let scanlineData = indexedScanlinesWithTransparency(width: image.width,
@@ -69,8 +76,8 @@ public enum C64IndexedPNGEncoder {
         png.appendPNGChunk(type: "IHDR", payload: header)
 
         var paletteData = Data()
-        paletteData.reserveCapacity((C64ImageImportAnalyzer.canonicalPalette.count + 1) * 3)
-        for color in C64ImageImportAnalyzer.canonicalPalette {
+        paletteData.reserveCapacity((palette.count + 1) * 3)
+        for color in palette {
             paletteData.append(color.r)
             paletteData.append(color.g)
             paletteData.append(color.b)
@@ -81,7 +88,7 @@ public enum C64IndexedPNGEncoder {
         paletteData.append(0)
         png.appendPNGChunk(type: "PLTE", payload: paletteData)
 
-        var transparency = Data(repeating: 255, count: C64ImageImportAnalyzer.canonicalPalette.count)
+        var transparency = Data(repeating: 255, count: palette.count)
         transparency.append(0)
         png.appendPNGChunk(type: "tRNS", payload: transparency)
         png.appendPNGChunk(type: "IDAT", payload: compressedScanlines)

@@ -19,7 +19,7 @@ import C64DisplayKit
         check(accepted.phaseB.indexedImage.indices == [1, 1, 1])
         let png = try accepted.phaseA.indexedPNGData()
         check(try C64PNGMetadata.read(from: png).declaresCanonicalC64Palette)
-        let rendered = try C64DisplayCPUReferenceRenderer().render(accepted.phaseA.indexedImage, output: .signalRGB)
+        let rendered = try C64ColodoreRenderer().render(accepted.phaseA.indexedImage, output: .signalRGB)
         check(rendered.width == 3 && rendered.height == 1 && rendered.rgba.count == 12)
         let swapped = try C64RelatedPhasePreparation.prepare(phaseA: b, phaseB: a, evenColumnPhase: .phaseA).accept(using: state)
         check(swapped.intent == accepted.intent && swapped.phaseB == accepted.phaseA)

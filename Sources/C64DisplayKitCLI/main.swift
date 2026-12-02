@@ -11,7 +11,7 @@ do {
     switch invocation {
     case .printConfiguration(let renderer):
         switch renderer {
-        case .colodore: print(try C64DisplayConfiguration.defaultJSON())
+        case .colodore: print(try C64ColodoreConfiguration.defaultJSON())
         case .vice: print(try C64VICEConfiguration.defaultJSON())
         }
     case .printVersion:
@@ -123,12 +123,8 @@ private func run(_ command: RenderCommand) throws {
         print("bytes: \(pngData.count)")
 
     case .render(let scale, let output, let renderer, let configurationURL):
-        let rendered: C64RenderedImage
-        switch renderer {
-        case .colodore(let settings):
-            rendered = try C64DisplayCPUReferenceRenderer().render(image, settings: settings, output: output)
-        case .vice(let settings):
-            rendered = try C64VICERenderer().render(image, settings: settings, output: output)
+        let rendered = try renderer.render(image, output: output)
+        if case .vice(let settings) = renderer {
             print("renderer: VICE, VIC-II \(settings.model.rawValue)")
         }
         try writeRenderedPNG(rendered, to: command.outputURL)
@@ -355,7 +351,7 @@ private func runPRG(_ command: PRGCommand) throws {
 
 private struct PaletteCommand {
     let outputURL: URL
-    let settings: C64DisplaySettings
+    let settings: C64ColodoreSettings
 
     init(arguments: [String]) throws {
         guard let outputPath = arguments.first else {
@@ -365,7 +361,7 @@ private struct PaletteCommand {
             throw CLIError.missingPaletteOutput
         }
 
-        var settings = C64DisplaySettings.default
+        var settings = C64ColodoreSettings.default
         var index = 1
         while index < arguments.count {
             let argument = arguments[index]
@@ -420,7 +416,7 @@ private struct RenderCommand {
         var hanoverBars: Bool?
         var chromaSubsampling: Bool?
         var delayLine: Bool?
-        var delayType: C64DelayType?
+        var delayType: C64ColodoreDelayType?
         var renderer: RendererKind?
         var viciiModel: C64VICEModel?
         var colodoreOnlyOptions: [String] = []
@@ -542,7 +538,7 @@ private struct RenderCommand {
                 guard index < arguments.count else {
                     throw CLIError.missingRenderOptionValue("delay-type")
                 }
-                guard let resolvedDelayType = C64DelayType(configurationValue: arguments[index]) else {
+                guard let resolvedDelayType = C64ColodoreDelayType(configurationValue: arguments[index]) else {
                     throw CLIError.invalidDelayType(arguments[index])
                 }
                 delayType = resolvedDelayType
@@ -668,13 +664,8 @@ private enum OutputMode {
     case indexedPNG
     case render(scale: RenderScale,
                 output: C64DisplayOutput,
-                renderer: RendererSettings,
+                renderer: C64Renderer,
                 configurationURL: URL?)
-}
-
-private enum RendererSettings {
-    case colodore(C64DisplaySettings)
-    case vice(C64VICESettings)
 }
 
 private enum RenderScale {
@@ -742,7 +733,7 @@ private func resolvedURL(for path: String) -> URL {
                relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).standardizedFileURL
 }
 
-private func loadDisplaySettings(_ configurationURL: URL) throws -> C64DisplaySettings {
+private func loadDisplaySettings(_ configurationURL: URL) throws -> C64ColodoreSettings {
     let data: Data
     do {
         data = try Data(contentsOf: configurationURL)
@@ -751,9 +742,9 @@ private func loadDisplaySettings(_ configurationURL: URL) throws -> C64DisplaySe
     }
 
     do {
-        let configuration = try JSONDecoder().decode(C64DisplayConfiguration.self, from: data)
-        return try configuration.displaySettings()
-    } catch let error as C64DisplayConfigurationError {
+        let configuration = try JSONDecoder().decode(C64ColodoreConfiguration.self, from: data)
+        return try configuration.settings()
+    } catch let error as C64ColodoreConfigurationError {
         throw CLIError.invalidConfiguration(path: configurationURL.path,
                                             reason: error.description)
     } catch {

@@ -1,10 +1,5 @@
 import Foundation
 
-public enum C64VICERendererError: Error, Equatable {
-    /// VICE's CRT output is always double size, so `.signalRGB` has no VICE equivalent.
-    case unsupportedOutput(C64DisplayOutput)
-}
-
 /// Renders indexed images with VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and
 /// the window presentation of its GTK3 frontend.
 ///
@@ -80,7 +75,7 @@ public struct C64VICERenderer {
         -> (scale: Int, aspectMode: C64VICEAspectMode, presents: Bool) {
         let presentation: (scale: Int, aspectMode: C64VICEAspectMode)
         switch output {
-        case .signalRGB: throw C64VICERendererError.unsupportedOutput(output)
+        case .signalRGB: throw C64DisplayRendererError.unsupportedOutput(output)
         case .presentation2x: presentation = (2, .trueAspect)
         case .presentation3x: presentation = (3, .trueAspect)
         case .presentation(let scale): presentation = (scale, .trueAspect)

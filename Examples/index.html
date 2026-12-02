@@ -90,27 +90,6 @@
       vertical-align: top;
     }
 
-    #component-attributes table {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1px solid #d6d6d6;
-    }
-
-    #component-attributes thead {
-      background: #eeeeee;
-    }
-
-    #component-attributes tbody tr:nth-child(even) {
-      background: #f6f6f6;
-    }
-
-    #component-attributes .default-value {
-      color: #164e83;
-      background: rgb(22 100 180 / 10%);
-      padding: 0.1em 0.3em;
-      border-radius: 3px;
-    }
-
     #palette-comparison img,
     #palette-comparison c64-display {
       max-width: none;
@@ -134,14 +113,14 @@
       or Pepto's <a href="https://www.colodore.com/">Colodore</a> model to approximate the look of C64 graphics on a CRT monitor, with corrected pixel proportions.
       It also handles laced playback automatically.</li>
   </ol>
-  <p>It is currently available as a self-contained JavaScript
-    web component with no external runtime dependencies. C64DisplayKit was originally developed as a Swift/Metal
-    framework for the C64
-    Graphics Explorer Mac app and later adapted for the web.</p>
+  <p>This page shows its web component, <code>&lt;c64-display&gt;</code>: one self-contained JavaScript module with no
+    runtime dependencies. The same renderers are available to Mac apps as a Swift package with Metal rendering, and as a
+    command-line tool.</p>
 
   <h2>How to use</h2>
   <p>Place <code>c64-display.js</code> beside your page, import it, and add a <code>&lt;c64-display&gt;</code> element.
-    The examples below show how.</p>
+    The examples below show how. The <a href="../JavaScript/README.md">JavaScript guide</a> lists every attribute,
+    property, and event.</p>
 
   <section>
     <h2>1. Single image</h2>
@@ -293,164 +272,6 @@
         });
       </script>
     </section>
-  </section>
-
-  <section id="component-attributes">
-    <h2>Component attributes</h2>
-    <p>Set these attributes on <code>&lt;c64-display&gt;</code> to configure it. For a single image, only <code>src</code> is required.
-      For laced artwork, supply both <code>src-a</code> and <code>src-b</code>.</p>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">HTML attribute</th>
-            <th scope="col">Values</th>
-            <th scope="col">Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>src</code></td>
-            <td>PNG URL</td>
-            <td>Source image for a single display.</td>
-          </tr>
-          <tr>
-            <td><code>src-a</code>, <code>src-b</code></td>
-            <td>PNG URLs</td>
-            <td>The two laced phase images. Supply both.</td>
-          </tr>
-          <tr>
-            <td><code>even-column-phase</code></td>
-            <td><code class="default-value">auto</code>, <code>phaseA</code>, <code>phaseB</code></td>
-            <td>Which phase supplies the reconstructed image's even columns. Change this only if the reconstructed image looks incorrect.
-            </td>
-          </tr>
-          <tr>
-            <td><code>renderer</code></td>
-            <td><code class="default-value">vice</code>, <code>colodore</code></td>
-            <td><code>vice</code> shows the artwork as the VICE emulator does, with its PAL CRT emulation. <code>colodore</code> uses Pepto's display model. The examples use the default VICE renderer.</td>
-          </tr>
-          <tr>
-            <td><code>output</code></td>
-            <td><code>2x</code>, <code class="default-value">3x</code>, <code>signal-rgb</code></td>
-            <td>Scales the output in either mode. <code>signal-rgb</code> keeps the original raster size; the VICE renderer does not offer it.</td>
-          </tr>
-          <tr>
-            <td><code>mode</code></td>
-            <td><code class="default-value">display</code>, <code>pixels</code></td>
-            <td><code>display</code> uses CRT effects. <code>pixels</code> uses sharp pixels and reconstructs laced
-              artwork as a still image. Both follow the same scale and aspect correction.</td>
-          </tr>
-          <tr>
-            <td><code>aspect-correction</code></td>
-            <td><code class="default-value">true</code>, <code>false</code></td>
-            <td>Corrects C64 pixel proportions in both modes, keeping the image the same size when switching views. Set
-              to <code>false</code> for square pixels.</td>
-          </tr>
-          <tr>
-            <td><code>chip-revision</code></td>
-            <td><code class="default-value">vicii-normal</code>, <code>vicii-first</code></td>
-            <td>Color model for later VIC-II revisions or the first revision, in both renderers. VICE uses its 8565 and 6569R1.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-brightness</code></td>
-            <td>0&ndash;100; default <code class="default-value">50</code></td>
-            <td>Palette brightness.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-contrast</code></td>
-            <td>0&ndash;100; default <code class="default-value">100</code></td>
-            <td>Palette contrast.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-saturation</code></td>
-            <td>0&ndash;100; default <code class="default-value">50</code></td>
-            <td>Color intensity. At 0, the image is grayscale.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-scanlines</code></td>
-            <td><code class="default-value">true</code>, <code>false</code></td>
-            <td>Enables scanline shading.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-chroma-subsampling</code></td>
-            <td><code class="default-value">true</code>, <code>false</code></td>
-            <td>Reduces horizontal color resolution to create color bleed.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-hanover-bars</code></td>
-            <td><code>true</code>, <code class="default-value">false</code></td>
-            <td>Enables alternating-line color shifts.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-delay-line</code></td>
-            <td><code class="default-value">true</code>, <code>false</code></td>
-            <td>Enables PAL color smoothing between adjacent lines.</td>
-          </tr>
-          <tr>
-            <td><code>colodore-delay-type</code></td>
-            <td><code>full-chroma</code>, <code class="default-value">u-only-1084</code></td>
-            <td>Color smoothing model. Full chroma smooths both color channels; the 1084-style model filters one channel.</td>
-          </tr>
-          <tr>
-            <td><code>vice-brightness</code></td>
-            <td>0&ndash;200; default <code class="default-value">100</code></td>
-            <td>Brightness, in percent.</td>
-          </tr>
-          <tr>
-            <td><code>vice-contrast</code></td>
-            <td>0&ndash;200; default <code class="default-value">125</code></td>
-            <td>Contrast, in percent.</td>
-          </tr>
-          <tr>
-            <td><code>vice-saturation</code></td>
-            <td>0&ndash;200; default <code class="default-value">125</code></td>
-            <td>Saturation, in percent. At 0, the image is grayscale.</td>
-          </tr>
-          <tr>
-            <td><code>vice-tint</code></td>
-            <td>&minus;25&ndash;25; default <code class="default-value">0</code></td>
-            <td>Tint, in percent.</td>
-          </tr>
-          <tr>
-            <td><code>vice-gamma</code></td>
-            <td>0&ndash;4; default <code class="default-value">1</code></td>
-            <td>Gamma.</td>
-          </tr>
-          <tr>
-            <td><code>vice-blur</code></td>
-            <td>0&ndash;100; default <code class="default-value">50</code></td>
-            <td>Horizontal blur, in percent.</td>
-          </tr>
-          <tr>
-            <td><code>vice-scanline-shade</code></td>
-            <td>0&ndash;100; default <code class="default-value">75</code></td>
-            <td>Brightness of the lines between scanlines, in percent.</td>
-          </tr>
-          <tr>
-            <td><code>vice-odd-line-offset</code></td>
-            <td>&minus;50&ndash;50; default <code class="default-value">&minus;12.5</code></td>
-            <td>Color difference between odd and even lines, in percent.</td>
-          </tr>
-          <tr>
-            <td><code>vice-u-only-delay-line</code></td>
-            <td><code>true</code>, <code class="default-value">false</code></td>
-            <td>Uses the 1084 monitor's U-only delay line instead of the full PAL delay line.</td>
-          </tr>
-          <tr>
-            <td><code>playing</code></td>
-            <td><code class="default-value">true</code>, <code>false</code></td>
-            <td>Enables laced playback in Display mode.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p>Each renderer has its own settings, named after it, and keeps them while the other renderer is selected. VICE's
-      settings use the units of VICE's settings dialog. Brightness, contrast, saturation, tint, gamma, and chip revision
-      also set the colors of Pixels mode; the other settings apply only in Display mode. Blue highlights indicate
-      default values.</p>
-    <p>Boolean attributes accept <code>true</code> or <code>false</code>; a bare attribute enables the option.
-      Removing a control attribute restores its default.</p>
   </section>
 
   <section id="palette-comparison">

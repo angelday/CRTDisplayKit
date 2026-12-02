@@ -8,6 +8,20 @@ PNG/RGBA → preparation → proposed/edited mapping → accepted indices/mask �
 
 The JavaScript package exposes only the web component; its renderer, controller, import, PNG, and configuration modules are internal. Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; convenience rendering commits one frame; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, and connection cleanup. Pages own controls and downloads. See [Swift](../USAGE.md) and [JavaScript](../JavaScript/README.md) APIs.
 
+## Consumer Boundary
+
+The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names a renderer with its settings and answers output sizes, display palettes, and CPU renders. `C64MetalRenderer` and its sessions render the same on the GPU. Export writes indexed PNGs with a chosen palette, sRGB-tagged rendered images, and PRGs. Each renderer's reference model, its Metal implementation, and their resources are internal, so either renderer can change inside without changing consumers.
+
+Rendering stops at pixels and textures. The library creates no views, windows, or layers, schedules no draws, keeps no caches across images, composites no layers, and presents no review. A native host owns:
+
+- Views: the Metal layer, its sRGB tag, its size in points, and its drawable size from the backing scale.
+- Time: when to draw, animation timelines, and laced alternation.
+- Caches: which sessions and rendered images to keep for its documents.
+- Documents: layers, compositing, overlays, and file formats beyond indexed PNG and PRG.
+- Interface: settings controls and their mapping to renderer settings, import review, and error wording.
+
+Renderer outputs and palettes are sRGB-encoded RGBA8, and the renderers apply no color management. `C64NativeImageConversion.cgImage(from:)` tags rendered output sRGB; Metal hosts tag their layers. The web component is the exception to the boundary: it owns its canvas, playback, and lifecycle.
+
 ## Display Pipeline
 
 ```text
@@ -97,6 +111,12 @@ Intentional differences from VICE:
 
 VICE's reference frames, the large test images, and `renderer-vectors.json`, which pins the outputs and palettes both the native and JavaScript renderers must produce, are test resources, not runtime resources. [Testing](TESTING.md#vice-renderer) describes the checks.
 
+## Metal Sessions
+
+`C64MetalRenderer` compiles both renderers' pipelines once. A `C64MetalSession` serves one image size and builds each renderer's resources the first time that renderer draws. Both renderers compute into buffers and copy the result into the destination texture with a blit, so drawables need `framebufferOnly` off. The destination's format and size are checked before anything is encoded.
+
+Buffers the CPU writes for a render, the indices for both renderers and Colodore's palette and signal rows, live in a pool of slots. Each encode takes a free slot, or makes one when all are in flight, and the command buffer's completed handler returns it, so encoding never waits for the GPU and never rewrites a buffer an earlier frame still reads. Colodore's slots keep the settings they last held and rewrite their palette and signal rows only when the settings differ. Buffers only the GPU writes, such as signal planes, the double-size frame, and output buffers, are shared by a session's renders; Metal's hazard tracking orders their use across command buffers on one queue. VICE's settings tables are copied into the command stream as bytes at encoding.
+
 ## Resources And Distribution
 
-Native shaders belong to the package bundle and compile on renderer initialization; pipelines/sessions are reused. Test artwork is separate from runtime resources. The JavaScript source entry is `JavaScript/src/component.js`; supporting modules live under `src/internal/`. The build bundles and minifies its dependency graph into `dist/c64-display.js`, preserving the Colodore and VICE credits. The package exports only that component entry and includes the bundle, package metadata, README, and license. Generated palette tables require no runtime JSON, checkout, or fetch. Source, tests, build tools, reference HTML, fixtures, examples, engines, and verification tools are excluded from the runtime archive.
+Native shaders belong to the package bundle and compile when a `C64MetalRenderer` is created; pipelines and sessions are reused. Test artwork is separate from runtime resources. The JavaScript source entry is `JavaScript/src/component.js`; supporting modules live under `src/internal/`. The build bundles and minifies its dependency graph into `dist/c64-display.js`, preserving the Colodore and VICE credits. The package exports only that component entry and includes the bundle, package metadata, README, and license. Generated palette tables require no runtime JSON, checkout, or fetch. Source, tests, build tools, reference HTML, fixtures, examples, engines, and verification tools are excluded from the runtime archive.

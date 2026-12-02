@@ -39,8 +39,10 @@ public struct C64AcceptedImageImport: Equatable, Sendable {
             colorSpace: .deviceRGB, alphaMode: .premultiplied)
     }
 
-    public func indexedPNGData() throws -> Data {
-        try C64IndexedPNGEncoder.encode(indexedImage, transparentPixels: transparentPixelMask)
+    /// The accepted indices as an indexed PNG with binary transparency. The palette defaults to the canonical colors;
+    /// see `C64IndexedPNGEncoder`.
+    public func indexedPNGData(palette: [C64RGBColor] = C64ImageImportAnalyzer.canonicalPalette) throws -> Data {
+        try C64IndexedPNGEncoder.encode(indexedImage, transparentPixels: transparentPixelMask, palette: palette)
     }
 
     fileprivate init(prepared: C64PreparedImageImport, mappings: [C64SourceColorMapping], image: C64IndexedImage) {

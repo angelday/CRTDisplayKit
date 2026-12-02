@@ -19,7 +19,9 @@ struct AcceptedImportProbe {
         try require(accepted.indexedImage.indices == [6, 0, 1, 6], "reviewed indices changed")
         try require(accepted.usedCanonicalIndices == [1, 6], "masked placeholder counted as a used color")
         let preview = try accepted.canonicalPreview()
-        try require(preview.rgba == [46, 44, 155, 255, 0, 0, 0, 0, 255, 255, 255, 255, 46, 44, 155, 255], "canonical preview differs")
+        let blue = C64ImageImportAnalyzer.canonicalPalette[6], white = C64ImageImportAnalyzer.canonicalPalette[1]
+        try require(preview.rgba == [blue.r, blue.g, blue.b, 255, 0, 0, 0, 0, white.r, white.g, white.b, 255,
+                                     blue.r, blue.g, blue.b, 255], "canonical preview differs")
         let png = try accepted.indexedPNGData()
         try require(C64PNGMetadata.read(from: png).canonicalPaletteLayout == .sixteenColorsAndTransparency, "export layout differs")
         let roundTrip = try C64ImageImportPreparation.prepare(data: png).accept()
@@ -28,7 +30,7 @@ struct AcceptedImportProbe {
         do { try state.assign(red, to: 16); throw ProbeError.failed("invalid assignment accepted") }
         catch C64ImageImportError.invalidTargetIndex(16) {}
         try require(state == before, "invalid edit changed state")
-        let frame = try C64DisplayCPUReferenceRenderer().render(accepted.indexedImage, output: .signalRGB)
+        let frame = try C64ColodoreRenderer().render(accepted.indexedImage, output: .signalRGB)
         try require(frame.width == 4 && frame.height == 1 && frame.rgba.count == 16, "accepted display input failed")
         let transferred = await Task.detached { accepted }.value
         try require(transferred == accepted, "accepted value changed across tasks")

@@ -82,6 +82,28 @@ public enum C64NativeImageConversion {
     public static func ciImage(from image: C64DecodedRGBAImage) throws -> CIImage {
         CIImage(cgImage: try cgImage(from: image))
     }
+
+    /// Rendered output as an image tagged sRGB, the color space renderer output is defined in, without copying or
+    /// changing its bytes. Transparent pixels are zero and the rest opaque, so the bytes are already premultiplied.
+    public static func cgImage(from image: C64RenderedImage) throws -> CGImage {
+        guard image.width > 0, image.height > 0 else {
+            throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
+        }
+        guard image.rgba.count == image.width * image.height * 4 else {
+            throw C64DisplayRendererError.invalidIndexCount(expected: image.width * image.height * 4,
+                                                            actual: image.rgba.count)
+        }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let provider = CGDataProvider(data: Data(image.rgba) as CFData),
+              let result = CGImage(width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                                   bytesPerRow: image.width * 4, space: space,
+                                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                   provider: provider, decode: nil, shouldInterpolate: false,
+                                   intent: .defaultIntent) else {
+            throw C64DisplayRendererError.renderFailed
+        }
+        return result
+    }
 }
 
 public extension C64ImageImportPreparation {
