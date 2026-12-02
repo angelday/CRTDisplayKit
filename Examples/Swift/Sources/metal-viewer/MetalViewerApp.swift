@@ -61,7 +61,7 @@ struct ViewerView: View {
     var body: some View {
         // The view's size in points is the output size at one device pixel per point.
         let size = (try? renderer.renderedSize(for: output, of: image))
-            ?? C64DisplayImageSize(width: image.width, height: image.height)
+            ?? C64ImageSize(width: image.width, height: image.height)
         HStack(alignment: .top, spacing: 20) {
             Group {
                 if showsPixels {

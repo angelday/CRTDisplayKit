@@ -14,17 +14,17 @@ public struct C64IndexedImage: Equatable, Sendable {
 
     public func validate() throws {
         guard width > 0, height > 0 else {
-            throw C64DisplayRendererError.invalidDimensions(width: width, height: height)
+            throw C64RendererError.invalidDimensions(width: width, height: height)
         }
 
         let expectedCount = width * height
         guard indices.count == expectedCount else {
-            throw C64DisplayRendererError.invalidIndexCount(expected: expectedCount,
-                                                            actual: indices.count)
+            throw C64RendererError.invalidIndexCount(expected: expectedCount,
+                                                     actual: indices.count)
         }
 
         if let invalidIndex = indices.first(where: { $0 > 15 }) {
-            throw C64DisplayRendererError.invalidColorIndex(invalidIndex)
+            throw C64RendererError.invalidColorIndex(invalidIndex)
         }
     }
 }
@@ -45,7 +45,7 @@ public struct C64RenderedImage: Equatable, Sendable {
     }
 }
 
-public struct C64DisplayImageSize: Equatable, Hashable, Sendable {
+public struct C64ImageSize: Equatable, Hashable, Sendable {
     public let width: Int
     public let height: Int
 
@@ -68,14 +68,14 @@ public enum C64DisplayOutput: Equatable, Hashable, Sendable {
 
     /// Colodore's size for this output. VICE uses its window sizes instead; `C64Renderer.renderedSize` answers for
     /// either renderer.
-    public func renderedSize(forWidth width: Int, height: Int) throws -> C64DisplayImageSize {
+    public func renderedSize(forWidth width: Int, height: Int) throws -> C64ImageSize {
         guard width > 0, height > 0 else {
-            throw C64DisplayRendererError.invalidDimensions(width: width, height: height)
+            throw C64RendererError.invalidDimensions(width: width, height: height)
         }
 
         switch self {
         case .signalRGB:
-            return C64DisplayImageSize(width: width, height: height)
+            return C64ImageSize(width: width, height: height)
         case .presentation2x:
             return try aspectCorrectPresentationSize(scale: 2, width: width, height: height)
         case .presentation3x:
@@ -83,27 +83,27 @@ public enum C64DisplayOutput: Equatable, Hashable, Sendable {
         case .presentation(let scale):
             return try aspectCorrectPresentationSize(scale: scale, width: width, height: height)
         case .squarePixels(let scale):
-            guard scale > 0 else { throw C64DisplayRendererError.invalidScale(scale) }
-            return C64DisplayImageSize(width: width * scale,
-                                       height: height * scale)
+            guard scale > 0 else { throw C64RendererError.invalidScale(scale) }
+            return C64ImageSize(width: width * scale,
+                                height: height * scale)
         }
     }
 
-    public func renderedSize(for image: C64IndexedImage) throws -> C64DisplayImageSize {
+    public func renderedSize(for image: C64IndexedImage) throws -> C64ImageSize {
         try image.validate()
         return try renderedSize(forWidth: image.width, height: image.height)
     }
 
     private func aspectCorrectPresentationSize(scale: Int,
                                                width: Int,
-                                               height: Int) throws -> C64DisplayImageSize {
-        guard scale > 0 else { throw C64DisplayRendererError.invalidScale(scale) }
-        return C64DisplayImageSize(width: Int((Double(width) * Double(scale) * 15.0 / 16.0).rounded()),
-                                   height: (height - 1) * scale + 1)
+                                               height: Int) throws -> C64ImageSize {
+        guard scale > 0 else { throw C64RendererError.invalidScale(scale) }
+        return C64ImageSize(width: Int((Double(width) * Double(scale) * 15.0 / 16.0).rounded()),
+                            height: (height - 1) * scale + 1)
     }
 }
 
-public enum C64DisplayRendererError: Error, Equatable {
+public enum C64RendererError: Error, Equatable {
     case invalidDimensions(width: Int, height: Int)
     case invalidIndexCount(expected: Int, actual: Int)
     case invalidColorIndex(UInt8)
@@ -113,7 +113,7 @@ public enum C64DisplayRendererError: Error, Equatable {
     /// A palette without exactly sixteen colors.
     case invalidPaletteCount(Int)
     /// A destination texture that is not `.rgba8Unorm` at the output's size, which is given.
-    case invalidDestination(expected: C64DisplayImageSize)
+    case invalidDestination(expected: C64ImageSize)
     /// No Metal device, or the shaders, pipelines, or buffers could not be created.
     case backendUnavailable
     case renderFailed

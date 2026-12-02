@@ -31,7 +31,7 @@ final class ColodoreMetalSession {
     func update(image: C64IndexedImage) throws {
         try image.validate()
         guard image.width == width, image.height == height else {
-            throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
+            throw C64RendererError.invalidDimensions(width: image.width, height: image.height)
         }
         indices = image.indices
     }
@@ -40,7 +40,7 @@ final class ColodoreMetalSession {
     func encodeRender(settings: C64ColodoreSettings = .default,
                       output: C64DisplayOutput = .presentation3x,
                       into texture: MTLTexture,
-                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+                      commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
         try encodeRender(indices: indices, settings: settings, output: output, into: texture,
                          commandBuffer: commandBuffer)
     }
@@ -52,7 +52,7 @@ final class ColodoreMetalSession {
                       settings: C64ColodoreSettings,
                       output: C64DisplayOutput,
                       into texture: MTLTexture,
-                      commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+                      commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
         let outputSize = try output.renderedSize(forWidth: width, height: height)
         guard try renderer.encodeRenderPath(resources: resources,
                                             indices: indices,
@@ -60,7 +60,7 @@ final class ColodoreMetalSession {
                                             outputSize: outputSize,
                                             commandBuffer: commandBuffer,
                                             destinationTexture: texture) != nil else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
         return outputSize
     }
@@ -136,7 +136,7 @@ struct ColodoreMetalRenderer {
         let outputSize = try output.renderedSize(for: image)
 
         guard let commandQueue else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
 
         guard let commandBuffer = commandQueue.makeCommandBuffer(),
@@ -145,14 +145,14 @@ struct ColodoreMetalRenderer {
                                               outputSize: outputSize,
                                               commandBuffer: commandBuffer,
                                               destinationTexture: nil) else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
 
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
 
         guard commandBuffer.error == nil else {
-            throw C64DisplayRendererError.renderFailed
+            throw C64RendererError.renderFailed
         }
 
         let pointer = plan.finalOutputBuffer.contents().bindMemory(to: UInt8.self,
@@ -166,7 +166,7 @@ struct ColodoreMetalRenderer {
         try image.validate()
         let outputSize = try output.renderedSize(for: image)
         guard let device, let texture = MetalTextures.make(device: device, size: outputSize) else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
         return texture
     }
@@ -175,7 +175,7 @@ struct ColodoreMetalRenderer {
         try image.validate()
         guard let device,
               let resources = MetalRenderResources(device: device, width: image.width, height: image.height) else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
         return ColodoreMetalSession(renderer: self, resources: resources, indices: image.indices)
     }
@@ -201,14 +201,14 @@ struct ColodoreMetalRenderer {
                                    outputSize: outputSize,
                                    commandBuffer: commandBuffer,
                                    destinationTexture: texture) != nil else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
 
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
 
         guard commandBuffer.error == nil else {
-            throw C64DisplayRendererError.renderFailed
+            throw C64RendererError.renderFailed
         }
 
         return MetalRenderedTexture(width: outputSize.width,
@@ -221,7 +221,7 @@ struct ColodoreMetalRenderer {
                              settings: C64ColodoreSettings = .default,
                              output: C64DisplayOutput = .presentation3x,
                              into texture: MTLTexture,
-                             commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+                             commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
         try image.validate()
         let outputSize = try output.renderedSize(for: image)
 
@@ -230,7 +230,7 @@ struct ColodoreMetalRenderer {
                                    outputSize: outputSize,
                                    commandBuffer: commandBuffer,
                                    destinationTexture: texture) != nil else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
 
         return outputSize
@@ -238,7 +238,7 @@ struct ColodoreMetalRenderer {
 
     private func encodeRenderPath(_ image: C64IndexedImage,
                                   settings: C64ColodoreSettings,
-                                  outputSize: C64DisplayImageSize,
+                                  outputSize: C64ImageSize,
                                   commandBuffer: MTLCommandBuffer,
                                   destinationTexture: MTLTexture?) throws -> MetalRenderPlan? {
         guard let device,
@@ -257,7 +257,7 @@ struct ColodoreMetalRenderer {
     fileprivate func encodeRenderPath(resources: MetalRenderResources,
                                       indices: [UInt8],
                                       settings: C64ColodoreSettings,
-                                      outputSize: C64DisplayImageSize,
+                                      outputSize: C64ImageSize,
                                       commandBuffer: MTLCommandBuffer,
                                       destinationTexture: MTLTexture?) throws -> MetalRenderPlan? {
         guard let signalPipelineState else {
@@ -296,7 +296,7 @@ struct ColodoreMetalRenderer {
             guard destinationTexture.pixelFormat == .rgba8Unorm,
                   destinationTexture.width == outputSize.width,
                   destinationTexture.height == outputSize.height else {
-                throw C64DisplayRendererError.invalidDestination(expected: outputSize)
+                throw C64RendererError.invalidDestination(expected: outputSize)
             }
         }
 
@@ -525,7 +525,7 @@ fileprivate final class MetalRenderResources {
         slot.settings = settings
     }
 
-    func outputResources(outputSize: C64DisplayImageSize,
+    func outputResources(outputSize: C64ImageSize,
                          usesPresentationPass: Bool,
                          usesScanlinePass: Bool) -> MetalOutputResources? {
         let key = MetalOutputResourceKey(width: outputSize.width,
@@ -611,7 +611,7 @@ private struct MetalPresentationGeometry {
 
     static func geometry(sourceWidth: Int,
                          sourceHeight: Int,
-                         outputSize: C64DisplayImageSize) -> MetalPresentationGeometry {
+                         outputSize: C64ImageSize) -> MetalPresentationGeometry {
         if let scale = presentationScale(sourceWidth: sourceWidth,
                                          sourceHeight: sourceHeight,
                                          outputSize: outputSize) {
@@ -631,7 +631,7 @@ private struct MetalPresentationGeometry {
 
     private static func presentationScale(sourceWidth: Int,
                                           sourceHeight: Int,
-                                          outputSize: C64DisplayImageSize) -> Int? {
+                                          outputSize: C64ImageSize) -> Int? {
         guard sourceWidth > 0, sourceHeight > 1 else { return nil }
         for scale in 1...8 {
             let aspectWidth = Int((Double(sourceWidth * scale) * 15.0 / 16.0).rounded())
@@ -645,7 +645,7 @@ private struct MetalPresentationGeometry {
 
     private static func scanlineCadence(sourceWidth: Int,
                                         sourceHeight: Int,
-                                        outputSize: C64DisplayImageSize) -> Int {
+                                        outputSize: C64ImageSize) -> Int {
         if let scale = squarePixelScale(sourceWidth: sourceWidth,
                                         sourceHeight: sourceHeight,
                                         outputSize: outputSize) {
@@ -657,7 +657,7 @@ private struct MetalPresentationGeometry {
 
     private static func squarePixelScale(sourceWidth: Int,
                                          sourceHeight: Int,
-                                         outputSize: C64DisplayImageSize) -> Int? {
+                                         outputSize: C64ImageSize) -> Int? {
         guard sourceWidth > 0, sourceHeight > 0 else { return nil }
         for scale in 1...8 {
             if outputSize.width == sourceWidth * scale && outputSize.height == sourceHeight * scale {

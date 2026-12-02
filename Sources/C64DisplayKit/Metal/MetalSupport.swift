@@ -65,7 +65,7 @@ struct MetalRenderedTexture {
 
 enum MetalTextures {
     /// A private `.rgba8Unorm` texture of an output size, for renders to write and shaders to read.
-    static func make(device: MTLDevice, size: C64DisplayImageSize) -> MTLTexture? {
+    static func make(device: MTLDevice, size: C64ImageSize) -> MTLTexture? {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: size.width,
                                                                   height: size.height, mipmapped: false)
         descriptor.usage = [.shaderRead]

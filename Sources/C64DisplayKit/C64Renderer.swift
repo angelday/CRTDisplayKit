@@ -26,19 +26,19 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
     /// frame the view at the size for `deviceScale` 1, in points, and give it a drawable of the size for the
     /// display's scale; the compositor enlarges Colodore's output.
     public func renderedSize(for output: C64DisplayOutput, width: Int, height: Int,
-                             deviceScale: Int = 1) throws -> C64DisplayImageSize {
+                             deviceScale: Int = 1) throws -> C64ImageSize {
         switch self {
         case .vice:
             return try C64VICERenderer.renderedSize(for: output, width: width, height: height, deviceScale: deviceScale)
         case .colodore:
-            guard deviceScale > 0 else { throw C64DisplayRendererError.invalidScale(deviceScale) }
+            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
             return try output.renderedSize(forWidth: width, height: height)
         }
     }
 
     /// As `renderedSize(for:width:height:deviceScale:)`, after validating the image.
     public func renderedSize(for output: C64DisplayOutput, of image: C64IndexedImage,
-                             deviceScale: Int = 1) throws -> C64DisplayImageSize {
+                             deviceScale: Int = 1) throws -> C64ImageSize {
         try image.validate()
         return try renderedSize(for: output, width: image.width, height: image.height, deviceScale: deviceScale)
     }
@@ -62,7 +62,7 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
         case .vice(let settings):
             return try C64VICERenderer().render(image, settings: settings, output: output, deviceScale: deviceScale)
         case .colodore(let settings):
-            guard deviceScale > 0 else { throw C64DisplayRendererError.invalidScale(deviceScale) }
+            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
             return try C64ColodoreRenderer().render(image, settings: settings, output: output)
         }
     }
@@ -77,9 +77,9 @@ public extension C64IndexedImage {
     func pixels(palette: [C64RGBColor] = C64ImageImportAnalyzer.canonicalPalette,
                 transparentPixels: [Bool]? = nil) throws -> C64RenderedImage {
         try validate()
-        guard palette.count == 16 else { throw C64DisplayRendererError.invalidPaletteCount(palette.count) }
+        guard palette.count == 16 else { throw C64RendererError.invalidPaletteCount(palette.count) }
         if let transparentPixels, transparentPixels.count != indices.count {
-            throw C64DisplayRendererError.invalidIndexCount(expected: indices.count, actual: transparentPixels.count)
+            throw C64RendererError.invalidIndexCount(expected: indices.count, actual: transparentPixels.count)
         }
         let words = palette.map { UInt32($0.r) | UInt32($0.g) << 8 | UInt32($0.b) << 16 | 0xFF00_0000 }
         var rgba = [UInt8](repeating: 0, count: indices.count * 4)

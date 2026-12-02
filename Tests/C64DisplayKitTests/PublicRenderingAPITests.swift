@@ -33,14 +33,14 @@ final class PublicRenderingAPITests: XCTestCase {
                 let rendered = try C64Renderer.vice(settings).render(image, output: output)
                 XCTAssertEqual(rendered, try C64VICERenderer().render(image, settings: settings, output: output))
                 XCTAssertEqual(try C64Renderer.vice(settings).renderedSize(for: output, of: image),
-                               C64DisplayImageSize(width: rendered.width, height: rendered.height))
+                               C64ImageSize(width: rendered.width, height: rendered.height))
                 XCTAssertEqual(C64Renderer.vice(settings).displayPalette, settings.displayPalette())
             }
             for settings in [C64ColodoreSettings.default, Self.calibratedColodore] {
                 let rendered = try C64Renderer.colodore(settings).render(image, output: output)
                 XCTAssertEqual(rendered, try C64ColodoreRenderer().render(image, settings: settings, output: output))
                 XCTAssertEqual(try C64Renderer.colodore(settings).renderedSize(for: output, of: image),
-                               C64DisplayImageSize(width: rendered.width, height: rendered.height))
+                               C64ImageSize(width: rendered.width, height: rendered.height))
                 XCTAssertEqual(C64Renderer.colodore(settings).displayPalette, settings.displayPalette())
             }
         }
@@ -52,10 +52,10 @@ final class PublicRenderingAPITests: XCTestCase {
         let vice = C64Renderer.default
         let viceSize = try vice.renderedSize(for: .presentation2x, of: image)
         let viceRetina = try vice.render(image, output: .presentation2x, deviceScale: 2)
-        XCTAssertEqual(C64DisplayImageSize(width: viceRetina.width, height: viceRetina.height),
-                       C64DisplayImageSize(width: viceSize.width * 2, height: viceSize.height * 2))
+        XCTAssertEqual(C64ImageSize(width: viceRetina.width, height: viceRetina.height),
+                       C64ImageSize(width: viceSize.width * 2, height: viceSize.height * 2))
         XCTAssertEqual(try vice.renderedSize(for: .presentation2x, of: image, deviceScale: 2),
-                       C64DisplayImageSize(width: viceRetina.width, height: viceRetina.height))
+                       C64ImageSize(width: viceRetina.width, height: viceRetina.height))
 
         let colodore = C64Renderer.colodore(.default)
         XCTAssertEqual(try colodore.render(image, output: .presentation2x, deviceScale: 2),
@@ -65,10 +65,10 @@ final class PublicRenderingAPITests: XCTestCase {
 
         for renderer in [vice, colodore] {
             XCTAssertThrowsError(try renderer.render(image, deviceScale: 0)) { error in
-                XCTAssertEqual(error as? C64DisplayRendererError, .invalidScale(0))
+                XCTAssertEqual(error as? C64RendererError, .invalidScale(0))
             }
             XCTAssertThrowsError(try renderer.renderedSize(for: .presentation2x, of: image, deviceScale: -1)) { error in
-                XCTAssertEqual(error as? C64DisplayRendererError, .invalidScale(-1))
+                XCTAssertEqual(error as? C64RendererError, .invalidScale(-1))
             }
         }
     }
@@ -77,7 +77,7 @@ final class PublicRenderingAPITests: XCTestCase {
         let image = Self.pattern(width: 16, height: 8)
         XCTAssertNoThrow(try C64Renderer.colodore(.default).render(image, output: .signalRGB))
         XCTAssertThrowsError(try C64Renderer.default.render(image, output: .signalRGB)) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .unsupportedOutput(.signalRGB))
+            XCTAssertEqual(error as? C64RendererError, .unsupportedOutput(.signalRGB))
         }
     }
 
@@ -120,7 +120,7 @@ final class PublicRenderingAPITests: XCTestCase {
                 frames.append(((round + number).isMultiple(of: 2) ? first : second, renderer))
             }
         }
-        var pending: [(buffer: MTLBuffer, size: C64DisplayImageSize, commandBuffer: MTLCommandBuffer)] = []
+        var pending: [(buffer: MTLBuffer, size: C64ImageSize, commandBuffer: MTLCommandBuffer)] = []
         for (image, renderer) in frames {
             let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                                 width: width, height: height)
@@ -172,7 +172,7 @@ final class PublicRenderingAPITests: XCTestCase {
                                               width: image.width / 2, height: image.height)
             XCTAssertThrowsError(try session.encodeRender(image, renderer: renderer, output: .presentation2x,
                                                           into: small, commandBuffer: commandBuffer)) { error in
-                XCTAssertEqual(error as? C64DisplayRendererError, .invalidDestination(expected: expected))
+                XCTAssertEqual(error as? C64RendererError, .invalidDestination(expected: expected))
             }
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
                                                                       width: expected.width, height: expected.height,
@@ -181,23 +181,23 @@ final class PublicRenderingAPITests: XCTestCase {
             let bgra = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
             XCTAssertThrowsError(try session.encodeRender(image, renderer: renderer, output: .presentation2x,
                                                           into: bgra, commandBuffer: commandBuffer)) { error in
-                XCTAssertEqual(error as? C64DisplayRendererError, .invalidDestination(expected: expected))
+                XCTAssertEqual(error as? C64RendererError, .invalidDestination(expected: expected))
             }
             let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                                 width: image.width, height: image.height)
             let other = Self.pattern(width: image.width, height: image.height + 1)
             XCTAssertThrowsError(try session.encodeRender(other, renderer: renderer, output: .presentation2x,
                                                           into: texture, commandBuffer: commandBuffer)) { error in
-                XCTAssertEqual(error as? C64DisplayRendererError,
+                XCTAssertEqual(error as? C64RendererError,
                                .invalidDimensions(width: image.width, height: image.height + 1))
             }
         }
         XCTAssertThrowsError(try metal.makeSession(width: 0, height: 1))
         XCTAssertThrowsError(try C64MetalRenderer(device: nil).makeSession(width: 8, height: 8)) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .backendUnavailable)
+            XCTAssertEqual(error as? C64RendererError, .backendUnavailable)
         }
         XCTAssertThrowsError(try C64MetalRenderer(device: nil).render(image, renderer: .default)) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .backendUnavailable)
+            XCTAssertEqual(error as? C64RendererError, .backendUnavailable)
         }
     }
 
@@ -234,10 +234,10 @@ final class PublicRenderingAPITests: XCTestCase {
         XCTAssertEqual(Array(pixels.rgba[12..<16]), [0, 0, 0, 0])
         XCTAssertEqual(Array(pixels.rgba[0..<4]), [palette[1].r, palette[1].g, palette[1].b, 255])
         XCTAssertThrowsError(try image.pixels(palette: Array(palette.prefix(15)))) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .invalidPaletteCount(15))
+            XCTAssertEqual(error as? C64RendererError, .invalidPaletteCount(15))
         }
         XCTAssertThrowsError(try image.pixels(transparentPixels: [true])) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .invalidIndexCount(expected: 4, actual: 1))
+            XCTAssertEqual(error as? C64RendererError, .invalidIndexCount(expected: 4, actual: 1))
         }
         XCTAssertThrowsError(try C64IndexedImage(width: 1, height: 1, indices: [16]).pixels())
     }
@@ -310,10 +310,10 @@ final class PublicRenderingAPITests: XCTestCase {
                        try C64IndexedPNGEncoder.encode(image, transparentPixels: mask))
         let short = Array(C64Renderer.default.displayPalette.prefix(15))
         XCTAssertThrowsError(try C64IndexedPNGEncoder.encode(image, palette: short)) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .invalidPaletteCount(15))
+            XCTAssertEqual(error as? C64RendererError, .invalidPaletteCount(15))
         }
         XCTAssertThrowsError(try C64IndexedPNGEncoder.encode(image, transparentPixels: mask, palette: short)) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .invalidPaletteCount(15))
+            XCTAssertEqual(error as? C64RendererError, .invalidPaletteCount(15))
         }
     }
 

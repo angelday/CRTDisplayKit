@@ -373,16 +373,16 @@ final class VICERendererTests: XCTestCase {
                                         (.presentation(scale: 4), 1199, 800), (.squarePixels(scale: 2), 640, 400),
                                         (.squarePixels(scale: 3), 960, 600)] {
             let size = try C64VICERenderer.renderedSize(for: output, width: 320, height: 200)
-            XCTAssertEqual(size, C64DisplayImageSize(width: width, height: height), "\(output)")
+            XCTAssertEqual(size, C64ImageSize(width: width, height: height), "\(output)")
             let rendered = try renderer.render(image, output: output)
             XCTAssertEqual(rendered.width, width, "\(output)")
             XCTAssertEqual(rendered.height, height, "\(output)")
         }
         XCTAssertThrowsError(try renderer.render(image, output: .signalRGB)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .unsupportedOutput(.signalRGB))
+            XCTAssertEqual($0 as? C64RendererError, .unsupportedOutput(.signalRGB))
         }
         XCTAssertThrowsError(try renderer.render(image, output: .presentation(scale: 0))) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
+            XCTAssertEqual($0 as? C64RendererError, .invalidScale(0))
         }
         XCTAssertThrowsError(try renderer.renderFrame(C64IndexedImage(width: 2, height: 1, indices: [0, 16])))
     }
@@ -403,7 +403,7 @@ final class VICERendererTests: XCTestCase {
                 let label = "\(output) @\(deviceScale)"
                 let size = try C64VICERenderer.renderedSize(for: output, width: 320, height: 200,
                                                             deviceScale: deviceScale)
-                XCTAssertEqual(size, C64DisplayImageSize(width: width * deviceScale, height: height * deviceScale), label)
+                XCTAssertEqual(size, C64ImageSize(width: width * deviceScale, height: height * deviceScale), label)
                 let rendered = try renderer.render(image, output: output, deviceScale: deviceScale)
                 XCTAssertEqual(rendered.width, size.width, label)
                 XCTAssertEqual(rendered.height, size.height, label)
@@ -437,11 +437,11 @@ final class VICERendererTests: XCTestCase {
         let gray = try XCTUnwrap(C64VICEPresentation.present(frame, in: C64VICEView(width: 600, height: 400, scale: 2)))
         XCTAssertEqual(Array(gray.rgba[(row * 4)..<(row * 4 + 4)]), [128, 128, 128, 255])
         XCTAssertThrowsError(try renderer.render(image, output: .presentation2x, deviceScale: 0)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
+            XCTAssertEqual($0 as? C64RendererError, .invalidScale(0))
         }
         XCTAssertThrowsError(try C64VICERenderer.renderedSize(for: .presentation2x, width: 320, height: 200,
                                                               deviceScale: -1)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(-1))
+            XCTAssertEqual($0 as? C64RendererError, .invalidScale(-1))
         }
     }
 

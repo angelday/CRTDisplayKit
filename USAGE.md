@@ -124,7 +124,7 @@ commandBuffer.present(drawable)
 commandBuffer.commit()
 ```
 
-`C64MetalRenderer` renders both renderers on the GPU with the CPU renderers' results: VICE byte for byte, and Colodore within the tolerances in [Testing](docs/TESTING.md). Creating one compiles both renderers' shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. Construction does not fail; without a device or shaders, rendering throws `C64DisplayRendererError.backendUnavailable`. The default uses the package bundle's shader source; `libraryBundle` can supply a compiled `default.metallib` holding both renderers' kernels, compiled with fast math off to keep VICE exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
+`C64MetalRenderer` renders both renderers on the GPU with the CPU renderers' results: VICE byte for byte, and Colodore within the tolerances in [Testing](docs/TESTING.md). Creating one compiles both renderers' shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. Construction does not fail; without a device or shaders, rendering throws `C64RendererError.backendUnavailable`. The default uses the package bundle's shader source; `libraryBundle` can supply a compiled `default.metallib` holding both renderers' kernels, compiled with fast math off to keep VICE exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
 
 A `C64MetalSession` renders any image of its size, with either renderer and any settings, into a caller's command buffer; an image of another size throws `invalidDimensions`. It keeps its buffers between renders, so keep a session for each image size on screen. The destination must be an `.rgba8Unorm` texture of `renderer.renderedSize(for:of:deviceScale:)`: a drawable of a layer with `framebufferOnly` off, since the render copies into it, or a private texture from `makeTexture(renderer:output:width:height:deviceScale:)` for your own shaders to read. Anything else throws `invalidDestination(expected:)` with the size it needs.
 
@@ -235,7 +235,7 @@ let frame = try renderer.renderFrame(image, settings: C64VICESettings(contrast: 
 | `.presentation3x` | 900x600 | The same frame in a window enlarged to 3x, scaled up with VICE's bicubic filter |
 | `.presentation(scale:)` | `ceil(width * scale * 0.93650794)` by `height * scale` | A window enlarged to that scale |
 | `.squarePixels(scale:)` | `width * scale` by `height * scale` | A window of that size with the aspect off |
-| `.signalRGB` | Unsupported; throws `C64DisplayRendererError.unsupportedOutput` | — |
+| `.signalRGB` | Unsupported; throws `C64RendererError.unsupportedOutput` | — |
 
 `C64Renderer.vice(_:)` and `C64VICERenderer.renderedSize(for:width:height:)` give these sizes. The 3x output is softer than a renderer that draws its scanlines at 3x, as VICE is. The presentation matched VICE's window on an Apple GPU within 1 per channel.
 

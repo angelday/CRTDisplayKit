@@ -87,11 +87,11 @@ public enum C64NativeImageConversion {
     /// changing its bytes. Transparent pixels are zero and the rest opaque, so the bytes are already premultiplied.
     public static func cgImage(from image: C64RenderedImage) throws -> CGImage {
         guard image.width > 0, image.height > 0 else {
-            throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
+            throw C64RendererError.invalidDimensions(width: image.width, height: image.height)
         }
         guard image.rgba.count == image.width * image.height * 4 else {
-            throw C64DisplayRendererError.invalidIndexCount(expected: image.width * image.height * 4,
-                                                            actual: image.rgba.count)
+            throw C64RendererError.invalidIndexCount(expected: image.width * image.height * 4,
+                                                     actual: image.rgba.count)
         }
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let provider = CGDataProvider(data: Data(image.rgba) as CFData),
@@ -100,7 +100,7 @@ public enum C64NativeImageConversion {
                                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                                    provider: provider, decode: nil, shouldInterpolate: false,
                                    intent: .defaultIntent) else {
-            throw C64DisplayRendererError.renderFailed
+            throw C64RendererError.renderFailed
         }
         return result
     }

@@ -110,7 +110,7 @@ final class VICEMetalTests: XCTestCase {
         }
         let image = try image(randomFrame(width: 320, height: 200, seed: 16))
         XCTAssertThrowsError(try renderer.render(image, deviceScale: 0)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
+            XCTAssertEqual($0 as? C64RendererError, .invalidScale(0))
         }
     }
 
@@ -149,7 +149,7 @@ final class VICEMetalTests: XCTestCase {
             commandBuffer.commit()
             commandBuffer.waitUntilCompleted()
             XCTAssertNil(commandBuffer.error)
-            XCTAssertEqual(size, C64DisplayImageSize(width: reference.width, height: reference.height))
+            XCTAssertEqual(size, C64ImageSize(width: reference.width, height: reference.height))
             XCTAssertEqual(try pixels(of: texture), reference.rgba, "\(label) session")
 
             let encodedTexture = try renderer.makeTexture(for: image, output: output, deviceScale: deviceScale)
@@ -219,7 +219,7 @@ final class VICEMetalTests: XCTestCase {
         XCTAssertEqual(try pixels(of: texture), try renderer.render(second).rgba)
 
         XCTAssertThrowsError(try session.update(image: image(randomFrame(width: 384, height: 272, seed: 13)))) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidDimensions(width: 384, height: 272))
+            XCTAssertEqual($0 as? C64RendererError, .invalidDimensions(width: 384, height: 272))
         }
     }
 
@@ -228,25 +228,25 @@ final class VICEMetalTests: XCTestCase {
     func testErrors() throws {
         let image = try image(randomFrame(width: 320, height: 200, seed: 14))
         XCTAssertThrowsError(try renderer.render(image, output: .signalRGB)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .unsupportedOutput(.signalRGB))
+            XCTAssertEqual($0 as? C64RendererError, .unsupportedOutput(.signalRGB))
         }
         XCTAssertThrowsError(try renderer.render(image, output: .presentation(scale: 0))) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidScale(0))
+            XCTAssertEqual($0 as? C64RendererError, .invalidScale(0))
         }
         XCTAssertThrowsError(try VICEMetalRenderer(device: nil).render(image)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .backendUnavailable)
+            XCTAssertEqual($0 as? C64RendererError, .backendUnavailable)
         }
         XCTAssertThrowsError(try VICEMetalRenderer(device: nil).makeSession(for: image)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .backendUnavailable)
+            XCTAssertEqual($0 as? C64RendererError, .backendUnavailable)
         }
         let wrongSize = try renderer.makeTexture(for: image, output: .presentation2x)
         let commandBuffer = try XCTUnwrap(commandQueue.makeCommandBuffer())
         XCTAssertThrowsError(try renderer.encodeRender(image, output: .presentation3x, into: wrongSize,
                                                        commandBuffer: commandBuffer)) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidDestination(expected: C64DisplayImageSize(width: 900, height: 600)))
+            XCTAssertEqual($0 as? C64RendererError, .invalidDestination(expected: C64ImageSize(width: 900, height: 600)))
         }
         XCTAssertThrowsError(try renderer.render(C64IndexedImage(width: 2, height: 2, indices: [0, 1, 2, 16]))) {
-            XCTAssertEqual($0 as? C64DisplayRendererError, .invalidColorIndex(16))
+            XCTAssertEqual($0 as? C64RendererError, .invalidColorIndex(16))
         }
     }
 

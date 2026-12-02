@@ -6,7 +6,7 @@ import Metal
 ///
 /// Creating one compiles both renderers' shaders, so make one for the app, off the main thread if the first frame
 /// must not wait for it, and keep it. Construction does not fail; without a device or shaders, renders throw
-/// `C64DisplayRendererError.backendUnavailable`.
+/// `C64RendererError.backendUnavailable`.
 ///
 /// ```swift
 /// let metal = C64MetalRenderer(device: device)
@@ -33,9 +33,9 @@ public final class C64MetalRenderer: @unchecked Sendable {
     /// A session for images of one size. It keeps that size's buffers across renders.
     public func makeSession(width: Int, height: Int) throws -> C64MetalSession {
         guard width > 0, height > 0 else {
-            throw C64DisplayRendererError.invalidDimensions(width: width, height: height)
+            throw C64RendererError.invalidDimensions(width: width, height: height)
         }
-        guard device != nil else { throw C64DisplayRendererError.backendUnavailable }
+        guard device != nil else { throw C64RendererError.backendUnavailable }
         return C64MetalSession(renderer: self, width: width, height: height)
     }
 
@@ -45,7 +45,7 @@ public final class C64MetalRenderer: @unchecked Sendable {
                             deviceScale: Int = 1) throws -> MTLTexture {
         let size = try renderer.renderedSize(for: output, width: width, height: height, deviceScale: deviceScale)
         guard let device, let texture = MetalTextures.make(device: device, size: size) else {
-            throw C64DisplayRendererError.backendUnavailable
+            throw C64RendererError.backendUnavailable
         }
         return texture
     }
@@ -57,7 +57,7 @@ public final class C64MetalRenderer: @unchecked Sendable {
         case .vice(let settings):
             return try vice.render(image, settings: settings, output: output, deviceScale: deviceScale)
         case .colodore(let settings):
-            guard deviceScale > 0 else { throw C64DisplayRendererError.invalidScale(deviceScale) }
+            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
             return try colodore.render(image, settings: settings, output: output)
         }
     }
@@ -98,17 +98,17 @@ public final class C64MetalSession {
     ///
     /// The texture must be `.rgba8Unorm` with the size `renderer.renderedSize(for:width:height:deviceScale:)`
     /// gives, such as a drawable of a layer with `framebufferOnly` off; anything else throws
-    /// `C64DisplayRendererError.invalidDestination`. The bytes are sRGB-encoded: tag the layer or image sRGB.
+    /// `C64RendererError.invalidDestination`. The bytes are sRGB-encoded: tag the layer or image sRGB.
     @discardableResult
     public func encodeRender(_ image: C64IndexedImage,
                              renderer: C64Renderer,
                              output: C64DisplayOutput = .presentation3x,
                              deviceScale: Int = 1,
                              into texture: MTLTexture,
-                             commandBuffer: MTLCommandBuffer) throws -> C64DisplayImageSize {
+                             commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
         try image.validate()
         guard image.width == width, image.height == height else {
-            throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
+            throw C64RendererError.invalidDimensions(width: image.width, height: image.height)
         }
         switch renderer {
         case .vice(let settings):
@@ -117,7 +117,7 @@ public final class C64MetalSession {
             return try session.encodeRender(indices: image.indices, settings: settings, output: output,
                                             deviceScale: deviceScale, into: texture, commandBuffer: commandBuffer)
         case .colodore(let settings):
-            guard deviceScale > 0 else { throw C64DisplayRendererError.invalidScale(deviceScale) }
+            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
             let session = try colodore ?? self.renderer.makeColodoreSession(for: image)
             colodore = session
             return try session.encodeRender(indices: image.indices, settings: settings, output: output,

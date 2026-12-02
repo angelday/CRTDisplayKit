@@ -62,7 +62,7 @@ func pixels(from texture: MTLTexture, queue: MTLCommandQueue) throws -> [UInt8] 
     return Array(UnsafeBufferPointer(start: pointer, count: byteCount))
 }
 
-func readback(_ texture: MTLTexture, size: C64DisplayImageSize, queue: MTLCommandQueue) throws -> C64RenderedImage {
+func readback(_ texture: MTLTexture, size: C64ImageSize, queue: MTLCommandQueue) throws -> C64RenderedImage {
     C64RenderedImage(width: size.width, height: size.height, rgba: try pixels(from: texture, queue: queue))
 }
 
@@ -120,7 +120,7 @@ func runProbe() throws {
                                                              chipRevision: .vicIIFirst))
     let frames: [(C64IndexedImage, C64Renderer)] = [(image, colodore), (updated, calibrated), (image, vice),
                                                      (updated, .default), (image, colodore)]
-    var pending: [(MTLTexture, C64DisplayImageSize, C64IndexedImage, C64Renderer, MTLCommandBuffer)] = []
+    var pending: [(MTLTexture, C64ImageSize, C64IndexedImage, C64Renderer, MTLCommandBuffer)] = []
     for (frame, renderer) in frames {
         let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                             width: width, height: height)

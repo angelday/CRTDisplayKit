@@ -96,13 +96,13 @@ final class ColodoreGoldenTests: XCTestCase {
 
     func testCoreOutputGeometrySupportsArbitraryExpandedRasters() throws {
         XCTAssertEqual(try C64DisplayOutput.signalRGB.renderedSize(forWidth: 384, height: 272),
-                       C64DisplayImageSize(width: 384, height: 272))
+                       C64ImageSize(width: 384, height: 272))
         XCTAssertEqual(try C64DisplayOutput.presentation2x.renderedSize(forWidth: 384, height: 272),
-                       C64DisplayImageSize(width: 720, height: 543))
+                       C64ImageSize(width: 720, height: 543))
         XCTAssertEqual(try C64DisplayOutput.presentation3x.renderedSize(forWidth: 384, height: 272),
-                       C64DisplayImageSize(width: 1080, height: 814))
+                       C64ImageSize(width: 1080, height: 814))
         XCTAssertEqual(try C64DisplayOutput.squarePixels(scale: 2).renderedSize(forWidth: 384, height: 272),
-                       C64DisplayImageSize(width: 768, height: 544))
+                       C64ImageSize(width: 768, height: 544))
     }
 
     func testDisplayKitDefaultsUseUOnlyDelayWithoutHanoverBars() {
@@ -400,7 +400,7 @@ final class ColodoreGoldenTests: XCTestCase {
 
         let output = C64DisplayOutput.presentation2x
         XCTAssertEqual(try output.renderedSize(for: acceptedImage),
-                       C64DisplayImageSize(width: 30, height: 15))
+                       C64ImageSize(width: 30, height: 15))
 
         let cpuReference = try renderer.render(acceptedImage,
                                                settings: .default,
@@ -458,7 +458,7 @@ final class ColodoreGoldenTests: XCTestCase {
         XCTAssertThrowsError(try renderer.render(image,
                                                  settings: C64ColodoreSettings(scanLines: false),
                                                  output: .signalRGB)) { error in
-            XCTAssertEqual(error as? C64DisplayRendererError, .backendUnavailable)
+            XCTAssertEqual(error as? C64RendererError, .backendUnavailable)
         }
     }
 

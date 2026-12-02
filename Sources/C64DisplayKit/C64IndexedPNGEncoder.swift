@@ -9,7 +9,7 @@ public enum C64IndexedPNGEncoder {
     public static func encode(_ image: C64IndexedImage,
                               palette: [C64RGBColor] = C64ImageImportAnalyzer.canonicalPalette) throws -> Data {
         try image.validate()
-        guard palette.count == 16 else { throw C64DisplayRendererError.invalidPaletteCount(palette.count) }
+        guard palette.count == 16 else { throw C64RendererError.invalidPaletteCount(palette.count) }
 
         let scanlineData = packedIndexedScanlines(width: image.width,
                                                   height: image.height,
@@ -48,10 +48,10 @@ public enum C64IndexedPNGEncoder {
                               transparentPixels: [Bool],
                               palette: [C64RGBColor] = C64ImageImportAnalyzer.canonicalPalette) throws -> Data {
         try image.validate()
-        guard palette.count == 16 else { throw C64DisplayRendererError.invalidPaletteCount(palette.count) }
+        guard palette.count == 16 else { throw C64RendererError.invalidPaletteCount(palette.count) }
         guard transparentPixels.count == image.indices.count else {
-            throw C64DisplayRendererError.invalidIndexCount(expected: image.indices.count,
-                                                            actual: transparentPixels.count)
+            throw C64RendererError.invalidIndexCount(expected: image.indices.count,
+                                                     actual: transparentPixels.count)
         }
         guard transparentPixels.contains(true) else {
             return try encode(image, palette: palette)

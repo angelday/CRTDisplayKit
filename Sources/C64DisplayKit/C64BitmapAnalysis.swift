@@ -102,7 +102,7 @@ public enum C64BitmapAnalyzer {
                                region requestedRegion: C64BitmapAnalysisRegion? = nil) throws -> C64BitmapAnalysis {
         guard image.width > 0, image.height > 0,
               !image.width.multipliedReportingOverflow(by: image.height).overflow else {
-            throw C64DisplayRendererError.invalidDimensions(width: image.width, height: image.height)
+            throw C64RendererError.invalidDimensions(width: image.width, height: image.height)
         }
         try image.validate()
         let region = requestedRegion ?? C64BitmapAnalysisRegion(x: 0, y: 0, width: image.width, height: image.height)

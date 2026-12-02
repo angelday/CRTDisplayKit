@@ -72,7 +72,7 @@ public struct C64ColodoreRenderer {
                                                                 outputSize: renderSpec.size,
                                                                 scalingMode: .manualBilinear,
                                                                 appliesScanlines: renderSpec.allowsScanlines && settings.scanLines) else {
-            throw C64DisplayRendererError.renderFailed
+            throw C64RendererError.renderFailed
         }
 
         return C64RenderedImage(width: rendered.width,

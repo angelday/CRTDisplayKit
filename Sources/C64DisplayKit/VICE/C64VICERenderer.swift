@@ -44,12 +44,12 @@ public struct C64VICERenderer {
     /// The size, in pixels, that `render(_:settings:output:deviceScale:)` produces for an image of the given size:
     /// VICE's window size in points times `deviceScale`.
     public static func renderedSize(for output: C64DisplayOutput, width: Int, height: Int,
-                                    deviceScale: Int = 1) throws -> C64DisplayImageSize {
-        guard width > 0, height > 0 else { throw C64DisplayRendererError.invalidDimensions(width: width, height: height) }
+                                    deviceScale: Int = 1) throws -> C64ImageSize {
+        guard width > 0, height > 0 else { throw C64RendererError.invalidDimensions(width: width, height: height) }
         let presentation = try presentation(for: output, deviceScale: deviceScale)
         let size = C64VICEPresentation.windowSize(textureWidth: 2 * width, textureHeight: 2 * height,
                                                   scale: presentation.scale, aspectMode: presentation.aspectMode)
-        return C64DisplayImageSize(width: size.width * deviceScale, height: size.height * deviceScale)
+        return C64ImageSize(width: size.width * deviceScale, height: size.height * deviceScale)
     }
 
     /// The raster line VICE shows the first row of an image of the given size on.
@@ -58,8 +58,8 @@ public struct C64VICERenderer {
     }
 
     /// VICE's normal-border screen, its default, and the most of a multi-screen image it shows at once by default.
-    public static let normalScreenSize = C64DisplayImageSize(width: VICEFrame.normalScreenSize.width,
-                                                             height: VICEFrame.normalScreenSize.height)
+    public static let normalScreenSize = C64ImageSize(width: VICEFrame.normalScreenSize.width,
+                                                      height: VICEFrame.normalScreenSize.height)
 
     /// Whether VICE could show an image of the given size at once, up to its 408x293 full-border screen. A larger
     /// image is a multi-screen image, of which VICE shows one screen at a time. Rendered whole, any screen-sized part
@@ -75,14 +75,14 @@ public struct C64VICERenderer {
         -> (scale: Int, aspectMode: C64VICEAspectMode, presents: Bool) {
         let presentation: (scale: Int, aspectMode: C64VICEAspectMode)
         switch output {
-        case .signalRGB: throw C64DisplayRendererError.unsupportedOutput(output)
+        case .signalRGB: throw C64RendererError.unsupportedOutput(output)
         case .presentation2x: presentation = (2, .trueAspect)
         case .presentation3x: presentation = (3, .trueAspect)
         case .presentation(let scale): presentation = (scale, .trueAspect)
         case .squarePixels(let scale): presentation = (scale, .off)
         }
-        guard presentation.scale > 0 else { throw C64DisplayRendererError.invalidScale(presentation.scale) }
-        guard deviceScale > 0 else { throw C64DisplayRendererError.invalidScale(deviceScale) }
+        guard presentation.scale > 0 else { throw C64RendererError.invalidScale(presentation.scale) }
+        guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
         let frameItself = presentation.scale == 2 && presentation.aspectMode == .off && deviceScale == 1
         return (presentation.scale, presentation.aspectMode, !frameItself)
     }
