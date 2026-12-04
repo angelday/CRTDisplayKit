@@ -10,6 +10,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   const checks=[],frames=[],elements=[],phaseSourceURLs=[];
   const check=(condition,label)=>{if(!condition)throw Error(label);checks.push(label);};
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const paletteRows=palette=>Array.from(palette,rgb=>Array.from(rgb));
   const bytes=id=>Uint8Array.from(fixtures.find(f=>f.id===id).bytes);
   const raw=(offset=0)=>({width:7,height:5,rgba:Uint8Array.from(Array.from({length:35},(_,i)=>{
     const c=api.CANONICAL_PALETTE[(i*7+offset)%16];return [c.r,c.g,c.b,255];
@@ -117,6 +118,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     }
     pixelView.settings={colodoreBrightness:64,colodoreContrast:87,colodoreSaturation:32,colodoreHanoverBars:true,chipRevision:"vicii-first"};
     expectFrame(pixelView,pixelExpected(canonicalPixels,2,pixelView.settings),"Pixels uses adjusted palette colors at corrected 2x");
+    check(equal(paletteRows(pixelView.displayPalette),paletteOracle.rgbPalette(api.normalizeSettings(toColodore(pixelView.settings)))),
+      "Colodore displayPalette exposes all calibrated colors in index order");
     const adjustedPixels=pixelView.readback();
     pixelView.colodoreScanLines=false;pixelView.colodoreChromaSubsampling=false;pixelView.colodoreDelayLine=false;pixelView.colodoreHanoverBars=false;pixelView.colodoreDelayType="u-only-1084";
     expectFrame(pixelView,adjustedPixels,"Pixels ignores spatial CRT controls while keeping palette adjustments");
@@ -361,6 +364,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       "VICE Pixels palette equals the Swift palette");
     expectFrame(vice,api.renderPixels(strikeforce.indexedImage,{palette,...size}),"VICE Pixels uses VICE's palette at VICE's window size");
     vice.mode="display";await expectVector(vice,vector("strikeforce","presentation3x","6569R1"),"Pixels to Display keeps VICE's geometry and settings",strikeforce.indexedImage);
+    check(equal(paletteRows(vice.displayPalette),paletteRows(palette)),"VICE displayPalette is the calibrated Pixels palette in CRT mode");
+    const snapshot=vice.displayPalette;
+    snapshot[0][0]^=255;
+    check(equal(paletteRows(vice.displayPalette),paletteRows(palette)),"displayPalette snapshots do not change subsequent results");
     const smallURL=resources+"Goldens/strikeforce-canonical-display-input-320x200.png";
     const smallImage=(await api.preparePNG(await (await fetch(smallURL)).blob())).accept().indexedImage;
     const small=create({src:smallURL,renderer:"vice","vice-contrast":"125","vice-saturation":"125","vice-gamma":"2.2"});await small.ready;

@@ -1,5 +1,5 @@
 // Declarative sources, reflected controls, and connection lifecycle for <c64-display>.
-import { createDisplayController } from "./internal/controller.js";
+import { createDisplayController, displayPalette } from "./internal/controller.js";
 import {
   createDecodedRGBAImage,
   prepareImageImport,
@@ -724,6 +724,11 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
 
   get settings() {
     return this.#configuration.settings;
+  }
+
+  get displayPalette() {
+    const { settings, viceSettings } = controllerSettings(this.#configuration.settings);
+    return displayPalette(this.renderer, settings, viceSettings);
   }
 
   set settings(value) {

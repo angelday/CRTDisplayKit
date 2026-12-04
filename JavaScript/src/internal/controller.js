@@ -1,6 +1,7 @@
 // Owns prepared images, rendered frame caches, and the laced playback clock.
 import { normalizeSettings, outputDimensions, DEFAULT_OUTPUT } from "./contract.js";
 import { createColodoreRenderer, renderPixelFrame, renderPixels } from "./renderer.js";
+import { createRGBPalette } from "./colodore-canvas-core.js";
 import { normalizeVICESettings, viceResourceSettings } from "./vice/settings.js";
 import { renderVICEDisplay, viceOutputDimensions } from "./vice/renderer.js";
 import { createVICEPalette } from "./vice/palette.js";
@@ -41,6 +42,12 @@ function validateOutput(value) {
 }
 
 export const RENDERERS = Object.freeze(["colodore", "vice"]);
+
+export function displayPalette(renderer, settings, viceSettings) {
+  return renderer === "vice"
+    ? createVICEPalette(viceResourceSettings(viceSettings, settings.chipRevision))
+    : createRGBPalette(settings);
+}
 
 function validateRenderer(value) {
   if (!RENDERERS.includes(value)) {
@@ -318,7 +325,7 @@ export function createDisplayController(options = {}) {
     const transparentPixels = candidate.values.intent.transparentPixelMask;
     if (next.renderer === "vice") {
       const size = viceOutputDimensions(next.output, image, next.aspectCorrection);
-      const palette = createVICEPalette(viceResourceSettings(next.viceSettings, next.settings.chipRevision));
+      const palette = displayPalette(next.renderer, next.settings, next.viceSettings);
       return renderPixels(image, { palette, ...size, transparentPixels });
     }
     return renderPixelFrame(image, {

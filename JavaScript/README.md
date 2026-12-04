@@ -196,6 +196,7 @@ The attribute table above also defines settable properties. Additional propertie
 |---|---|
 | `image` | Local PNG input or decoded RGBA data. Assigning it clears all source URL attributes; assign `null` to clear the image. |
 | `settings` | Frozen rendering settings. Assignment replaces all rendering settings, restoring omitted fields to defaults. |
+| `displayPalette` | Read-only snapshot of the selected renderer's 16 calibrated sRGB colors in C64 index order. Each color is a `Uint8ClampedArray` of red, green, and blue. |
 | `ready` | Read-only promise resolving to the canvas when the current image has loaded and rendered. |
 | `canvas` | Read-only access to the component's current `HTMLCanvasElement`. The component owns its drawing and dimensions; with VICE in Display mode on a high-density display, it holds device pixels. |
 | `state` | Read-only frozen snapshot containing `status`, `error`, and `display`. |
@@ -211,6 +212,8 @@ picture.settings = {}; // Reset both renderers' settings to defaults.
 ```
 
 `settings` uses the rendering property names from the tables, such as `colodoreScanLines`, `viceTint`, and `chipRevision`, and holds both renderers' settings. It does not include `renderer`, `output`, `mode`, `aspectCorrection`, or playback controls. Changing settings reuses the imported image without fetching or decoding it again.
+
+`displayPalette` is available before an image loads. It returns the colors used by Pixels mode for the current renderer and settings, including while CRT effects are active. Each read returns independent RGB values.
 
 Setting a nonempty `src` clears the phase URLs. Setting a nonempty phase URL clears `src`. Assigning the same URL attributes again does not reload them. Replacing an image cancels the previous pending load; the last successful image remains visible during loading and after a failed replacement.
 

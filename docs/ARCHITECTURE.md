@@ -42,6 +42,8 @@ Both browser modes use the same output choices, `3x` default, and independent `a
 
 VICE defaults to its factory settings, with 125% color and contrast. The component selects VICE, its default, or Colodore with `renderer` and keeps each renderer's settings, named after it, while the other draws; `chipRevision` is shared, selecting VICE's 8565 or 6569R1. The controller holds Colodore's settings and VICE's in its dialog units, converts VICE's to resource integers at render time, and redraws only for changes to the selected renderer's settings and, for VICE's Display frames, the device scale. With VICE, both modes use VICE's window geometry, and Pixels mode uses VICE's CRT-off palette. VICE has no `signal-rgb` output, so that combination is rejected whichever control changes.
 
+The component's `displayPalette` property exposes a snapshot of the selected renderer's calibrated sRGB palette from the same color calculations used in Pixels mode.
+
 ## Canvas Allocation And Readback
 
 Drawing-oriented contexts use `willReadFrequently: false`. Readback-oriented allocation and repeated reads can alter interpolation; original/port comparisons must use matching hints/history. Capture once per render and return owned cached snapshots.
