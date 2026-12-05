@@ -110,11 +110,11 @@
       This gives each color its C64 identity: index 2 is red, index 3 is cyan, and so on.
       The RGB image itself does not record these identities.</li>
     <li>It renders still images and laced artwork using the PAL CRT emulation of <a href="https://vice-emu.sourceforge.io/">VICE</a>
-      or Pepto's <a href="https://www.colodore.com/">Colodore</a> model to approximate the look of C64 graphics on a CRT monitor, with corrected pixel proportions.
+      to approximate the look of C64 graphics on a CRT monitor, with corrected pixel proportions.
       It also handles laced playback automatically.</li>
   </ol>
   <p>This page shows its web component, <code>&lt;c64-display&gt;</code>: one self-contained JavaScript module with no
-    runtime dependencies. The same renderers are available to Mac apps as a Swift package with Metal rendering, and as a
+    runtime dependencies. The same renderer is available to Mac apps as a Swift package with Metal rendering, and as a
     command-line tool.</p>
 
   <h2>How to use</h2>
@@ -366,7 +366,7 @@
   </script>
   <footer>
     <p>C64DisplayKit by <a href="https://jozsefschaffer.com">József Schaffer</a></p>
-    <p>Original display model by <a href="https://www.colodore.com/">Pepto</a></p>
+    <p>CRT emulation reproduces <a href="https://vice-emu.sourceforge.io/">VICE</a> 3.10</p>
   </footer>
 </body>
 

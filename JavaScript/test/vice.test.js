@@ -141,7 +141,7 @@ test("settings reject unknown keys, out-of-range or non-finite values, and non-B
   assert.throws(() => viceResourceSettings(DEFAULT_VICE_SETTINGS, "vicii-other"), RangeError);
 });
 
-test("output sizes follow VICE's window, and VICE has no signal-rgb output", () => {
+test("output sizes follow VICE's window, and other outputs are rejected", () => {
   const standard = { width: 320, height: 200 };
   assert.deepEqual(viceOutputDimensions("2x", standard, true), { width: 600, height: 400 });
   assert.deepEqual(viceOutputDimensions("3x", standard, true), { width: 900, height: 600 });

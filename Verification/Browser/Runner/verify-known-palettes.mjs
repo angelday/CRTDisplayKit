@@ -76,15 +76,9 @@ try {
               require(equal(accepted.indexedImage.indices, indices), name + " every accepted pixel");
               const exported = await api.encodeIndexedPNG(accepted), decoded = await api.decodePNG(exported);
               require(equal(decoded.image.rgba, accepted.canonicalPreview().rgba), name + " indexed PNG round trip");
-              const reference = api.createColodoreRenderer();
-              let frame;
-              try { reference.render({width: prepared.sourceImage.width, height: prepared.sourceImage.height, indices}); frame = reference.readback(); }
-              finally { reference.dispose(); }
-              const canvas = await api.renderColodore(Uint8Array.from(bytes));
-              require(equal(canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, frame.rgba), name + " convenience exact rendered frame");
-              canvas.width = 0; canvas.height = 0;
+              const frame = api.renderVICE({width: prepared.sourceImage.width, height: prepared.sourceImage.height, indices},
+                {settings: api.DEFAULT_VICE_SETTINGS, chipRevision: "vicii-normal", output: "3x", aspectCorrection: true});
               const element = document.createElement("c64-display");
-              element.renderer = "colodore";
               element.image = Uint8Array.from(bytes);
               document.body.append(element);
               try { await element.ready; require(equal(element.readback().rgba, frame.rgba), name + " component exact rendered frame"); }

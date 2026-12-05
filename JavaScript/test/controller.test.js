@@ -9,9 +9,10 @@ test("controller imports are DOM-free and share the same factory", () => {
 });
 test("controller initial options reject invalid settings/mode/timing before allocation", () => {
   for (const [options,code] of [[null,"invalidOptions"],[{unknown:true},"invalidOptions"],
-    [{settings:{brightness:101}},"invalidSettings"],[{output:null},"invalidOutput"],[{mode:"filter"},"invalidMode"],
+    [{settings:{brightness:201}},"invalidSettings"],[{output:null},"invalidOutput"],[{mode:"filter"},"invalidMode"],
     [{aspectCorrection:"false"},"invalidAspectCorrection"],[{playing:1},"invalidPlaying"],[{phaseDurationMilliseconds:0},"invalidPhaseDuration"],
-    [{phaseDurationMilliseconds:Infinity},"invalidPhaseDuration"],[{renderer:"other"},"invalidRenderer"],
-    [{viceSettings:{gamma:5}},"invalidSettings"],[{viceSettings:{model:"8565"}},"invalidSettings"],
-    [{renderer:"vice",output:"signal-rgb"},"unsupportedOutput"]]) assert.throws(()=>createDisplayController(options),failure(code));
+    [{phaseDurationMilliseconds:Infinity},"invalidPhaseDuration"],[{settings:{gamma:5}},"invalidSettings"],
+    [{settings:{model:"8565"}},"invalidSettings"],[{settings:{chipRevision:"vicii-other"}},"invalidSettings"],
+    [{settings:{scanLines:false}},"invalidSettings"],[{output:"signal-rgb"},"invalidOutput"],
+    [{renderer:"vice"},"invalidOptions"],[{viceSettings:{}},"invalidOptions"],[{webgl:"true"},"invalidOptions"]]) assert.throws(()=>createDisplayController(options),failure(code));
 });

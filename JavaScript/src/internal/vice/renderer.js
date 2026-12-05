@@ -1,18 +1,15 @@
 // Renders indexed images the way VICE shows them, as C64VICERenderer does:
 // VICE's double-size CRT frame, presented in VICE's window at 2x or 3x, at
 // one or more device pixels per point.
+import { validateOutput } from "../contract.js";
 import { renderVICEFrame } from "./engine.js";
 import { presentVICEFrame, windowSize } from "./presentation.js";
 import { viceResourceSettings } from "./settings.js";
+import { renderVICEWebGLDisplay } from "./webgl.js";
 
 // VICE renders its CRT only at double size, so it has no output at the source's own size.
 function scaleOf(output) {
-  if (output === "2x") return 2;
-  if (output === "3x") return 3;
-  if (output === "signal-rgb") {
-    throw new RangeError("the VICE renderer has no signal-rgb output");
-  }
-  throw new RangeError(`unsupported Canvas output: ${output}`);
+  return validateOutput(output) === "2x" ? 2 : 3;
 }
 
 // VICE's window size for an image: 2x is the window VICE opens with at double size (600x400 for 320x200) and 3x
@@ -27,6 +24,18 @@ export function renderVICE(image, { settings, chipRevision, output, aspectCorrec
   const scale = scaleOf(output);
   const frame = renderVICEFrame(image, viceResourceSettings(settings, chipRevision));
   return presentVICEFrame(frame, scale, aspectCorrection ? "true" : "off", deviceScale);
+}
+
+// Display mode's VICE frame drawn with WebGL, when the page has it: the window renderVICEDisplay gives, whose
+// device.draw(context) draws its device pixels into a canvas of device.width x device.height and returns whether
+// WebGL drew them, and whose rgba is rendered on the CPU when first read. Null without WebGL.
+export function renderVICEAcceleratedDisplay(image, { settings, chipRevision, output, aspectCorrection, deviceScale }) {
+  return renderVICEWebGLDisplay(image, {
+    settings: viceResourceSettings(settings, chipRevision),
+    scale: scaleOf(output),
+    aspectMode: aspectCorrection ? "true" : "off",
+    deviceScale,
+  });
 }
 
 // Display mode's VICE frame: width, height and rgba are VICE's window at one pixel per point, which readback and

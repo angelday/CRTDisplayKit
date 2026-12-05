@@ -11,11 +11,11 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const {version} = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const banner = new RegExp(`^// C64DisplayKit ${version.replaceAll(".", "\\.")}( \\([0-9a-f]+(, modified)?\\))?$`);
 
-test("the module bundle names its version and commit on its first line, then credits both renderers", async () => {
+test("the module bundle names its version and commit on its first line, then credits VICE", async () => {
   const lines = (await readFile(new URL("../dist/c64-display.js", import.meta.url), "utf8")).split("\n");
   assert.match(lines[0], banner);
-  assert.match(lines[1], /^\/\/ Renderer based on Pepto's VIC-II display model/);
-  assert.match(lines[2], /^\/\/ Renderer reproducing VICE 3\.10's VIC-II PAL CRT emulation, https:\/\/vice-emu\.sourceforge\.io\/$/);
+  assert.match(lines[1], /^\/\/ Renderer reproducing VICE 3\.10's VIC-II PAL CRT emulation, https:\/\/vice-emu\.sourceforge\.io\/$/);
+  assert.doesNotMatch(lines[2], /^\/\/ /);
 });
 
 test("a classic-script bundle registers the element and reports the package version", async () => {

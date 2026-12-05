@@ -7,7 +7,7 @@
 // Every bundle starts with a banner. Its first line names the package version
 // and the commit it was built from, marked "modified" when the bundled sources
 // had uncommitted changes, so a copy can always be traced back to its source.
-// The Colodore and VICE credits follow it.
+// The VICE credit follows it.
 import {build} from "esbuild";
 import {execFileSync} from "node:child_process";
 import {readFile} from "node:fs/promises";
@@ -28,9 +28,9 @@ for (const argument of process.argv.slice(2)) {
 }
 
 const {version} = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-// Each renderer's credit is the first paragraph of its main module.
+// The renderer's credit is the first paragraph of its main module.
 const credit = async path => (await readFile(new URL(path, import.meta.url), "utf8")).split("\n\n", 1)[0];
-const credits = [await credit("../src/internal/colodore-canvas-core.js"), await credit("../src/internal/vice/engine.js")].join("\n");
+const credits = await credit("../src/internal/vice/engine.js");
 
 await build({
   absWorkingDir: root,

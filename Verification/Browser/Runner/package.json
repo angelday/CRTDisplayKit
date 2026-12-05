@@ -5,8 +5,7 @@
   "type": "module",
   "license": "GPL-2.0-or-later",
   "scripts": {
-    "install:browsers": "playwright install chromium webkit",
-    "verify": "node run.mjs"
+    "install:browsers": "playwright install chromium webkit"
   },
   "devDependencies": {
     "playwright": "1.62.1"

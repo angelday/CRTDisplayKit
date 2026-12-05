@@ -6,7 +6,7 @@ C64DisplayKit shows Commodore 64 artwork the way a PAL CRT shows it. It maps a p
 PNG → C64 indices → VICE or Colodore → screen, PNG, or PRG
 ```
 
-The same renderers, palettes, and golden tests serve three ways in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, and a self-contained `<c64-display>` web component. VICE is the default renderer, and its output is the same bytes on the CPU, in Metal, and in the browser.
+The same palettes and golden tests serve three ways in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, and a self-contained `<c64-display>` web component. The Swift package and the tool offer both renderers, with VICE the default; the web component draws only with VICE. VICE's output is the same bytes on the CPU, in Metal, and in the browser.
 
 ## Swift
 
@@ -50,7 +50,7 @@ Without `--render`, the tool writes the indexed PNG. It renders with Colodore un
 </script>
 ```
 
-The component loads, maps, renders, and plays laced pairs by itself. To build it and see [the example page](Examples/index.html), run from the repository root:
+The component loads, maps, renders, and plays laced pairs by itself. Add the `inspector` attribute to give an artwork its own interactive display controls. To build it and see [the example page](Examples/index.html), run from the repository root:
 
 ```sh
 npm ci --prefix JavaScript
@@ -96,7 +96,7 @@ Presentation corrects C64 pixel proportions; VICE follows its own window sizes. 
 
 C64DisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and golden tests, so they are released together under one number, currently `0.3.0`. It is declared twice, as `C64DisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `c64displaykit --version` prints it, and the browser component reports it as `customElements.get("c64-display").version`.
 
-Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// C64DisplayKit 0.3.0 (3f6a7f7)`, then the Colodore and VICE credits. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
+Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// C64DisplayKit 0.3.0 (3f6a7f7)`, then the VICE credit. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
 
 Change both declarations together. Before 1.0, a change that consumers must adapt to raises the minor version, and anything else raises the patch version. Releases are tagged `v<version>`.
 
@@ -115,4 +115,4 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license, and the project license does not cover that page; see [JavaScript license notes](JavaScript/README.md#license). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/C64DisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. [Testing](docs/TESTING.md#browser-compatibility) records the known Chromium difference from historical captures.
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The Colodore renderer's display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license, and the project license does not cover that page or [its archived copy](ReferenceFixtures/Colodore/README.md), which is excluded from the browser component. The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/C64DisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases.

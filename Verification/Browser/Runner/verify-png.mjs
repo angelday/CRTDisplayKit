@@ -40,7 +40,7 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
           require(metadata.paletteEntryCount===(accepted.hasTransparency?17:16),`export transparency shape ${fixture.id}`);
           const reopened=await api.decodePNG(exported);require(equal(Array.from(reopened.image.rgba),preview),`indexed PNG decoded pixels ${fixture.id}`);
           require(reopened.image.width===prepared.sourceImage.width&&reopened.image.height===prepared.sourceImage.height,`original dimensions ${fixture.id}`);
-          const renderer=api.createColodoreRenderer();try{renderer.render(accepted.indexedImage,{output:"signal-rgb"});const frame=renderer.readback(),blob=await api.encodeRenderedPNG(frame),back=await api.decodePNG(blob);require(equal(Array.from(back.image.rgba),Array.from(frame.rgba)),`rendered export pixels ${fixture.id}`);}finally{renderer.dispose();}
+          {const frame=api.renderVICE(accepted.indexedImage,{settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"2x",aspectCorrection:true}),blob=await api.encodeRenderedPNG(frame),back=await api.decodePNG(blob);require(equal(Array.from(back.image.rgba),Array.from(frame.rgba)),`rendered export pixels ${fixture.id}`);}
           require(active.size===before,`URL cleanup ${fixture.id}`);
         }
         require(observations.filter(x=>x.status==="accepted").length===9,"nine valid PNGs accepted");
@@ -56,7 +56,7 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
         require(fullReads===0,"oversized Blob never read fully");
         // Odd widths and clear samples export correctly with the uncompressed fallback.
         const compression=globalThis.CompressionStream;globalThis.CompressionStream=undefined;
-        try{const blob=await api.encodeIndexedPNG({width:3,height:2,indices:Uint8Array.of(2,1,6,7,8,9)},{transparentPixels:Uint8Array.of(0,1,0,0,0,1)}),back=await api.decodePNG(blob);require(equal(Array.from(back.image.rgba),[129,51,56,255,0,0,0,0,46,44,155,255,237,241,113,255,142,80,41,255,0,0,0,0]),"stored fallback and odd-row alpha pixels");}finally{globalThis.CompressionStream=compression;}
+        try{const blob=await api.encodeIndexedPNG({width:3,height:2,indices:Uint8Array.of(2,1,6,7,8,9)},{transparentPixels:Uint8Array.of(0,1,0,0,0,1)}),back=await api.decodePNG(blob);const opaque=index=>{const c=api.CANONICAL_PALETTE[index];return [c.r,c.g,c.b,255];};require(equal(Array.from(back.image.rgba),[...opaque(2),0,0,0,0,...opaque(6),...opaque(7),...opaque(8),0,0,0,0]),"stored fallback and odd-row alpha pixels");}finally{globalThis.CompressionStream=compression;}
         require(active.size===0,"all temporary decode URLs released");
       }finally{URL.createObjectURL=create;URL.revokeObjectURL=revoke;}
       return {status:"passed",checks,observations,nativeDifferences};

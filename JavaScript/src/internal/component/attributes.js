@@ -1,20 +1,11 @@
 // Attribute/property names and parsing rules shared by markup and typed setters.
-import { DEFAULT_OUTPUT, outputDimensions } from "../contract.js";
+import { DEFAULT_OUTPUT, validateOutput } from "../contract.js";
 import { C64ImportError } from "../import.js";
-import { RENDERERS } from "../controller.js";
 import { DEFAULT_COMPONENT_SETTINGS, normalizeComponentSettings } from "./settings.js";
 
-// Each renderer's settings carry its name; the chip revision is shared.
+// VICE's settings carry its name, as in its settings dialog; the chip revision selects its VIC-II model.
 export const SETTING_ATTRIBUTES = Object.freeze({
   "chip-revision": "chipRevision",
-  "colodore-brightness": "colodoreBrightness",
-  "colodore-contrast": "colodoreContrast",
-  "colodore-saturation": "colodoreSaturation",
-  "colodore-scanlines": "colodoreScanLines",
-  "colodore-hanover-bars": "colodoreHanoverBars",
-  "colodore-chroma-subsampling": "colodoreChromaSubsampling",
-  "colodore-delay-line": "colodoreDelayLine",
-  "colodore-delay-type": "colodoreDelayType",
   "vice-brightness": "viceBrightness",
   "vice-contrast": "viceContrast",
   "vice-saturation": "viceSaturation",
@@ -26,7 +17,6 @@ export const SETTING_ATTRIBUTES = Object.freeze({
   "vice-u-only-delay-line": "viceUOnlyDelayLine",
 });
 export const CONTROL_ATTRIBUTES = Object.freeze({
-  renderer: "renderer",
   output: "output",
   mode: "mode",
   "aspect-correction": "aspectCorrection",
@@ -34,7 +24,6 @@ export const CONTROL_ATTRIBUTES = Object.freeze({
   "phase-duration": "phaseDurationMilliseconds",
 });
 export const CONTROL_DEFAULTS = Object.freeze({
-  renderer: "vice",
   output: DEFAULT_OUTPUT,
   mode: "display",
   aspectCorrection: true,
@@ -86,10 +75,8 @@ export function parseAttribute(name, value) {
     }
     if (SETTING_ATTRIBUTES[name]) {
       normalizeComponentSettings({ [property]: parsed });
-    } else if (property === "renderer" && !RENDERERS.includes(parsed)) {
-      throw Error("invalid renderer");
     } else if (property === "output") {
-      outputDimensions(parsed, { width: 1, height: 1 });
+      validateOutput(parsed);
     } else if (property === "mode" && !["pixels", "display"].includes(parsed)) {
       throw Error("invalid mode");
     } else if (

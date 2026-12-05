@@ -41,7 +41,7 @@ command(process.execPath, ["--input-type=module", "-e", `
   assert.equal(typeof document, 'undefined');
   assert.deepEqual(Object.keys(component), ['C64DisplayElement', 'registerC64Display']);
   assert.equal(component.C64DisplayElement, null);
-  for (const entry of ['component', 'contract', 'import', 'png', 'convenience', 'controller', 'src/component.js']) {
+  for (const entry of ['component', 'contract', 'import', 'png', 'pixels', 'controller', 'src/component.js']) {
     await assert.rejects(import('@c64displaykit/canvas/' + entry), {code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'});
   }
 `], consumer);
@@ -54,7 +54,6 @@ function serve(library, examples) {
       let file;
       if (path === "/JavaScript/dist/c64-display.js") file = resolve(library, "dist/c64-display.js");
       else if (path.startsWith("/JavaScript/src/internal/") || path === "/JavaScript/test/api.js") file = resolve(root, path.slice(1));
-      else if (path === "/Verification/Browser/comparison-support.js") file = resolve(root, path.slice(1));
       else if (path === "/Examples/" || path === "/Examples/index.html") file = resolve(examples, "index.html");
       else if (assets.some(name => path === "/Examples/" + name)) file = resolve(examples, path.slice("/Examples/".length));
       else throw Error("unavailable");
@@ -210,7 +209,8 @@ try {
                 });
                 try {
                   const deviceScale = devicePixelRatio > 1 ? Math.round(devicePixelRatio) : 1;
-                  reference.render(prepared.accept().indexedImage, {settings: api.controllerSettings(element.settings).viceSettings, output: "3x", deviceScale});
+                  const settings = api.controllerSettings(element.settings);
+                  reference.render(prepared.accept().indexedImage, {settings, chipRevision: settings.chipRevision, output: "3x", deviceScale});
                   const expected = reference.readback();
                   const actual = element.canvas.getContext("2d").getImageData(0, 0, expected.width, expected.height).data;
                   if (actual.some((value, i) => value !== expected.rgba[i])) throw Error(key + " adjusted output differs from direct rendering");
@@ -298,8 +298,10 @@ try {
                 phases.push({phase, width: expected[phase].width, height: expected[phase].height, sha256});
               }
               if (phases[0].sha256 === phases[1].sha256) throw Error("Laced phases are identical");
-              const {pixelPreview} = await import("/Verification/Browser/comparison-support.js");
-              const intent = pixelPreview(accepted.intent.canonicalPreview(), 2, api.createVICEPalette(api.viceResourceSettings(api.DEFAULT_VICE_SETTINGS, "vicii-normal")), false);
+              const intent = api.renderPixels(accepted.intent.indexedImage, {
+                palette: api.createVICEPalette(api.viceResourceSettings(api.DEFAULT_VICE_SETTINGS, "vicii-normal")),
+                ...api.viceOutputDimensions("2x", accepted.intent.indexedImage, false),
+                transparentPixels: accepted.intent.transparentPixelMask});
               const intentHash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", intent.rgba))].map(value => value.toString(16).padStart(2, "0")).join("");
               return {evenColumnPhase: accepted.evenColumnPhase, phases, intent: {width: intent.width, height: intent.height, sha256: intentHash}};
             }, phaseImages);

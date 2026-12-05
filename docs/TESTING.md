@@ -73,45 +73,18 @@ node Verification/Browser/Runner/node_modules/playwright/cli.js install chromium
 
 Keep that browser-storage environment for all runners below. Playwright and esbuild are pinned development tools; runtime code has no npm dependencies. The Node suite builds the component, checks that former package subpaths are unavailable, and checks that both bundle formats carry the package version in their banner and on the registered element. Checks use full headless Chromium and Playwright WebKit at device pixel ratios 1 and 2. WebKit automation does not establish shipping Safari behavior.
 
-## Canvas Source And Historical Checks
-
-```sh
-node Verification/Browser/Runner/run.mjs /tmp/c64displaykit-browser-verification
-node Verification/Browser/Runner/check-summary.mjs /tmp/c64displaykit-browser-verification/summary.json source
-node Verification/Browser/Runner/check-summary.mjs /tmp/c64displaykit-browser-verification/summary.json
-```
-
-Full acceptance requires exact original/public/lifecycle parity plus historical limits. `run.mjs <report-directory> --source-only` selects the smaller source gate while retaining historical measurements. An optional `chromium`/`webkit` argument records incomplete engine coverage. Runners manage loopback servers, block external page requests, and retain engine/allocation/difference evidence.
-
-For diagnostics, `node Verification/Browser/serve.mjs /tmp/c64displaykit-canvas-report.json 8765` serves `Verification/Browser/core.html` (core) and `renderer.html` (public API). `?mode=cpu`/`?mode=drawing` applies identical allocation hints to port/original. Validate with `node Verification/Browser/check-report.mjs /tmp/c64displaykit-canvas-report.json`; stop the server afterward.
-
-## Browser Compatibility
-
-The October 9, 2026 reference used Chromium 151.0.7922.34 and WebKit 26.5 at both densities. Source parity was exact; WebKit historical output was exact. Four Chromium source/public → historical pairs exceeded the unchanged max limit by one level:
-
-| Historical pair | Max RGB | Mean RGB |
-|---|---:|---:|
-| Strikeforce signal | 5 | 0.084052 |
-| Strikeforce 900x598 | 5 | 0.087984 |
-| Deus Ex Machina Intro signal | 5 | 0.437984 |
-| Deus Ex Machina Intro 900x598 | 5 | 0.424252 |
-
-Historical limits remain max <= 4, mean <= 0.600, and exact alpha. Chroma Stress passed. The unchanged original produced the same Chromium differences: this accepted engine limitation still makes the strict historical gate fail. It does not cover new/larger differences, mean/alpha failures, new fixtures/settings, or source-parity regressions. [Architecture](ARCHITECTURE.md#canvas-allocation-and-readback) explains allocation/readback sensitivity.
-
 ## Browser Integration Runners
 
 Run `node Verification/Browser/Runner/<runner> /tmp/<report-directory>` with the configured browser-storage environment. Component and palette runners compare source with the installed single-module package; the example runner compares the local build with the installed bundle and verifies that the page loads no source modules. All runners clean up their servers and browsers. Lower-layer runners exercise internal implementation code in the checkout; those modules are no longer public package entries.
 
 | Runner | Coverage |
 |---|---|
-| `verify-geometry.mjs` | Corrected/square geometry against the original renderer, variable/odd/degenerate sizes, and oversized-output preservation |
 | `verify-import-core.mjs` | Internal native/browser data parity, ownership, mappings, errors |
 | `verify-png.mjs` | Preflight/actual decoding, alpha, export, cancellation cleanup |
-| `verify-convenience.mjs` | Internal image → Canvas helper, supplied output, cancellation, snapshots |
-| `verify-controller.mjs` | Settings/replacement, cached phases/timing, Pixels palette controls against the original generator, shared aspect correction, nearest-neighbor previews, scaling/defaults, rendered/indexed export geometry, limit preservation, disposal |
-| `verify-component.mjs` | Registration/SSR, still/phase URLs, alignment, attributes/events, `2x`/`3x` scaling, shared aspect correction, mode-switch geometry, and default reset in both modes, PNG geometry, HTTP/CORS, accessibility, connection/adoption, with `renderer="colodore"` selected for those Colodore comparisons; with the default VICE renderer, Strikeforce frames at 384x272 and 320x200 against the hashes in `renderer-vectors.json`, at DPR 2 a canvas of device pixels that equals the pinned device-scale outputs at the frame's CSS size while readback keeps one pixel per CSS pixel, a simulated device pixel ratio change, settings attributes in dialog units, the Pixels palette and geometry, renderer switches that keep each renderer's settings, the rejected `signal-rgb` combination, and laced phases and intent |
+| `verify-controller.mjs` | Settings/replacement, cached frames and phases/timing, Pixels palette controls against VICE's CRT-off palette, shared aspect correction, nearest-neighbor previews, scaling/defaults, rendered/indexed export geometry, VICE window sizes over the canvas limits rejected with the previous frame kept, tick failures, disposal |
+| `verify-component.mjs` | Registration/SSR, inspector opt-in and focus, settings isolation across multiple images, Original and CRT views, desktop filename controls and compact layout, still/phase URLs, alignment, attributes/events, `2x`/`3x` scaling, shared aspect correction, mode-switch geometry, and default reset in both modes, PNG geometry, HTTP/CORS, accessibility, connection/adoption, former `renderer` and Colodore attributes ignored and Colodore settings and `signal-rgb` rejected; Strikeforce frames at 384x272 and 320x200 against the hashes in `renderer-vectors.json`, at DPR 2 a canvas of device pixels that equals the pinned device-scale outputs at the frame's CSS size while readback keeps one pixel per CSS pixel, a simulated device pixel ratio change, settings attributes in dialog units, the Pixels palette and geometry, a default display palette equal to the canonical palette, the source palette's colors and unused indices for canonical, off-canonical, and laced sources, and laced phases and intent; the WebGL check's output against the CPU's, which fails the run on any difference although the component would fall back to the CPU, `state.display.accelerated` for Display and Pixels, `frameSize` against readback, and six settings variants, most at their range ends, on both chips at `2x` and `3x` with and without aspect correction, each canvas equal to the CPU's device pixels |
 | `verify-example.mjs` | Palette comparison rows with input/default VICE CRT rendering and static palette swatches at 2x, inline RGB inputs, exact 2x/3x still and phase/intent outputs, with VICE's canvases in device pixels at DPR 2, three aligned sliders/glyphs/reset, checkout/installed parity, code aligned with each output image's top on the right on desktop and stacked on mobile |
-| `verify-known-palettes.mjs` | Confirmed PNG indices, round trips, internal reference/component frames |
+| `verify-known-palettes.mjs` | Confirmed PNG indices, round trips, internal VICE/component frames |
 
 Palette data tests independently check upstream hashes/index order. Swift exhausts all nonempty subsets; Node checks full palettes, singletons, every pair, missing-color subsets, and reversed order. Monochrome subsets containing collided identities must reject recognition. PNG runners retain decoder differences; raw core parity uses identical bytes. Odd/one-column/one-row geometry is a project extension. The component CORS test permits only its scoped expected WebKit diagnostic; other page errors fail.
 

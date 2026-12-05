@@ -101,10 +101,39 @@ function taps(coordinates, texels) {
   return { index, weight };
 }
 
-const UNIT = Float32Array.from({ length: 256 }, (_, v) => f(v / 255));
+// Byte values as float32 units, the inputs to the bicubic filter.
+export const UNIT = Float32Array.from({ length: 256 }, (_, v) => f(v / 255));
 
 function toByte(value) {
   return Math.round(f(255 * Math.min(1, Math.max(0, value))));
+}
+
+// Scale 2 with aspect off at one pixel per point shows the frame itself, unfiltered.
+export function isUnfiltered(scale, aspectMode, deviceScale) {
+  if (!Number.isSafeInteger(deviceScale) || deviceScale < 1) {
+    throw new RangeError(`invalid device scale: ${deviceScale}`);
+  }
+  return scale === 2 && aspectMode === "off" && deviceScale === 1;
+}
+
+// The presentation of a frame of frame.width x frame.height texels: the output's size in device pixels, the columns
+// and rows the image covers, and the four texels and weights each of those columns and rows samples. The CPU
+// presentation and the WebGL one share them, so both filter with the same float32 values.
+export function presentationTaps(frame, scale, aspectMode, deviceScale = 1) {
+  const view = windowSize(frame.width, frame.height, scale, aspectMode);
+  const g = geometry(frame.width, frame.height, view.width, view.height, aspectMode, deviceScale);
+  const { columns, rows } = g;
+  const empty = columns.count === 0 || rows.count === 0;
+  return {
+    width: g.width,
+    height: g.height,
+    columns,
+    rows,
+    columnTaps: empty
+      ? null
+      : taps(Array.from({ length: columns.count }, (_, i) => g.textureX(columns.first + i)), frame.width),
+    rowTaps: empty ? null : taps(Array.from({ length: rows.count }, (_, i) => g.textureY(rows.first + i)), frame.height),
+  };
 }
 
 // Presents a double-size frame as VICE's window shows it at an output scale on a display with deviceScale device
@@ -115,23 +144,15 @@ function toByte(value) {
 // can fall outside the image, where VICE shows its window background. They are transparent here, as in the Swift
 // renderers, so the page's background shows there; every other pixel is opaque.
 export function presentVICEFrame(frame, scale, aspectMode, deviceScale = 1) {
-  if (!Number.isSafeInteger(deviceScale) || deviceScale < 1) {
-    throw new RangeError(`invalid device scale: ${deviceScale}`);
-  }
-  if (scale === 2 && aspectMode === "off" && deviceScale === 1) {
+  if (isUnfiltered(scale, aspectMode, deviceScale)) {
     return frame;
   }
-  const view = windowSize(frame.width, frame.height, scale, aspectMode);
-  const g = geometry(frame.width, frame.height, view.width, view.height, aspectMode, deviceScale);
-  const { width, height } = g;
+  const { width, height, columns, rows, columnTaps, rowTaps } = presentationTaps(frame, scale, aspectMode, deviceScale);
   // Transparent until the image's pixels are written.
   const rgba = new Uint8ClampedArray(width * height * 4);
-  const { columns, rows } = g;
   if (columns.count === 0 || rows.count === 0) {
     return { width, height, rgba };
   }
-  const columnTaps = taps(Array.from({ length: columns.count }, (_, i) => g.textureX(columns.first + i)), frame.width);
-  const rowTaps = taps(Array.from({ length: rows.count }, (_, i) => g.textureY(rows.first + i)), frame.height);
   const imageWidth = columns.count;
   const source = frame.rgba;
 

@@ -8,6 +8,7 @@ import {
   C64ImportError,
 } from "./internal/import.js";
 import { preparePNG } from "./internal/png.js";
+import { createDisplayInspector } from "./internal/component/inspector.js";
 import {
   normalizeComponentSettings,
   controllerSettings,
@@ -72,7 +73,9 @@ function snapshotInput(value) {
 }
 
 class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
-  static [REGISTRATION] = 1;
+  // The element's contract: another build registers over it only with the same number. 2 removed the renderer
+  // choice and Colodore's settings.
+  static [REGISTRATION] = 2;
   /** The C64DisplayKit version this component was built from. */
   static version = VERSION;
   static observedAttributes = [
@@ -81,6 +84,8 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     "src-b",
     "even-column-phase",
     "alt",
+    "inspector",
+    "original-view",
     ...Object.keys(ATTRIBUTE_PROPERTIES),
   ];
   #canvas;
@@ -102,6 +107,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   #phaseRole = "auto";
   #sizeStyle;
   #resolution = null;
+  #inspector = null;
 
   constructor() {
     super();
@@ -149,6 +155,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#watchResolution();
     this.#ensureController();
     this.#updateAccessibleLabel();
+    this.#updateInspector();
     if (this.#source) {
       if (this.#readiness.settled) {
         this.#beginSourceChange();
@@ -199,7 +206,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#controller = createDisplayController({
       canvas: this.#canvas,
       ...controls,
-      ...controllerSettings(settings),
+      settings: controllerSettings(settings),
       deviceScale: this.#deviceScale(),
     });
     this.#controller.addEventListener("render", this.#onRender);
@@ -256,6 +263,8 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
 
   #disconnect() {
     this.#connected = false;
+    this.#inspector?.disconnect();
+    this.#inspector = null;
     this.#unwatchResolution();
     this.#sourceRevision++;
     this.#sourceAbort?.abort();
@@ -279,6 +288,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#hasRenderedImage = true;
     this.#canvas.hidden = false;
     this.#updateIntrinsicSize();
+    if (event.detail.reason !== "phase") this.#inspector?.update();
     this.#emitEvent("render", {
       reason: event.detail.reason,
       canvas: this.#canvas,
@@ -311,6 +321,20 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       this.#canvas.removeAttribute("aria-hidden");
       this.#canvas.setAttribute("aria-label", label ?? "C64 artwork");
     }
+    this.#inspector?.update();
+  }
+
+  #updateInspector() {
+    if (!this.#connected || !this.ownerDocument.defaultView) return;
+    if (this.hasAttribute("inspector")) {
+      this.#inspector ??= createDisplayInspector(this, this.#canvas, {
+        sourceSize: () => this.#controller?.sourceSize,
+        localFileName: () => this.#source?.kind === "image" ? this.#source.value?.name : "",
+      });
+    } else {
+      this.#inspector?.disconnect();
+      this.#inspector = null;
+    }
   }
 
   #updateStatus(status) {
@@ -325,6 +349,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#statusText.textContent = messages[status] ?? "";
     this.#statusBox.hidden = status === "ready" || status === "disconnected";
     this.#canvas.hidden = !this.#hasRenderedImage;
+    this.#inspector?.update();
   }
 
   #reportError(error) {
@@ -549,14 +574,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     try {
       if (this.#controller) {
         if (Object.values(SETTING_ATTRIBUTES).includes(property)) {
-          const { settings, viceSettings } = controllerSettings({ [property]: value });
-          if (Object.keys(settings).length) {
-            this.#controller.updateSettings(settings);
-          } else {
-            this.#controller.updateVICESettings(viceSettings);
-          }
-        } else if (property === "renderer") {
-          this.#controller.setRenderer(value);
+          this.#controller.updateSettings(controllerSettings({ [property]: value }));
         } else if (property === "output") {
           this.#controller.setOutput(value);
         } else if (property === "mode") {
@@ -585,6 +603,14 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
     if (name === "alt") {
       this.#updateAccessibleLabel();
+      return;
+    }
+    if (name === "inspector") {
+      this.#updateInspector();
+      return;
+    }
+    if (name === "original-view") {
+      this.#inspector?.update();
       return;
     }
     if (["src", "src-a", "src-b"].includes(name)) {
@@ -726,11 +752,6 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     return this.#configuration.settings;
   }
 
-  get displayPalette() {
-    const { settings, viceSettings } = controllerSettings(this.#configuration.settings);
-    return displayPalette(this.renderer, settings, viceSettings);
-  }
-
   set settings(value) {
     let next;
     try {
@@ -756,6 +777,21 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     if (this.#status === "error" && this.#hasRenderedImage) {
       this.#updateStatus("ready");
     }
+  }
+
+  get displayPalette() {
+    return displayPalette(controllerSettings(this.#configuration.settings));
+  }
+
+  // The visible frame's size in CSS pixels, the size readback reports, without reading its pixels.
+  get frameSize() {
+    const size = this.#hasRenderedImage ? this.#controller?.frameSize : null;
+    return size ? Object.freeze({ width: size.width, height: size.height }) : null;
+  }
+
+  // The visible image's own colors in C64 index order, null where it does not use an index.
+  get sourcePalette() {
+    return this.#hasRenderedImage ? (this.#controller?.sourcePalette ?? null) : null;
   }
 
   #requireController() {
@@ -829,7 +865,7 @@ export function registerC64Display() {
   }
   const existing = customElements.get(TAG);
   if (existing) {
-    if (existing[REGISTRATION] !== 1) {
+    if (existing[REGISTRATION] !== DisplayElement[REGISTRATION]) {
       throw componentError("registrationConflict", { name: TAG });
     }
     return existing;

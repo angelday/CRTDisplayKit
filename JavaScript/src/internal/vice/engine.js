@@ -131,8 +131,8 @@ export function toneCurve(s) {
   return { g, shade };
 }
 
-// Values derived from one settings change; settings are VICE resource integers.
-function makeTables(s) {
+// Values derived from one settings change; settings are VICE resource integers. The WebGL renderer uploads them.
+export function makeTables(s) {
   const chromaScale = f(f(s.saturation * F("0.256")) * F("1.75"));
   const tint = truncated(f(f(s.tint * F("0.025")) - 25));
   const ws = Math.trunc((64 * s.blur) / 1000) | 0;
