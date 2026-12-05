@@ -154,7 +154,7 @@ private func run(_ command: RenderCommand) throws {
 }
 
 private func runPalette(_ command: PaletteCommand) throws {
-    let palette = command.settings.displayPalette()
+    let palette = command.renderer.displayPalette
     let swatchWidth = 16
     let swatchHeight = 20
     var rgba = [UInt8](repeating: 0, count: palette.count * swatchWidth * swatchHeight * 4)
@@ -349,9 +349,11 @@ private func runPRG(_ command: PRGCommand) throws {
     print(report.reason)
 }
 
+/// Writes a renderer's display palette. Colodore, the default, takes its calibration flags; VICE takes its settings
+/// from a VICE configuration and `--vicii-model`, as `--render` does.
 private struct PaletteCommand {
     let outputURL: URL
-    let settings: C64ColodoreSettings
+    let renderer: C64Renderer
 
     init(arguments: [String]) throws {
         guard let outputPath = arguments.first else {
@@ -362,11 +364,22 @@ private struct PaletteCommand {
         }
 
         var settings = C64ColodoreSettings.default
+        var rendererKind = RendererKind.colodore
+        var configurationURL: URL?
+        var viciiModel: C64VICEModel?
+        var usesFirstRevision = false
+        var colodoreOnlyOptions: [String] = []
         var index = 1
+        func value(for option: String) throws -> String {
+            index += 1
+            guard index < arguments.count else { throw CLIError.missingRenderOptionValue(option) }
+            return arguments[index]
+        }
         while index < arguments.count {
             let argument = arguments[index]
             switch argument {
             case "--brightness", "--contrast", "--saturation":
+                colodoreOnlyOptions.append(argument)
                 index += 1
                 guard index < arguments.count else {
                     throw CLIError.missingDisplayValue(String(argument.dropFirst(2)))
@@ -379,17 +392,57 @@ private struct PaletteCommand {
                 default: settings.saturation = value
                 }
             case "--vicii-first-revision":
-                settings.chipRevision = .vicIIFirst
+                usesFirstRevision = true
+            case "--renderer":
+                rendererKind = try RendererKind(argument: try value(for: "renderer"))
+            case "--config":
+                configurationURL = resolvedURL(for: try value(for: "config"))
+            case "--vicii-model":
+                let argument = try value(for: "vicii-model")
+                guard let model = C64VICEModel(configurationValue: argument) else {
+                    throw CLIError.invalidVICIIModel(argument)
+                }
+                viciiModel = model
             default:
-                throw CLIError.unknownOption(argument)
+                if argument.hasPrefix("--renderer=") {
+                    rendererKind = try RendererKind(argument: String(argument.dropFirst("--renderer=".count)))
+                } else if argument.hasPrefix("--config=") {
+                    let path = String(argument.dropFirst("--config=".count))
+                    guard !path.isEmpty else { throw CLIError.missingConfigurationValue }
+                    configurationURL = resolvedURL(for: path)
+                } else {
+                    throw CLIError.unknownOption(argument)
+                }
             }
             index += 1
+        }
+
+        switch rendererKind {
+        case .vice:
+            if let option = colodoreOnlyOptions.first {
+                throw CLIError.optionRequiresColodore(option)
+            }
+            var vice = try configurationURL.map(loadVICESettings) ?? .default
+            if usesFirstRevision {
+                guard viciiModel == nil || viciiModel == .mos6569R1 else { throw CLIError.conflictingVICIIModels }
+                vice.model = .mos6569R1
+            }
+            if let viciiModel {
+                vice.model = viciiModel
+            }
+            renderer = .vice(vice)
+        case .colodore:
+            guard viciiModel == nil else { throw CLIError.optionRequiresVICE("--vicii-model") }
+            guard configurationURL == nil else { throw CLIError.optionRequiresVICE("--config with --palette") }
+            if usesFirstRevision {
+                settings.chipRevision = .vicIIFirst
+            }
+            renderer = .colodore(settings)
         }
 
         outputURL = resolvedURL(for: outputPath)
         try FileManager.default.createDirectory(at: outputURL.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
-        self.settings = settings
     }
 }
 
@@ -909,7 +962,9 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
 
     Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
     and contrast), independent of display settings.
-    --palette writes the current 16-color DisplayKit calibration palette as a PNG.
+    --palette writes the current 16-color DisplayKit calibration palette as a PNG:
+    a renderer's colors without CRT effects, 16x20 pixels per color. With
+    --renderer vice it takes --config and --vicii-model as --render does.
 
     PRG options:
       --bitmap-pixel-width 1|2   Logical or paired input (default 2; hires requires 2).
@@ -926,8 +981,8 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       --palette output.png
           Write the calibrated 16-color palette as a PNG.
       --config settings.json
-          Use a JSON CRT configuration with --render only; with --renderer vice,
-          a VICE configuration.
+          Use a JSON CRT configuration with --render; with --renderer vice, a
+          VICE configuration, which --palette also accepts.
       --renderer colodore|vice
           Select the renderer (default colodore).
       --vicii-model 6569r1|6569|8565

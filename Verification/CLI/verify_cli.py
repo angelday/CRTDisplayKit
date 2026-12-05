@@ -244,6 +244,26 @@ def main():
         assert decode_png(reference_palette)[:3] == (width, height, rgba)
     results.append({"case": "palette", "passed": True, "referenceMatch": reference is not None})
 
+    # VICE's palette at its defaults is the canonical palette; a configuration and model change it.
+    vice_palette_path = work / "vice-palette.png"
+    invoke(["--palette", vice_palette_path, "--renderer", "vice"])
+    width, height, rgba, _ = decode_png(vice_palette_path)
+    assert (width, height) == (256, 20)
+    assert bytes(channel for index in range(16) for channel in rgba[index * 16 * 4:index * 16 * 4 + 3]) == PALETTE
+    vice_config = work / "vice-palette.json"
+    vice_settings = json.loads(invoke(["config", "--renderer", "vice"]).stdout)
+    vice_settings["brightness"] = 1500
+    vice_config.write_text(json.dumps(vice_settings))
+    bright_palette_path = work / "vice-palette-bright.png"
+    invoke(["--palette", bright_palette_path, "--renderer", "vice", "--config", vice_config, "--vicii-model", "6569r1"])
+    bright = decode_png(bright_palette_path)[2]
+    assert bright != rgba and bright[0:3] != bytes(3)
+    for arguments in (["--renderer", "vice", "--brightness", "60"], ["--vicii-model", "8565"],
+                      ["--config", vice_config], ["--renderer", "vice", "--vicii-model", "6569x"],
+                      ["--renderer", "vice", "--vicii-first-revision", "--vicii-model", "8565"]):
+        invoke(["--palette", work / "rejected-palette.png", *arguments], code=64)
+    results.append({"case": "VICE palette, configuration and model, rejected Colodore options", "passed": True})
+
     transparent = work / "transparent-input.png"
     write_rgba(transparent, [(129, 51, 56, 255), (46, 44, 155, 0), (255, 255, 255, 255)])
     indexed = work / "transparent-indexed.png"
