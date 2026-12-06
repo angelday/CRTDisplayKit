@@ -22,8 +22,6 @@ do {
         try run(command)
     case .palette(let command):
         try runPalette(command)
-    case .prg(let command):
-        try runPRG(command)
     }
 } catch CLIError.helpRequested {
     printUsage()
@@ -70,33 +68,6 @@ private final class PreviewApplicationDelegate: NSObject, NSApplicationDelegate 
     }
 }
 
-/// The command's JSON payload; analysis itself belongs to the library.
-private struct MulticolorReport: Encodable {
-    let version = 1
-    let width: Int
-    let height: Int
-    let cellWidth: Int
-    let cellHeight: Int
-    let backgroundIndex: UInt8
-    let backgroundCandidates: [UInt8]
-    let clashes: [C64MulticolorClash]
-
-    init(_ analysis: C64BitmapAnalysis) {
-        width = analysis.width
-        height = analysis.height
-        cellWidth = analysis.layout.cellWidth
-        cellHeight = analysis.layout.cellHeight
-        backgroundIndex = analysis.backgroundIndex
-        backgroundCandidates = analysis.backgroundCandidates
-        clashes = analysis.multicolorClashes
-    }
-}
-
-private struct BitmapReport: Encodable {
-    let version = 1
-    let analysis: C64BitmapAnalysis
-}
-
 private func run(_ command: RenderCommand) throws {
     let sourceImage = try loadRGBAImage(at: command.inputURL)
     let imported = try indexedImage(from: sourceImage)
@@ -132,23 +103,6 @@ private func run(_ command: RenderCommand) throws {
         print("settings: \(configurationURL?.path ?? "default")")
         print("output: \(rendered.width)x\(rendered.height) RGBA")
         print("bytes: \(rendered.rgba.count)")
-    }
-
-    if let reportURL = command.multicolorReportURL {
-        let analysis = try C64BitmapAnalyzer.analyze(image,
-            layout: command.multicolorPixelWidth == 1 ? .logicalPixels : .pairedPixels)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        if command.usesBitmapReport {
-            try encoder.encode(BitmapReport(analysis: analysis)).write(to: reportURL, options: .atomic)
-            print("bitmap: \(analysis.cells.count) cells, \(analysis.cellsOverHiresLimit) over hires limit")
-        } else {
-            let report = MulticolorReport(analysis)
-            try encoder.encode(report).write(to: reportURL, options: .atomic)
-            print("multicolor: \(report.clashes.count) clash cells, background \(report.backgroundIndex)")
-        }
-        print("report: \(reportURL.path)")
     }
     print("wrote: \(command.outputURL.path)")
 }
@@ -200,7 +154,6 @@ private enum CLIInvocation {
     case preview(URL)
     case render(RenderCommand)
     case palette(PaletteCommand)
-    case prg(PRGCommand)
 
     init(arguments: [String]) throws {
         if arguments.first == "config" {
@@ -224,129 +177,12 @@ private enum CLIInvocation {
                 throw CLIError.previewDoesNotAcceptOptions
             }
             self = .preview(resolvedURL(for: arguments[1]))
-        } else if arguments.first == "--export-prg" || arguments.first == "--check-prg" {
-            self = .prg(try PRGCommand(arguments: Array(arguments.dropFirst()), checkOnly: arguments.first == "--check-prg"))
         } else if arguments.first == "--palette" {
             self = .palette(try PaletteCommand(arguments: Array(arguments.dropFirst())))
         } else {
             self = .render(try RenderCommand(arguments: arguments))
         }
     }
-}
-
-private struct PRGCommandError: Error, CustomStringConvertible {
-    let description: String
-    init(_ description: String) { self.description = description }
-}
-
-private struct PRGReport: Encodable {
-    let version = 1
-    let mode: C64BitmapMode
-    let canExport: Bool
-    let reason: String
-    let clashCount: Int
-}
-
-private struct PRGCommand {
-    let mode: C64BitmapMode
-    let pixelWidth: Int
-    let borderColor: UInt8
-    let inputURL: URL
-    let outputURL: URL?
-    let reportURL: URL?
-
-    init(arguments: [String], checkOnly: Bool) throws {
-        guard let first = arguments.first, let mode = C64BitmapMode(rawValue: first) else {
-            throw PRGCommandError("--check-prg and --export-prg require hires or multicolor")
-        }
-        var pixelWidth = 2, border = 0
-        var report: URL?
-        var positions: [String] = []
-        var seen: Set<String> = []
-        var index = 1
-        while index < arguments.count {
-            let option = arguments[index]
-            if option == "--help" || option == "-h" { throw CLIError.helpRequested }
-            if option.hasPrefix("-") {
-                guard ["--bitmap-pixel-width", "--border-color", "--prg-report"].contains(option),
-                      seen.insert(option).inserted, index + 1 < arguments.count else {
-                    throw PRGCommandError("unknown, repeated, or incomplete PRG option: \(option)")
-                }
-                index += 1
-                let value = arguments[index]
-                switch option {
-                case "--bitmap-pixel-width":
-                    guard let number = Int(value), number == 1 || number == 2 else {
-                        throw PRGCommandError("--bitmap-pixel-width must be 1 or 2")
-                    }
-                    pixelWidth = number
-                case "--border-color":
-                    guard let number = Int(value), (0...15).contains(number) else {
-                        throw PRGCommandError("--border-color must be a C64 index from 0 to 15")
-                    }
-                    border = number
-                default:
-                    report = resolvedURL(for: value)
-                }
-            } else {
-                positions.append(option)
-            }
-            index += 1
-        }
-        guard positions.count == (checkOnly ? 1 : 2) else {
-            throw PRGCommandError(checkOnly ? "--check-prg requires input.png and --prg-report output.json"
-                                  : "--export-prg requires input.png and output.prg")
-        }
-        let input = resolvedURL(for: positions[0])
-        let output = checkOnly ? nil : resolvedURL(for: positions[1])
-        guard output == nil || (output != input && output!.pathExtension.lowercased() == "prg") else {
-            throw PRGCommandError("PRG output must use a .prg path distinct from input")
-        }
-        guard !checkOnly || report != nil else { throw PRGCommandError("--check-prg requires --prg-report output.json") }
-        guard report == nil || (report != input && report != output && report!.pathExtension.lowercased() == "json") else {
-            throw PRGCommandError("PRG report must use a .json path distinct from input and output")
-        }
-        self.mode = mode
-        self.pixelWidth = pixelWidth
-        borderColor = UInt8(border)
-        inputURL = input
-        outputURL = output
-        reportURL = report
-    }
-}
-
-private func runPRG(_ command: PRGCommand) throws {
-    let picture: C64EncodedBitmap?
-    let report: PRGReport
-    do {
-        let source = try loadRGBAImage(at: command.inputURL)
-        guard !transparentPixelMask(from: source).contains(true) else {
-            throw PRGCommandError("PRG input must be opaque; resolve transparent pixels before export.")
-        }
-        let image = try indexedImage(from: source).image
-        picture = try C64BitmapEncoder.encode(image, mode: command.mode, pixelWidth: command.pixelWidth)
-        report = PRGReport(mode: command.mode, canExport: true, reason: "Ready to export \(command.mode.rawValue).", clashCount: 0)
-    } catch {
-        picture = nil
-        let count: Int
-        if case C64BitmapEncodingError.clashes(_, let cells) = error { count = cells.count } else { count = 0 }
-        report = PRGReport(mode: command.mode, canExport: false, reason: String(describing: error), clashCount: count)
-    }
-    if let url = command.reportURL {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(report).write(to: url, options: .atomic)
-    }
-    if let output = command.outputURL {
-        guard let picture else { throw PRGCommandError(report.reason) }
-        let data = try C64PRGEncoder.encode(picture, borderColor: command.borderColor)
-        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: output, options: .atomic)
-        print("wrote: \(output.path) (\(data.count) bytes)")
-    }
-    print(report.reason)
 }
 
 /// Writes a renderer's display palette. Colodore, the default, takes its calibration flags; VICE takes its settings
@@ -450,15 +286,9 @@ private struct RenderCommand {
     let inputURL: URL
     let outputURL: URL
     let outputMode: OutputMode
-    let multicolorReportURL: URL?
-    let multicolorPixelWidth: Int
-    let usesBitmapReport: Bool
 
     init(arguments: [String]) throws {
         var renderScale: RenderScale?
-        var reportPath: String?
-        var usesBitmapReport = false
-        var pixelWidth: Int?
         var configurationURL: URL?
         var usesSquarePixels = false
         var brightness: Double?
@@ -502,23 +332,6 @@ private struct RenderCommand {
                     throw CLIError.missingConfigurationValue
                 }
                 configurationURL = resolvedURL(for: value)
-            } else if argument == "--multicolor-report" || argument == "--bitmap-report" {
-                if reportPath != nil { throw CLIError.conflictingAnalysisReports }
-                usesBitmapReport = argument == "--bitmap-report"
-                index += 1
-                guard index < arguments.count, !arguments[index].hasPrefix("-"), !arguments[index].isEmpty else {
-                    throw CLIError.missingRenderOptionValue(usesBitmapReport ? "bitmap-report" : "multicolor-report")
-                }
-                reportPath = arguments[index]
-            } else if argument == "--multicolor-pixel-width" || argument == "--bitmap-pixel-width" {
-                index += 1
-                guard index < arguments.count else {
-                    throw CLIError.missingRenderOptionValue("multicolor-pixel-width")
-                }
-                guard let value = Int(arguments[index]), value == 1 || value == 2 else {
-                    throw CLIError.invalidMulticolorPixelWidth(arguments[index])
-                }
-                pixelWidth = value
             } else if argument == "--renderer" {
                 index += 1
                 guard index < arguments.count else {
@@ -612,22 +425,6 @@ private struct RenderCommand {
             throw CLIError.tooManyArguments
         }
 
-        guard reportPath == nil || renderScale != nil else {
-            throw CLIError.multicolorReportRequiresRender
-        }
-        guard pixelWidth == nil || reportPath != nil else {
-            throw CLIError.multicolorPixelWidthRequiresReport
-        }
-        let resolvedReportURL = reportPath.map(resolvedURL(for:))
-        if let resolvedReportURL {
-            let input = resolvedURL(for: firstArgument)
-            guard resolvedReportURL != input,
-                  resolvedReportURL.pathExtension.lowercased() == "json" else {
-                throw CLIError.invalidMulticolorReportPath
-            }
-            try FileManager.default.createDirectory(at: resolvedReportURL.deletingLastPathComponent(),
-                                                    withIntermediateDirectories: true)
-        }
         let resolvedOutputMode: OutputMode
         if let renderScale, renderer == .vice {
             if let option = colodoreOnlyOptions.first {
@@ -704,12 +501,6 @@ private struct RenderCommand {
         outputURL = try resolvedOutputURL(inputURL: inputURL,
                                           outputPath: positionalArguments.dropFirst().first,
                                           mode: resolvedOutputMode)
-        guard resolvedReportURL != outputURL else {
-            throw CLIError.invalidMulticolorReportPath
-        }
-        multicolorReportURL = resolvedReportURL
-        multicolorPixelWidth = pixelWidth ?? 2
-        self.usesBitmapReport = usesBitmapReport
     }
 }
 
@@ -935,8 +726,6 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       c64displaykit input.png [output.png]
       c64displaykit --render 2x|3x [render options] input.png [output.png]
       c64displaykit --palette output.png [palette options]
-      c64displaykit --check-prg hires|multicolor input.png --prg-report output.json [PRG options]
-      c64displaykit --export-prg hires|multicolor input.png output.prg [PRG options]
       c64displaykit --preview input.png
       c64displaykit config [--renderer vice]
       c64displaykit --version
@@ -966,15 +755,6 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     a renderer's colors without CRT effects, 16x20 pixels per color. With
     --renderer vice it takes --config and --vicii-model as --render does.
 
-    PRG options:
-      --bitmap-pixel-width 1|2   Logical or paired input (default 2; hires requires 2).
-      --border-color 0...15      Hardware border color (default 0).
-      --prg-report output.json  Versioned eligibility report, required for --check-prg.
-
-    PRG export uses opaque native indices, independent of CRT settings. Hires
-    requires 320x200; multicolor requires 160x200 logical or 320x200 paired.
-    Clashes prevent export. Load and RUN the program; reset to leave the viewer.
-
     Options:
       --render 2x|3x
           Write a 2× or 3× CRT-filtered PNG.
@@ -987,14 +767,6 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           Select the renderer (default colodore).
       --vicii-model 6569r1|6569|8565
           Select the VIC-II model for --renderer vice (default 8565).
-      --bitmap-report output.json
-          Write versioned bitmap cell facts alongside --render for hires or multicolor inspection.
-      --bitmap-pixel-width 1|2
-          Select logical 4x8 (1) or native 8x8 cells (2, default) for bitmap reports.
-      --multicolor-report output.json
-          Write a versioned multicolor cell-clash report alongside --render.
-      --multicolor-pixel-width 1|2
-          Analyze logical 4x8 cells (1) or paired 8x8 cells (2, default).
       --square-pixels
           Render square pixels instead of the default True Aspect presentation.
       --brightness 0...100
@@ -1050,11 +822,6 @@ enum CLIError: Error, CustomStringConvertible {
     case conflictingVICIIModels
     case previewDoesNotAcceptOptions
     case cannotRenderTransparentImage
-    case conflictingAnalysisReports
-    case multicolorReportRequiresRender
-    case multicolorPixelWidthRequiresReport
-    case invalidMulticolorPixelWidth(String)
-    case invalidMulticolorReportPath
     case couldNotReadConfiguration(String)
     case invalidConfiguration(path: String, reason: String)
     case couldNotEncodeConfiguration
@@ -1110,16 +877,6 @@ enum CLIError: Error, CustomStringConvertible {
             return "--vicii-first-revision selects the 6569r1 and conflicts with --vicii-model"
         case .previewDoesNotAcceptOptions:
             return "--preview accepts exactly one input PNG"
-        case .conflictingAnalysisReports:
-            return "choose one of --bitmap-report or --multicolor-report"
-        case .multicolorReportRequiresRender:
-            return "--bitmap-report and --multicolor-report require --render 2x or --render 3x"
-        case .multicolorPixelWidthRequiresReport:
-            return "pixel-width options require --bitmap-report or --multicolor-report"
-        case .invalidMulticolorPixelWidth(let value):
-            return "invalid multicolor pixel width \(value); expected 1 or 2"
-        case .invalidMulticolorReportPath:
-            return "analysis report must use a .json path distinct from input and output"
         case .cannotRenderTransparentImage:
             return "cannot render an image with transparency; use default indexed PNG output"
         case .couldNotReadConfiguration(let path):
@@ -1163,12 +920,7 @@ enum CLIError: Error, CustomStringConvertible {
              .optionRequiresColodore,
              .optionRequiresVICE,
              .conflictingVICIIModels,
-             .previewDoesNotAcceptOptions,
-             .conflictingAnalysisReports,
-             .multicolorReportRequiresRender,
-             .multicolorPixelWidthRequiresReport,
-             .invalidMulticolorPixelWidth,
-             .invalidMulticolorReportPath:
+             .previewDoesNotAcceptOptions:
             return 64
         case .helpRequested,
              .couldNotDecodePNG,

@@ -10,14 +10,15 @@ The JavaScript package exposes only the web component; its renderer, controller,
 
 ## Consumer Boundary
 
-The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names a renderer with its settings and answers output sizes, display palettes, and CPU renders. `C64MetalRenderer` and its sessions render the same on the GPU. Export writes indexed PNGs with a chosen palette, sRGB-tagged rendered images, and PRGs. Each renderer's reference model, its Metal implementation, and their resources are internal, so either renderer can change inside without changing consumers.
+The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names a renderer with its settings and answers output sizes, display palettes, and CPU renders. `C64MetalRenderer` and its sessions render the same on the GPU. Export writes indexed PNGs with a chosen palette and sRGB-tagged rendered images. Each renderer's reference model, its Metal implementation, and their resources are internal, so either renderer can change inside without changing consumers.
 
 Rendering stops at pixels and textures. The library creates no views, windows, or layers, schedules no draws, keeps no caches across images, composites no layers, and presents no review. A native host owns:
 
 - Views: the Metal layer, its sRGB tag, its size in points, and its drawable size from the backing scale.
 - Time: when to draw, animation timelines, and laced alternation.
 - Caches: which sessions and rendered images to keep for its documents.
-- Documents: layers, compositing, overlays, and file formats beyond indexed PNG and PRG.
+- Documents: layers, compositing, overlays, and file formats beyond indexed PNG.
+- C64 formats: bitmap mode rules such as cell color limits, clashes, and backgrounds, and hardware bitmap or executable export.
 - Interface: settings controls and their mapping to renderer settings, import review, and error wording.
 
 Renderer outputs and palettes are sRGB-encoded RGBA8, and the renderers apply no color management. `C64NativeImageConversion.cgImage(from:)` tags rendered output sRGB; Metal hosts tag their layers. The web component is the exception to the boundary: it owns its canvas, playback, and lifecycle.
@@ -55,14 +56,6 @@ Preparation owns decoded RGBA, validates dimensions/limits/binary alpha and <= 1
 [Known palettes](KNOWN_PALETTES.md) defines canonical → exact catalog → CIEDE2000/Hungarian priority, bounded indexed-PLTE association, aliases, and ambiguity. Metadata declarations never bypass pixel validation. The perceptual fallback matches against Pepto's palette and the canonical VICE palette and keeps the closer assignment.
 
 Accepted results own mappings, indices, and masks. Canonical preview and indexed PNG use the same accepted data; clear renderer storage uses index 0, while PNG export alone may reserve transparent entry 16. Retained preparations support review without decoding again. Recognition identifies the source match independently of later edits or UI review status.
-
-## Bitmap Cell Analysis
-
-`C64BitmapAnalyzer` owns per-cell canonical color identities, two-color hires and four-color multicolor limit statistics, horizontal pairing, and shared-background inference. Consumers select the input composite, logical 4x8 or paired 8x8 layout, and optional source-coordinate region whose origin anchors the grid. Edge clipping retains the supplied phase. The result distinguishes a best-estimate background from zero-cost valid candidates and derives multicolor clash rectangles from the same cell facts. Complete cells determine background costs when available; frequency over all analyzed pixels and canonical index provide deterministic ties. Classification, document layer roles, capture geometry, origin search/ranking, and presentation remain consumer policy. The CLI calls `C64BitmapAnalyzer` directly and serializes either a versioned bitmap-report wrapper around the complete analysis or the existing multicolor-report payload containing the background and clash rectangles; library consumers use the bitmap analysis result directly.
-
-## Hardware Bitmap Export
-
-Native bitmap encoding reuses the cell analyzer on full hardware dimensions, preserving canonical identities before calibration or rendering. Hires assigns independent two-color cells; Multicolor requires a valid shared background, local color slots, and paired or logical input. Encoding failures retain source-cell coordinates and reason flags. The immutable result owns bitmap/screen/Color RAM bytes and the background index. The PRG writer adds a fixed BASIC launcher and original literal 6510 viewer, patches mode/border/background parameters, and places payloads at fixed addresses. It has no assembler or external template dependency. Consumers own source composition, transparency resolution, output paths, and UI; CLI check/export commands share the same import and encoding path, with a versioned eligibility report and atomic output on success.
 
 ## Related Phases
 

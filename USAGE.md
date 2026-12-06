@@ -141,41 +141,6 @@ let calibratedPNG = try accepted.indexedPNGData(palette: renderer.displayPalette
 
 Indexed PNGs keep the indices and the binary transparency mask. The palette defaults to the frozen canonical colors, which import recognizes exactly; pass a renderer's `displayPalette` to write the colors a Pixels view shows instead, with every other chunk unchanged. The canonical colors are VICE 3.10's CRT-off 8565 colors at its factory settings; Pepto's former canonical palette remains recognized as `pepto-default` with its original indices. `C64IndexedPNGEncoder.encode(_:transparentPixels:palette:)` does the same for an image without an accepted import. For rendered pixels, write `C64NativeImageConversion.cgImage(from:)` with ImageIO, as [`render-png`](Examples/Swift/Sources/render-png/main.swift) does.
 
-### Bitmap Cell Analysis
-
-`C64BitmapAnalyzer` measures canonical indices before palette calibration or CRT filtering. It reports per-cell canonical `colorIndices` in index order, maximum color usage, counts and total excess above two-color hires and four-color multicolor limits, pixel pairing, and background evidence. Results and cell/region values are `Codable`, `Equatable`, and `Sendable`. It does not classify artwork, choose document layers, infer screen borders, or search for a grid origin.
-
-```swift
-let analysis = try C64BitmapAnalyzer.analyze(
-    indexedImage, layout: .pairedPixels,
-    region: C64BitmapAnalysisRegion(x: 32, y: 36, width: 320, height: 200)
-)
-let hiresCompatible = analysis.cellsOverHiresLimit == 0
-let bestBackground = analysis.backgroundIndex
-let validCandidates = analysis.validBackgroundCandidates
-let clashes = analysis.multicolorClashes
-```
-
-The default region is the full image; an explicit region anchors the cell grid at its source-coordinate origin. `.pairedPixels` uses 8x8 cells and compares horizontal pairs relative to that origin; `.logicalPixels` uses 4x8 cells without imposing pairing. Hires inspection uses 8x8 cells; unequal pairs are measured independently and do not invalidate hires artwork. Region edges and image edges clip cells while retaining grid phase, including for negative origins. Empty, nonintersecting, or overflowing regions throw `C64BitmapAnalysisError.invalidRegion`. Cell rectangles use absolute input-image coordinates, not coordinates relative to the region.
-
-`backgroundIndex` is the best estimate; `backgroundCandidates` contains equally best candidates before tie-breaking. Selection minimizes cells needing more than three colors after removing the candidate, using complete cells when available and clipped cells otherwise. Pixel frequency over the analyzed area, then lowest canonical index, breaks ties. `backgroundIncompatibleCellCount` exposes that minimum cost. `hasValidBackground` means the cost is zero, and `validBackgroundCandidates` is empty otherwise; a nonzero cost still yields a best estimate for clash reporting. Partial edge cells can still clash even when all complete scoring cells admit the selected background. A nonempty candidate array alone does not establish a unique or globally compatible background.
-
-`multicolorClashes` reports cells with more than four colors, four colors missing the selected background, or unequal pairs in paired layout. It uses the same cells as the statistics and includes source rectangles, color counts, and separate `excessiveColors`, `missingBackground`, and `splitPixels` flags. Consumers own classification, layer selection, geometry/alignment policy, UI, and update timing. These are bitmap constraints, not character, sprite, or raster-effect validation.
-
-### Hardware Bitmap And Executable PRG Export
-
-```swift
-let bitmap = try C64BitmapEncoder.encode(
-    accepted.indexedImage, mode: .multicolor, pixelWidth: 1
-)
-let program = try C64PRGEncoder.encode(bitmap, borderColor: 6)
-try program.write(to: outputURL, options: .atomic)
-```
-
-`C64BitmapEncoder` consumes canonical indices before calibration or rendering. Hires requires 320x200 with `pixelWidth: 2` (the default) and at most two colors per native 8x8 cell. Multicolor requires 160x200 logical input with `pixelWidth: 1` or 320x200 paired input with `pixelWidth: 2`; the analyzer's inferred shared background, four-color limit, and intact pairs must all be valid. Invalid dimensions and cell clashes throw `C64BitmapEncodingError`, with source-coordinate cells and reason flags for clashes. No resizing, quantization, cropping, or transparency policy is applied: callers resolve transparency before supplying the opaque indexed image.
-
-`C64EncodedBitmap` contains 8000 bitmap bytes, 1000 screen bytes, 1000 Color RAM bytes, and the background index. Hires Color RAM and global background are zero placeholders. Cell colors are assigned deterministically in canonical-index order; unused slots are harmless duplicates. The PRG encoder accepts only an encoder-produced immutable bitmap and a border index in 0...15. It writes the $0801 load header, BASIC `10 SYS 2080` launcher, three parameter bytes at $0810, and a literal original 6510 viewer at $0820. Screen data resides at $0C00, Color RAM staging at $1000, and bitmap data at $2000; the viewer selects VIC bank 0 and copies Multicolor staging into $D800. No assembler, checkout-dependent resources, or raster timing assumptions are needed. Load and RUN; the viewer disables interrupts and holds the image until reset. Returning to BASIC, compression, animation, and CRT emulation are outside this format's current scope.
-
 ## Laced Phases
 
 ```swift
@@ -268,13 +233,9 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --render 3x input.png /tmp/display.png
 "$cli_bin" --render 3x --square-pixels input.png /tmp/square.png
 "$cli_bin" --palette /tmp/palette.png --brightness 55
-"$cli_bin" --check-prg hires input.png --prg-report /tmp/eligibility.json
-"$cli_bin" --export-prg hires input.png /tmp/picture.prg --border-color 6
-"$cli_bin" --export-prg multicolor logical.png /tmp/picture-mc.prg --bitmap-pixel-width 1
 "$cli_bin" config > /tmp/settings.json
 "$cli_bin" --version
 "$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
-"$cli_bin" --render 2x --multicolor-report /tmp/clashes.json --multicolor-pixel-width 1 input.png /tmp/display.png
 "$cli_bin" --render 3x --renderer vice input.png /tmp/vice-3x.png
 "$cli_bin" --render 2x --renderer vice --square-pixels --vicii-model 6569r1 input.png /tmp/vice-frame.png
 "$cli_bin" config --renderer vice > /tmp/vice.json
@@ -284,12 +245,6 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 
 Default operation exports indexed PNG with the frozen VICE 3.10 factory palette, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png`, `<input>-displaykit-2x.png`/`-3x.png`, or with the VICE renderer `<input>-vice-2x.png`/`-3x.png` in the working directory.
 
-`--renderer vice` renders with [the VICE renderer](#vice-renderer) instead of the default `colodore`: `--render 2x` and `3x` write VICE's presentations, and `--square-pixels` at 2x writes the double-size frame itself. Its settings come from a VICE configuration (`config --renderer vice` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`; `--vicii-first-revision` selects the 6569r1. The Colodore calibration and effect options are rejected with it. Reports work with either renderer. `--palette --renderer vice` writes VICE's display palette for the same configuration and model, which at VICE's defaults is the canonical palette.
-
-`--bitmap-report FILE.json` adds a version-1 object containing `analysis`, the complete `C64BitmapAnalysis` in snake_case keys, to the render. It exposes per-cell color identities, pairing, region/layout, and background evidence so callers can apply hires or multicolor policy. `--bitmap-pixel-width 1|2` selects logical 4x8 or native 8x8 cells (default `2`); hires callers use `2` and ignore pair mismatches. It requires `--render` and a JSON path distinct from input and output. Choose one report format per invocation; report generation leaves rendered pixels unchanged.
-
-`--multicolor-report FILE.json` adds a version-1 JSON sidecar to a render using the same mapped canonical input. Keys use snake_case; `clashes` contains source-coordinate rectangles and reason flags. `--multicolor-pixel-width 1|2` selects logical or paired pixels (default `2`) and requires a report. The report requires `--render` and a JSON path distinct from input and output; it does not alter rendered pixels.
-
-`--check-prg hires|multicolor input.png --prg-report FILE.json` maps and validates an opaque source without writing a PRG. The version-1 snake_case report contains `mode`, `can_export`, `reason`, and `clash_count`. An incompatible source is a successful check with `can_export: false`; malformed command options or an unwritable report fail the command. `--export-prg hires|multicolor input.png output.prg` repeats mapping/validation and atomically writes the executable only on success, preserving an existing destination on validation failure. It optionally accepts the same report path. Both commands accept `--bitmap-pixel-width 1|2` (default `2`) and `--border-color 0...15` (default `0`), reject transparent input, and use no renderer settings. Report paths must be JSON and distinct from input/output; executable output must have a `.prg` extension and be distinct from input.
+`--renderer vice` renders with [the VICE renderer](#vice-renderer) instead of the default `colodore`: `--render 2x` and `3x` write VICE's presentations, and `--square-pixels` at 2x writes the double-size frame itself. Its settings come from a VICE configuration (`config --renderer vice` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`; `--vicii-first-revision` selects the 6569r1. The Colodore calibration and effect options are rejected with it. `--palette --renderer vice` writes VICE's display palette for the same configuration and model, which at VICE's defaults is the canonical palette.
 
 `--version` prints the package version, the same value as `C64DisplayKitVersion.current` in the library and the browser component's `version`; see [Versioning](README.md#versioning). Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`, or `--palette` with `--renderer vice`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.

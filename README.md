@@ -3,7 +3,7 @@
 C64DisplayKit shows Commodore 64 artwork the way a PAL CRT shows it. It maps a picture's RGB colors to the sixteen C64 color indices, then renders those indices with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10 or with Pepto's [Colodore](https://www.colodore.com/) model of the video signal: calibrated colors, chroma effects, scanlines, and corrected pixel proportions.
 
 ```text
-PNG → C64 indices → VICE or Colodore → screen, PNG, or PRG
+PNG → C64 indices → VICE or Colodore → screen or PNG
 ```
 
 The same palettes and golden tests serve three ways in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, and a self-contained `<c64-display>` web component. The Swift package and the tool offer both renderers, with VICE the default; the web component draws only with VICE. VICE's output is the same bytes on the CPU, in Metal, and in the browser.
@@ -39,7 +39,7 @@ swift build --scratch-path /tmp/c64displaykit-build -c release --product c64disp
 /tmp/c64displaykit-build/release/c64displaykit --render 3x --renderer vice input.png display.png
 ```
 
-Without `--render`, the tool writes the indexed PNG. It renders with Colodore unless given `--renderer vice`, and also writes palettes, configurations, and reports, and exports executable PRGs; see [the command-line section](USAGE.md#command-line-tool).
+Without `--render`, the tool writes the indexed PNG. It renders with Colodore unless given `--renderer vice`, and also writes palettes and configurations; see [the command-line section](USAGE.md#command-line-tool).
 
 ## Web
 
@@ -71,7 +71,8 @@ C64DisplayKit turns pictures into indices and indices into pixels. A native app 
 - Views: the Metal view or layer, its sRGB tag, its size in points, and a drawable sized for the display's scale.
 - Time: when to draw, animation clocks, and alternating laced phases.
 - Caches: which sessions and rendered images to keep, and for which documents.
-- Documents: layers, compositing, overlays, and file formats beyond indexed PNG and PRG.
+- Documents: layers, compositing, overlays, and file formats beyond indexed PNG.
+- C64 formats: bitmap mode rules such as cell color limits and clashes, and hardware or executable export.
 - Interface: settings controls, the import review, and the wording of errors.
 
 The web component, unlike the native library, owns its presentation, playback, and lifecycle.
