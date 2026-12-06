@@ -92,7 +92,7 @@ export const INSPECTOR_STYLES = `
     border-radius: 0.875rem;
     background: #262626;
     box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.28);
-    font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 0.9375rem;
     line-height: 1.5;
     color: #f5f5f5;
@@ -211,6 +211,7 @@ export const INSPECTOR_STYLES = `
     text-overflow: ellipsis;
     white-space: nowrap;
     font: inherit;
+    font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Monaco, Consolas, monospace;
     font-weight: 600;
 }
 
