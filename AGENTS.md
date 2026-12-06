@@ -7,7 +7,7 @@ Read [README.md](README.md) and the relevant [Swift](USAGE.md) or [JavaScript](J
 - C64DisplayKit owns rendering, non-visual import/mapping, indexed PNG output, configuration, tools, tests, and examples. Native consumers own UI, camera, gallery, documents, and clocks; the browser controller/component owns its laced presentation and lifecycle.
 - Treat this as an independent project. Do not name individual consuming applications or their repository paths in its documentation, comments, or commit messages.
 - Preserve canonical indices, settings defaults, byte boundaries, geometry, and rendering order. Keep runtime resources package-owned and independent of checkout paths and test fixtures.
-- Preserve the archived Colodore HTML and pinned fixture bytes exactly. Do not widen thresholds or update frozen answers merely to hide a regression.
+- Preserve pinned fixture bytes exactly. Do not widen thresholds or update frozen answers merely to hide a regression.
 - Compare existing catalog entries and full/subset coverage before adding palettes; follow [the catalog workflow](docs/KNOWN_PALETTES.md).
 
 ## Verification And Reporting

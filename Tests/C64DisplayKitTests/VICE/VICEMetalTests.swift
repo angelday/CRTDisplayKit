@@ -227,9 +227,6 @@ final class VICEMetalTests: XCTestCase {
 
     func testErrors() throws {
         let image = try image(randomFrame(width: 320, height: 200, seed: 14))
-        XCTAssertThrowsError(try renderer.render(image, output: .signalRGB)) {
-            XCTAssertEqual($0 as? C64RendererError, .unsupportedOutput(.signalRGB))
-        }
         XCTAssertThrowsError(try renderer.render(image, output: .presentation(scale: 0))) {
             XCTAssertEqual($0 as? C64RendererError, .invalidScale(0))
         }

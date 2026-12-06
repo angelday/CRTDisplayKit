@@ -3,15 +3,14 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Renders a C64 picture as a CRT shows it: render-png input.png output.png [vice|colodore]
+// Renders a C64 picture as VICE's PAL CRT shows it: render-png input.png output.png
 
 let arguments = CommandLine.arguments
-let renderers: [String: C64Renderer] = ["vice": .default, "colodore": .colodore(.default)]
-guard arguments.count == 3 || arguments.count == 4,
-      let renderer = renderers[arguments.count == 4 ? arguments[3] : "vice"] else {
-    FileHandle.standardError.write(Data("usage: render-png input.png output.png [vice|colodore]\n".utf8))
+guard arguments.count == 3 else {
+    FileHandle.standardError.write(Data("usage: render-png input.png output.png\n".utf8))
     exit(64)
 }
+let renderer = C64Renderer.default
 
 do {
     // 1. Import: decode the picture and map its colors to the sixteen C64 color indices.

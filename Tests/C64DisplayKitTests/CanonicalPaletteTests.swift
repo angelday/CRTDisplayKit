@@ -19,8 +19,17 @@ final class CanonicalPaletteTests: XCTestCase {
         XCTAssertEqual(hex, palette.map { String(format: "%02x%02x%02x", $0.r, $0.g, $0.b) })
     }
 
+    /// Pepto's palette, the former canonical palette, is the import's second perceptual reference and the colors the
+    /// historical assertions translate from; it comes from the catalog, so its values are pinned here.
+    func testPeptoPaletteKeepsItsColors() {
+        XCTAssertEqual(C64ImageImportAnalyzer.peptoPalette.map { String(format: "%02x%02x%02x", $0.r, $0.g, $0.b) }, [
+            "000000", "ffffff", "813338", "75cec8", "8e3c97", "56ac4d", "2e2c9b", "edf171",
+            "8e5029", "553800", "c46c71", "4a4a4a", "7b7b7b", "a9ff9f", "706deb", "b2b2b2",
+        ])
+    }
+
     func testPeptoPNGRemainsRecognizedWithOriginalIndices() throws {
-        let legacy = ColodorePaletteReference.expectedDefaultVICII
+        let legacy = C64ImageImportAnalyzer.peptoPalette
         let rgba = legacy.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }
         let raw = try C64ImageImportPreparation.prepare(C64DecodedRGBAImage(width: 16, height: 1, rgba: rgba))
         XCTAssertEqual(raw.sourcePaletteRecognition.kind, .known)
@@ -49,7 +58,7 @@ enum CanonicalPaletteTestSupport {
             if String(bytes: bytes[(offset + 4)..<(offset + 8)], encoding: .ascii) == "PLTE" {
                 XCTAssertEqual(Array(bytes[(offset + 8)..<(offset + 56)]),
                                C64ImageImportAnalyzer.canonicalPalette.flatMap { [$0.r, $0.g, $0.b] })
-                let rgb = ColodorePaletteReference.expectedDefaultVICII.flatMap { [$0.r, $0.g, $0.b] }
+                let rgb = C64ImageImportAnalyzer.peptoPalette.flatMap { [$0.r, $0.g, $0.b] }
                 bytes.replaceSubrange((offset + 8)..<(offset + 56), with: rgb)
                 var crc: UInt32 = 0xffffffff
                 for byte in bytes[(offset + 4)..<(offset + 8 + count)] {
@@ -67,7 +76,7 @@ enum CanonicalPaletteTestSupport {
     }
 
     static func colors(_ colors: [[Int]]) -> [[Int]] {
-        let old = ColodorePaletteReference.expectedDefaultVICII
+        let old = C64ImageImportAnalyzer.peptoPalette
         return colors.map { channels in
             guard let index = old.firstIndex(where: { [Int($0.r), Int($0.g), Int($0.b)] == Array(channels.prefix(3)) }) else {
                 return channels

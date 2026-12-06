@@ -378,9 +378,6 @@ final class VICERendererTests: XCTestCase {
             XCTAssertEqual(rendered.width, width, "\(output)")
             XCTAssertEqual(rendered.height, height, "\(output)")
         }
-        XCTAssertThrowsError(try renderer.render(image, output: .signalRGB)) {
-            XCTAssertEqual($0 as? C64RendererError, .unsupportedOutput(.signalRGB))
-        }
         XCTAssertThrowsError(try renderer.render(image, output: .presentation(scale: 0))) {
             XCTAssertEqual($0 as? C64RendererError, .invalidScale(0))
         }

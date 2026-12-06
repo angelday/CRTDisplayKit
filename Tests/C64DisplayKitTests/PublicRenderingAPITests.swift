@@ -6,13 +6,11 @@ import XCTest
 /// The rendering surface a consumer sees, through a plain import: `C64Renderer`, `C64MetalRenderer` and its
 /// sessions, the Pixels image, indexed PNG export with a display palette, and the sRGB image.
 final class PublicRenderingAPITests: XCTestCase {
-    private static let calibratedColodore = C64ColodoreSettings(brightness: 65, contrast: 80, saturation: 70,
-                                                                hanoverBars: true, delayType: .fullChroma,
-                                                                chipRevision: .vicIIFirst)
     private static let adjustedVICE = C64VICESettings(brightness: 1100, contrast: 900, saturation: 1300, tint: 900,
                                                       uOnlyDelayLine: true, model: .mos6569R1)
-    private static let renderers: [C64Renderer] = [.default, .vice(adjustedVICE),
-                                                   .colodore(.default), .colodore(calibratedColodore)]
+    private static let softVICE = C64VICESettings(saturation: 600, gamma: 1800, blur: 1000, scanlineShade: 300,
+                                                  model: .mos6569)
+    private static let renderers: [C64Renderer] = [.default, .vice(adjustedVICE), .vice(softVICE)]
 
     private var device: MTLDevice!
     private var queue: MTLCommandQueue!
@@ -26,28 +24,21 @@ final class PublicRenderingAPITests: XCTestCase {
 
     // MARK: C64Renderer
 
-    func testRendererMatchesEachRendererSizeAndPalette() throws {
+    func testRendererMatchesTheRenderersSizeAndPalette() throws {
         let image = Self.pattern(width: 96, height: 64)
         for output in [C64DisplayOutput.presentation2x, .presentation3x, .squarePixels(scale: 2)] {
-            for settings in [C64VICESettings.default, Self.adjustedVICE] {
+            for settings in [C64VICESettings.default, Self.adjustedVICE, Self.softVICE] {
                 let rendered = try C64Renderer.vice(settings).render(image, output: output)
                 XCTAssertEqual(rendered, try C64VICERenderer().render(image, settings: settings, output: output))
                 XCTAssertEqual(try C64Renderer.vice(settings).renderedSize(for: output, of: image),
                                C64ImageSize(width: rendered.width, height: rendered.height))
                 XCTAssertEqual(C64Renderer.vice(settings).displayPalette, settings.displayPalette())
             }
-            for settings in [C64ColodoreSettings.default, Self.calibratedColodore] {
-                let rendered = try C64Renderer.colodore(settings).render(image, output: output)
-                XCTAssertEqual(rendered, try C64ColodoreRenderer().render(image, settings: settings, output: output))
-                XCTAssertEqual(try C64Renderer.colodore(settings).renderedSize(for: output, of: image),
-                               C64ImageSize(width: rendered.width, height: rendered.height))
-                XCTAssertEqual(C64Renderer.colodore(settings).displayPalette, settings.displayPalette())
-            }
         }
         XCTAssertEqual(C64Renderer.default, .vice(.default))
     }
 
-    func testDeviceScaleAddsVICEPixelsAndLeavesColodoreAtOnePixelPerPoint() throws {
+    func testDeviceScaleAddsDevicePixels() throws {
         let image = Self.pattern(width: 96, height: 64)
         let vice = C64Renderer.default
         let viceSize = try vice.renderedSize(for: .presentation2x, of: image)
@@ -57,27 +48,11 @@ final class PublicRenderingAPITests: XCTestCase {
         XCTAssertEqual(try vice.renderedSize(for: .presentation2x, of: image, deviceScale: 2),
                        C64ImageSize(width: viceRetina.width, height: viceRetina.height))
 
-        let colodore = C64Renderer.colodore(.default)
-        XCTAssertEqual(try colodore.render(image, output: .presentation2x, deviceScale: 2),
-                       try colodore.render(image, output: .presentation2x))
-        XCTAssertEqual(try colodore.renderedSize(for: .presentation2x, of: image, deviceScale: 2),
-                       try colodore.renderedSize(for: .presentation2x, of: image))
-
-        for renderer in [vice, colodore] {
-            XCTAssertThrowsError(try renderer.render(image, deviceScale: 0)) { error in
-                XCTAssertEqual(error as? C64RendererError, .invalidScale(0))
-            }
-            XCTAssertThrowsError(try renderer.renderedSize(for: .presentation2x, of: image, deviceScale: -1)) { error in
-                XCTAssertEqual(error as? C64RendererError, .invalidScale(-1))
-            }
+        XCTAssertThrowsError(try vice.render(image, deviceScale: 0)) { error in
+            XCTAssertEqual(error as? C64RendererError, .invalidScale(0))
         }
-    }
-
-    func testSignalRGBIsColodoreOnly() throws {
-        let image = Self.pattern(width: 16, height: 8)
-        XCTAssertNoThrow(try C64Renderer.colodore(.default).render(image, output: .signalRGB))
-        XCTAssertThrowsError(try C64Renderer.default.render(image, output: .signalRGB)) { error in
-            XCTAssertEqual(error as? C64RendererError, .unsupportedOutput(.signalRGB))
+        XCTAssertThrowsError(try vice.renderedSize(for: .presentation2x, of: image, deviceScale: -1)) { error in
+            XCTAssertEqual(error as? C64RendererError, .invalidScale(-1))
         }
     }
 
@@ -86,26 +61,17 @@ final class PublicRenderingAPITests: XCTestCase {
     func testMetalRenderMatchesTheCPU() throws {
         let image = Self.pattern(width: 96, height: 64)
         for deviceScale in [1, 2] {
-            for settings in [C64VICESettings.default, Self.adjustedVICE] {
-                let renderer = C64Renderer.vice(settings)
-                XCTAssertEqual(try metal.render(image, renderer: renderer, output: .presentation2x,
-                                                deviceScale: deviceScale),
-                               try renderer.render(image, output: .presentation2x, deviceScale: deviceScale))
+            for renderer in Self.renderers {
+                for output in [C64DisplayOutput.presentation2x, .presentation3x] {
+                    XCTAssertEqual(try metal.render(image, renderer: renderer, output: output, deviceScale: deviceScale),
+                                   try renderer.render(image, output: output, deviceScale: deviceScale), "\(renderer)")
+                }
             }
-        }
-        for settings in [C64ColodoreSettings.default, Self.calibratedColodore] {
-            let renderer = C64Renderer.colodore(settings)
-            let gpu = try metal.render(image, renderer: renderer, output: .presentation3x)
-            let cpu = try renderer.render(image, output: .presentation3x)
-            XCTAssertEqual(gpu.width, cpu.width)
-            XCTAssertEqual(gpu.height, cpu.height)
-            let largest = zip(gpu.rgba, cpu.rgba).map { abs(Int($0) - Int($1)) }.max() ?? 0
-            XCTAssertLessThanOrEqual(largest, 2, "Colodore Metal output drifted from the CPU renderer")
         }
     }
 
-    /// Frames with different images, renderers, and Colodore settings are encoded without waiting, so earlier
-    /// frames are still in flight while later ones write their indices and settings. Each frame keeps its own bytes.
+    /// Frames with different images and settings are encoded without waiting, so earlier frames are still in flight
+    /// while later ones write their indices and settings. Each frame keeps its own bytes.
     func testSessionFramesInFlightKeepTheirOwnImageAndSettings() throws {
         let width = 96, height = 64
         let first = Self.pattern(width: width, height: height)
@@ -136,16 +102,14 @@ final class PublicRenderingAPITests: XCTestCase {
             let readback = C64RenderedImage(width: frame.size.width, height: frame.size.height,
                                             rgba: bytes(of: frame.buffer, count: frame.size.width * frame.size.height * 4))
             XCTAssertEqual(readback, try metal.render(image, renderer: renderer, output: .presentation2x), "\(renderer)")
-            if case .vice = renderer {
-                XCTAssertEqual(readback, try renderer.render(image, output: .presentation2x), "\(renderer)")
-            }
+            XCTAssertEqual(readback, try renderer.render(image, output: .presentation2x), "\(renderer)")
         }
     }
 
     func testSessionRendersAtTheDisplaysDeviceScale() throws {
         let image = Self.pattern(width: 96, height: 64)
         let session = try metal.makeSession(width: image.width, height: image.height)
-        for renderer in [C64Renderer.default, .colodore(.default)] {
+        for renderer in [C64Renderer.default, .vice(Self.adjustedVICE)] {
             let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                                 width: image.width, height: image.height, deviceScale: 2)
             let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
@@ -166,7 +130,7 @@ final class PublicRenderingAPITests: XCTestCase {
         let session = try metal.makeSession(width: image.width, height: image.height)
         let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
         defer { commandBuffer.commit() }
-        for renderer in [C64Renderer.default, .colodore(.default)] {
+        for renderer in [C64Renderer.default, .vice(Self.adjustedVICE)] {
             let expected = try renderer.renderedSize(for: .presentation2x, of: image)
             let small = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                               width: image.width / 2, height: image.height)
@@ -203,13 +167,13 @@ final class PublicRenderingAPITests: XCTestCase {
 
     // MARK: Pixels and sRGB images
 
-    func testPixelsDrawEachRenderersPaletteAtSourceSize() throws {
+    func testPixelsDrawEachSettingsPaletteAtSourceSize() throws {
         let open = C64IndexedImage(width: 16, height: 1, indices: Array(UInt8(0)...UInt8(15)))
         let blink = C64IndexedImage(width: 16, height: 1, indices: open.indices.reversed())
         var renderers = Self.renderers
         renderers += C64VICEModel.allCases.map { .vice(C64VICESettings(model: $0)) }
-        renderers += [C64ColodoreSettings(brightness: 70), C64ColodoreSettings(contrast: 40),
-                      C64ColodoreSettings(saturation: 0)].map { .colodore($0) }
+        renderers += [C64VICESettings(brightness: 1400), C64VICESettings(contrast: 600),
+                      C64VICESettings(saturation: 0)].map { .vice($0) }
         for renderer in renderers {
             let palette = renderer.displayPalette
             for frame in [open, blink] {
@@ -278,7 +242,7 @@ final class PublicRenderingAPITests: XCTestCase {
         let image = Self.paletteImage
         let mask = (0..<34).map { $0 % 5 == 0 }
         let canonical = try C64IndexedPNGEncoder.encode(image, transparentPixels: mask)
-        let palette = C64ColodoreSettings(brightness: 75).displayPalette()
+        let palette = C64VICESettings(brightness: 2000).displayPalette()
         XCTAssertNotEqual(palette[0], C64RGBColor(r: 0, g: 0, b: 0))
         let output = try C64IndexedPNGEncoder.encode(image, transparentPixels: mask, palette: palette)
         let metadata = try C64PNGMetadata.read(from: output)
@@ -291,7 +255,7 @@ final class PublicRenderingAPITests: XCTestCase {
 
     func testDuplicateDisplayColorsKeepAllSixteenSlots() throws {
         let image = Self.paletteImage
-        let palette = C64ColodoreSettings(brightness: 0, contrast: 0, saturation: 0).displayPalette()
+        let palette = C64VICESettings(saturation: 0, model: .mos6569R1).displayPalette()
         XCTAssertLessThan(Set(palette.map { UInt32($0.r) << 16 | UInt32($0.g) << 8 | UInt32($0.b) }).count, 16)
         let output = try C64IndexedPNGEncoder.encode(image, palette: palette)
         let metadata = try C64PNGMetadata.read(from: output)

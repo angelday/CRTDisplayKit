@@ -270,11 +270,20 @@ public enum C64ImageImportAnalyzer {
     /// (another monitor setting, another chip) sit nearer that family's
     /// reference than the other's, and matching against the wrong family is
     /// what misplaces colors: Pepto's alone sends VICE's purple to light blue,
-    /// and VICE's alone moves Colodore grays down a step.
+    /// and VICE's alone moves Pepto's grays down a step.
     private static let perceptualReferenceLabs: [[(L: Double, a: Double, b: Double)]] = [
-        ColodorePaletteReference.expectedDefaultVICII.map { rgbToLab(C64RGBColor(r: $0.r, g: $0.g, b: $0.b)) },
+        peptoPalette.map { rgbToLab($0) },
         canonicalPalette.map { rgbToLab($0) },
     ]
+
+    /// Pepto's palette, the former canonical palette, in index order: the
+    /// catalog's `pepto-default` entry.
+    static let peptoPalette: [C64RGBColor] = {
+        guard let pepto = C64KnownPaletteData.palettes.first(where: { $0.id == "pepto-default" }) else {
+            preconditionFailure("The known palette catalog has no pepto-default entry")
+        }
+        return pepto.mappings.sorted { $0.value < $1.value }.map(\.key)
+    }()
 
     fileprivate static func indexedImage(width: Int,
                                          height: Int,

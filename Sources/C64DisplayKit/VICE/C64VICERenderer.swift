@@ -23,8 +23,7 @@ public struct C64VICERenderer {
     /// (600x400 points for a 320x200 image) and `.presentation3x` the same double-size frame scaled up with VICE's
     /// bicubic filter, as VICE shows it in a window enlarged to 3x (900x600 points), since VICE renders its CRT only
     /// at double size. Square-pixel outputs present the frame with the aspect off, except that
-    /// `.squarePixels(scale: 2)` at one pixel per point is the double-size frame itself. `.signalRGB` is not
-    /// supported.
+    /// `.squarePixels(scale: 2)` at one pixel per point is the double-size frame itself.
     ///
     /// The output has `deviceScale` pixels per point on each side. VICE filters its frame directly into the device
     /// pixels, so the output for `deviceScale` 2 is VICE's window on a Retina display, not the one-pixel-per-point
@@ -75,7 +74,6 @@ public struct C64VICERenderer {
         -> (scale: Int, aspectMode: C64VICEAspectMode, presents: Bool) {
         let presentation: (scale: Int, aspectMode: C64VICEAspectMode)
         switch output {
-        case .signalRGB: throw C64RendererError.unsupportedOutput(output)
         case .presentation2x: presentation = (2, .trueAspect)
         case .presentation3x: presentation = (3, .trueAspect)
         case .presentation(let scale): presentation = (scale, .trueAspect)

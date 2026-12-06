@@ -11,19 +11,15 @@ import subprocess
 import tempfile
 import zlib
 
-COLODORE_PALETTE = bytes.fromhex(
-    "000000 ffffff 813338 75cec8 8e3c97 56ac4d 2e2c9b edf171 "
-    "8e5029 553800 c46c71 4a4a4a 7b7b7b a9ff9f 706deb b2b2b2"
-)
 PALETTE = bytes.fromhex(
     "000000 ffffff af3c58 7ef3d6 aa40f5 62d532 2c3dec ffff46 "
     "b7631e 775300 ee7b95 626262 949494 b7ff86 7385ff cdcdcd"
 )
 
 DEFAULTS = {
-    "version": 1, "brightness": 50, "contrast": 100, "saturation": 50,
-    "scan_lines": True, "hanover_bars": False, "chroma_subsampling": True,
-    "delay_line": True, "delay_type": "u-only-1084", "chip_revision": "vicii-normal",
+    "version": 1, "brightness": 1000, "contrast": 1250, "saturation": 1250, "tint": 1000, "gamma": 1000,
+    "blur": 500, "scanline_shade": 750, "odd_line_phase": 1250, "odd_line_offset": 750,
+    "delay_line": "full", "vicii_model": "8565",
 }
 
 
@@ -120,7 +116,7 @@ def main():
     root = Path(__file__).resolve().parents[2]
     work = options.output_directory.resolve() if options.output_directory else Path(tempfile.mkdtemp(prefix="c64displaykit-cli-"))
     work.mkdir(parents=True, exist_ok=True)
-    source = root / "Tests/C64DisplayKitTests/Resources/Goldens/strikeforce-canonical-display-input-320x200.png"
+    source = root / "Tests/C64DisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png"
     results = []
 
     def invoke(arguments, code=0, binary=executable):
@@ -157,46 +153,41 @@ def main():
         return width, height, rgba, chunks
 
     image_case("indexed", [source], (320, 200), indexed=True)
-    image_case("render-2x", ["--render", "2x", source], (600, 399))
-    image_case("render-3x", ["--render", "3x", source], (900, 598))
+    image_case("render-2x", ["--render", "2x", source], (600, 400))
+    image_case("render-3x", ["--render", "3x", source], (900, 600))
+    image_case("square-2x", ["--render", "2x", "--square-pixels", source], (640, 400))
     image_case("square-3x", ["--render", "3x", "--square-pixels", source], (960, 600))
-    configured = image_case("configured", ["--render", "3x", "--config", config_path, source], (900, 598))
+    configured = image_case("configured", ["--render", "3x", "--config", config_path, source], (900, 600))
     assert configured[:3] == decode_png(work / "render-3x.png")[:3]
-    overridden = image_case("config-override", ["--render", "2x", "--config", config_path, "--brightness", "55", source], (600, 399))
-    direct = image_case("direct-override", ["--render", "2x", "--brightness", "55", source], (600, 399))
-    assert overridden[:3] == direct[:3]
-    image_case("calibrated", ["--render", "3x", "--brightness", "55", "--contrast", "95", "--saturation", "60", "--vicii-first-revision", "--hanover-bars", "--delay-type", "full-chroma", source], (900, 598))
+    adjusted_path = work / "adjusted.json"
+    adjusted_path.write_text(json.dumps({**defaults, "brightness": 1100, "saturation": 900, "delay_line": "u-only"}))
+    adjusted = image_case("adjusted", ["--render", "3x", "--config", adjusted_path, source], (900, 600))
+    assert adjusted[2] != configured[2]
+    model = image_case("model-override", ["--render", "3x", "--config", config_path, "--vicii-model", "6569r1", source], (900, 600))
+    configured_model = work / "model-configured.json"
+    configured_model.write_text(json.dumps({**defaults, "vicii_model": "6569r1"}))
+    assert model[:3] == image_case("model-configured", ["--render", "3x", "--config", configured_model, source], (900, 600))[:3]
+    assert model[2] != configured[2]
 
+    # The display palette at VICE's defaults is the canonical palette; a configuration and model change it.
     palette_path = work / "palette.png"
     invoke(["--palette", palette_path])
     width, height, rgba, _ = decode_png(palette_path)
     assert (width, height) == (256, 20)
-    assert bytes(channel for index in range(16) for channel in rgba[index * 16 * 4:index * 16 * 4 + 3]) == COLODORE_PALETTE
+    assert bytes(channel for index in range(16) for channel in rgba[index * 16 * 4:index * 16 * 4 + 3]) == PALETTE
     if reference:
         reference_palette = work / "reference-palette.png"
         invoke(["--palette", reference_palette], binary=reference)
         assert decode_png(reference_palette)[:3] == (width, height, rgba)
-    results.append({"case": "palette", "passed": True, "referenceMatch": reference is not None})
-
-    # VICE's palette at its defaults is the canonical palette; a configuration and model change it.
-    vice_palette_path = work / "vice-palette.png"
-    invoke(["--palette", vice_palette_path, "--renderer", "vice"])
-    width, height, rgba, _ = decode_png(vice_palette_path)
-    assert (width, height) == (256, 20)
-    assert bytes(channel for index in range(16) for channel in rgba[index * 16 * 4:index * 16 * 4 + 3]) == PALETTE
-    vice_config = work / "vice-palette.json"
-    vice_settings = json.loads(invoke(["config", "--renderer", "vice"]).stdout)
-    vice_settings["brightness"] = 1500
-    vice_config.write_text(json.dumps(vice_settings))
-    bright_palette_path = work / "vice-palette-bright.png"
-    invoke(["--palette", bright_palette_path, "--renderer", "vice", "--config", vice_config, "--vicii-model", "6569r1"])
+    bright_config = work / "palette-bright.json"
+    bright_config.write_text(json.dumps({**defaults, "brightness": 1500}))
+    bright_palette_path = work / "palette-bright.png"
+    invoke(["--palette", bright_palette_path, "--config", bright_config, "--vicii-model", "6569r1"])
     bright = decode_png(bright_palette_path)[2]
     assert bright != rgba and bright[0:3] != bytes(3)
-    for arguments in (["--renderer", "vice", "--brightness", "60"], ["--vicii-model", "8565"],
-                      ["--config", vice_config], ["--renderer", "vice", "--vicii-model", "6569x"],
-                      ["--renderer", "vice", "--vicii-first-revision", "--vicii-model", "8565"]):
+    for arguments in (["--brightness", "60"], ["--renderer", "vice"], ["--vicii-model", "6569x"], ["--config"]):
         invoke(["--palette", work / "rejected-palette.png", *arguments], code=64)
-    results.append({"case": "VICE palette, configuration and model, rejected Colodore options", "passed": True})
+    results.append({"case": "palette, configuration and model, rejected options", "passed": True, "referenceMatch": reference is not None})
 
     transparent = work / "transparent-input.png"
     write_rgba(transparent, [(129, 51, 56, 255), (46, 44, 155, 0), (255, 255, 255, 255)])
@@ -216,15 +207,19 @@ def main():
     invoke([many, work / "many-indexed.png"], code=1)
     results.extend([{"case": "partial-alpha rejection", "passed": True}, {"case": "over-sixteen-color rejection", "passed": True}])
 
-    for name, change in [("version", {"version": 2}), ("unknown-key", {"gamma": 2.2}),
-                         ("out-of-range", {"brightness": 101}), ("delay-value", {"delay_type": "unknown"})]:
+    for name, change in [("version", {"version": 2}), ("unknown-key", {"hanover_bars": False}),
+                         ("out-of-range", {"brightness": 2001}), ("delay-value", {"delay_line": "unknown"}),
+                         ("model-value", {"vicii_model": "6567"})]:
         invalid = work / f"invalid-{name}.json"
         invalid.write_text(json.dumps({**defaults, **change}))
         invoke(["--render", "3x", "--config", invalid, source, work / "rejected.png"], code=1)
         results.append({"case": f"invalid configuration: {name}", "passed": True})
     invoke(["--config", config_path, source], code=64)
-    invoke(["--render", "2x", "--brightness", "nan", source], code=64)
-    results.extend([{"case": "config requires rendering", "passed": True}, {"case": "non-finite CLI value rejection", "passed": True}])
+    invoke(["--vicii-model", "8565", source], code=64)
+    for arguments in (["--renderer", "vice"], ["--brightness", "55"], ["--vicii-first-revision"], ["--vicii-model", "6569x"]):
+        invoke(["--render", "2x", *arguments, source], code=64)
+    invoke(["config", "--renderer", "vice"], code=64)
+    results.extend([{"case": "config requires rendering", "passed": True}, {"case": "rejected render options", "passed": True}])
     fixture = root / "Tests/C64DisplayKitTests/Resources/PaletteMappings/129117.png"
     image_case(f"import-{fixture.stem}", [fixture], (320, 200), indexed=True)
 

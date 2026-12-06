@@ -1,10 +1,9 @@
 import Foundation
 import Metal
 
-/// Renders indexed images on the GPU with either renderer, producing the CPU renderers' bytes: VICE exactly, and
-/// Colodore within the tolerances in Testing.
+/// Renders indexed images on the GPU, producing the CPU renderer's bytes exactly.
 ///
-/// Creating one compiles both renderers' shaders, so make one for the app, off the main thread if the first frame
+/// Creating one compiles the shaders, so make one for the app, off the main thread if the first frame
 /// must not wait for it, and keep it. Construction does not fail; without a device or shaders, renders throw
 /// `C64RendererError.backendUnavailable`.
 ///
@@ -17,16 +16,13 @@ import Metal
 public final class C64MetalRenderer: @unchecked Sendable {
     // Immutable after initialization; Metal devices, queues, and pipeline states are thread-safe.
     public let device: MTLDevice?
-    private let colodore: ColodoreMetalRenderer
     private let vice: VICEMetalRenderer
 
-    /// Uses the package's shaders, or a compiled `default.metallib` in `libraryBundle` holding both renderers'
-    /// kernels. Compile such a library with fast math off, as the package compiles its sources, to keep VICE's
-    /// output exact.
+    /// Uses the package's shaders, or a compiled `default.metallib` in `libraryBundle` holding the VICE kernels.
+    /// Compile such a library with fast math off, as the package compiles its sources, to keep the output exact.
     public init(device: MTLDevice? = MTLCreateSystemDefaultDevice(), libraryBundle: Bundle? = nil) {
         self.device = device
         let bundle = libraryBundle ?? .module
-        colodore = ColodoreMetalRenderer(device: device, libraryBundle: bundle)
         vice = VICEMetalRenderer(device: device, libraryBundle: bundle)
     }
 
@@ -56,37 +52,27 @@ public final class C64MetalRenderer: @unchecked Sendable {
         switch renderer {
         case .vice(let settings):
             return try vice.render(image, settings: settings, output: output, deviceScale: deviceScale)
-        case .colodore(let settings):
-            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
-            return try colodore.render(image, settings: settings, output: output)
         }
     }
 
     fileprivate func makeVICESession(for image: C64IndexedImage) throws -> VICEMetalSession {
         try vice.makeSession(for: image)
     }
-
-    fileprivate func makeColodoreSession(for image: C64IndexedImage) throws -> ColodoreMetalSession {
-        try colodore.makeSession(for: image)
-    }
 }
 
-/// Renders images of one size into textures, with either renderer, from a caller's command buffers.
+/// Renders images of one size into textures from a caller's command buffers.
 ///
-/// Encoding copies the image's indices, and Colodore's settings, into buffers that no command buffer in flight
-/// still reads, so the next frame can be encoded while earlier ones are drawing, with a different image or
-/// different settings. Buffers that only the GPU writes are shared, and Metal orders their use across command
+/// Encoding copies the image's indices into buffers that no command buffer in flight still reads, and the
+/// settings' tables into the command stream, so the next frame can be encoded while earlier ones are drawing, with
+/// a different image or different settings. Buffers that only the GPU writes are shared, and Metal orders their use across command
 /// buffers on one queue. Use a session from one thread at a time, encode its renders on one command queue, and
 /// commit the command buffers you encode into: one that is never committed keeps the buffers it was given.
-///
-/// Each renderer's buffers are made the first time it draws, so switching renderers keeps both.
 public final class C64MetalSession {
     public let width: Int
     public let height: Int
 
     private let renderer: C64MetalRenderer
     private var vice: VICEMetalSession?
-    private var colodore: ColodoreMetalSession?
 
     fileprivate init(renderer: C64MetalRenderer, width: Int, height: Int) {
         self.renderer = renderer
@@ -116,12 +102,6 @@ public final class C64MetalSession {
             vice = session
             return try session.encodeRender(indices: image.indices, settings: settings, output: output,
                                             deviceScale: deviceScale, into: texture, commandBuffer: commandBuffer)
-        case .colodore(let settings):
-            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
-            let session = try colodore ?? self.renderer.makeColodoreSession(for: image)
-            colodore = session
-            return try session.encodeRender(indices: image.indices, settings: settings, output: output,
-                                            into: texture, commandBuffer: commandBuffer)
         }
     }
 }

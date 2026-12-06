@@ -53,7 +53,7 @@ final class PreparedImageImportTests: XCTestCase {
                 XCTAssertEqual(colors(prepared.mappingProposal.proposedTargetPalette), CanonicalPaletteTestSupport.colors(observed["proposedPalette"] as! [[Int]]), id)
             } else {
                 XCTAssertEqual(try prepared.accept().indexedImage.indices, expanded(observed["indices"] as! [[Int]]), id)
-                XCTAssertEqual(prepared.mappingProposal.proposedMappings.map { $0.targetIndex }, try C64ImageImportAnalyzer.sourceColors(in: image.rgba).map { color in UInt8(ColodorePaletteReference.expectedDefaultVICII.firstIndex(where: { $0.r == color.r && $0.g == color.g && $0.b == color.b })!) }, id)
+                XCTAssertEqual(prepared.mappingProposal.proposedMappings.map { $0.targetIndex }, try C64ImageImportAnalyzer.sourceColors(in: image.rgba).map { color in UInt8(C64ImageImportAnalyzer.peptoPalette.firstIndex(where: { $0.r == color.r && $0.g == color.g && $0.b == color.b })!) }, id)
             }
         }
     }

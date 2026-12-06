@@ -55,52 +55,14 @@ public struct C64ImageSize: Equatable, Hashable, Sendable {
     }
 }
 
-/// The geometry of a rendered output. Each renderer defines the exact sizes; see `C64Renderer.renderedSize`.
+/// The geometry of a rendered output. The renderer defines the exact sizes; see `C64Renderer.renderedSize`.
 public enum C64DisplayOutput: Equatable, Hashable, Sendable {
-    /// The signal at source size, without presentation scanlines. Colodore only.
-    case signalRGB
     case presentation2x
     case presentation3x
     /// Aspect-correct presentation at an integer scale.
     case presentation(scale: Int)
     /// Square pixels at an integer scale.
     case squarePixels(scale: Int)
-
-    /// Colodore's size for this output. VICE uses its window sizes instead; `C64Renderer.renderedSize` answers for
-    /// either renderer.
-    public func renderedSize(forWidth width: Int, height: Int) throws -> C64ImageSize {
-        guard width > 0, height > 0 else {
-            throw C64RendererError.invalidDimensions(width: width, height: height)
-        }
-
-        switch self {
-        case .signalRGB:
-            return C64ImageSize(width: width, height: height)
-        case .presentation2x:
-            return try aspectCorrectPresentationSize(scale: 2, width: width, height: height)
-        case .presentation3x:
-            return try aspectCorrectPresentationSize(scale: 3, width: width, height: height)
-        case .presentation(let scale):
-            return try aspectCorrectPresentationSize(scale: scale, width: width, height: height)
-        case .squarePixels(let scale):
-            guard scale > 0 else { throw C64RendererError.invalidScale(scale) }
-            return C64ImageSize(width: width * scale,
-                                height: height * scale)
-        }
-    }
-
-    public func renderedSize(for image: C64IndexedImage) throws -> C64ImageSize {
-        try image.validate()
-        return try renderedSize(forWidth: image.width, height: image.height)
-    }
-
-    private func aspectCorrectPresentationSize(scale: Int,
-                                               width: Int,
-                                               height: Int) throws -> C64ImageSize {
-        guard scale > 0 else { throw C64RendererError.invalidScale(scale) }
-        return C64ImageSize(width: Int((Double(width) * Double(scale) * 15.0 / 16.0).rounded()),
-                            height: (height - 1) * scale + 1)
-    }
 }
 
 public enum C64RendererError: Error, Equatable {
@@ -108,8 +70,6 @@ public enum C64RendererError: Error, Equatable {
     case invalidIndexCount(expected: Int, actual: Int)
     case invalidColorIndex(UInt8)
     case invalidScale(Int)
-    /// The renderer has no such output, such as VICE's `.signalRGB`.
-    case unsupportedOutput(C64DisplayOutput)
     /// A palette without exactly sixteen colors.
     case invalidPaletteCount(Int)
     /// A destination texture that is not `.rgba8Unorm` at the output's size, which is given.

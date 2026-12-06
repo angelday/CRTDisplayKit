@@ -2,8 +2,8 @@ import AppKit
 import C64DisplayKit
 import SwiftUI
 
-// metal-viewer [picture.png]: shows a C64 picture through either renderer, or as sharp pixels, and adjusts the
-// renderer's settings live.
+// metal-viewer [picture.png]: shows a C64 picture through VICE's PAL CRT, or as sharp pixels, and adjusts VICE's
+// settings live.
 
 @main
 struct MetalViewerApp: App {
@@ -48,15 +48,11 @@ struct Picture {
 struct ViewerView: View {
     let image: C64IndexedImage
 
-    @State private var usesVICE = true
     @State private var showsPixels = false
     @State private var vice = C64VICESettings.default
-    @State private var colodore = C64ColodoreSettings.default
     @State private var output = C64DisplayOutput.presentation2x
 
-    private var renderer: C64Renderer {
-        usesVICE ? .vice(vice) : .colodore(colodore)
-    }
+    private var renderer: C64Renderer { .vice(vice) }
 
     var body: some View {
         // The view's size in points is the output size at one device pixel per point.
@@ -90,10 +86,6 @@ struct ViewerView: View {
 
     private var controls: some View {
         Form {
-            Picker("Renderer", selection: $usesVICE) {
-                Text("VICE").tag(true)
-                Text("Colodore").tag(false)
-            }
             Picker("Show", selection: $showsPixels) {
                 Text("Display").tag(false)
                 Text("Pixels").tag(true)
@@ -102,36 +94,23 @@ struct ViewerView: View {
                 Text("2x").tag(C64DisplayOutput.presentation2x)
                 Text("3x").tag(C64DisplayOutput.presentation3x)
             }
-            if usesVICE {
-                Picker("VIC-II", selection: $vice.model) {
-                    ForEach(C64VICEModel.allCases) { Text($0.rawValue).tag($0) }
-                }
-                ForEach([C64VICESettings.Setting.brightness, .contrast, .saturation, .tint, .gamma, .blur,
-                         .scanlineShade]) { setting in
-                    LabeledContent(setting.title) {
-                        Slider(value: Binding(get: { Double(vice[setting]) },
-                                              set: { vice[setting] = Int($0.rounded()) }),
-                               in: Double(setting.range.lowerBound)...Double(setting.range.upperBound))
-                        Text(setting.displayString(for: vice[setting]))
-                            .monospacedDigit()
-                            .frame(width: 56, alignment: .trailing)
-                    }
-                }
-                Toggle("U-only delay line", isOn: $vice.uOnlyDelayLine)
-            } else {
-                Picker("VIC-II", selection: $colodore.chipRevision) {
-                    Text("Later revisions").tag(C64ColodoreChipRevision.vicIINormal)
-                    Text("First revision").tag(C64ColodoreChipRevision.vicIIFirst)
-                }
-                Slider(value: $colodore.brightness, in: 0...100) { Text("Brightness") }
-                Slider(value: $colodore.contrast, in: 0...100) { Text("Contrast") }
-                Slider(value: $colodore.saturation, in: 0...100) { Text("Saturation") }
-                Toggle("Scanlines", isOn: $colodore.scanLines)
-                Toggle("Delay line", isOn: $colodore.delayLine)
+            Picker("VIC-II", selection: $vice.model) {
+                ForEach(C64VICEModel.allCases) { Text($0.rawValue).tag($0) }
             }
+            ForEach([C64VICESettings.Setting.brightness, .contrast, .saturation, .tint, .gamma, .blur,
+                     .scanlineShade]) { setting in
+                LabeledContent(setting.title) {
+                    Slider(value: Binding(get: { Double(vice[setting]) },
+                                          set: { vice[setting] = Int($0.rounded()) }),
+                           in: Double(setting.range.lowerBound)...Double(setting.range.upperBound))
+                    Text(setting.displayString(for: vice[setting]))
+                        .monospacedDigit()
+                        .frame(width: 56, alignment: .trailing)
+                }
+            }
+            Toggle("U-only delay line", isOn: $vice.uOnlyDelayLine)
             Button("Reset") {
                 vice = .default
-                colodore = .default
             }
         }
     }

@@ -30,8 +30,8 @@ struct AcceptedImportProbe {
         do { try state.assign(red, to: 16); throw ProbeError.failed("invalid assignment accepted") }
         catch C64ImageImportError.invalidTargetIndex(16) {}
         try require(state == before, "invalid edit changed state")
-        let frame = try C64ColodoreRenderer().render(accepted.indexedImage, output: .signalRGB)
-        try require(frame.width == 4 && frame.height == 1 && frame.rgba.count == 16, "accepted display input failed")
+        let frame = try C64Renderer.default.render(accepted.indexedImage, output: .squarePixels(scale: 2))
+        try require(frame.width == 8 && frame.height == 2 && frame.rgba.count == 64, "accepted display input failed")
         let transferred = await Task.detached { accepted }.value
         try require(transferred == accepted, "accepted value changed across tasks")
         state.resetToInitialMappings()

@@ -4,7 +4,7 @@ Swift and browser imports share this priority:
 
 1. Preserve exact canonical RGB identities.
 2. Recognize an exact subset of a verified palette.
-3. Propose distinct targets using CIEDE2000 costs and Hungarian assignment against two references, Pepto's palette and the canonical VICE palette, and keep the assignment with the lower total cost; a tie keeps Pepto's. A source near one family is placed by that family's reference: Pepto's alone sends VICE's purple to light blue and misplaces VICE palettes at other settings, and VICE's alone moves Colodore grays down a step. Swift and JavaScript sum the costs in source order, so they break ties the same way.
+3. Propose distinct targets using CIEDE2000 costs and Hungarian assignment against two references, Pepto's palette from the `pepto-default` entry and the canonical VICE palette, and keep the assignment with the lower total cost; a tie keeps Pepto's. A source near one family is placed by that family's reference: Pepto's alone sends VICE's purple to light blue and misplaces VICE palettes at other settings, and VICE's alone moves Pepto's grays down a step. Swift and JavaScript sum the costs in source order, so they break ties the same way.
 
 The canonical profile uses VICE 3.10 factory brightness 1000, contrast 1250, saturation 1250, tint 1000, and gamma 1000 with the 8565. These factory values come from `src/video/video-resources.c`, including its VICII-specific contrast and saturation overrides. `C64VICESettings.default` and the JavaScript defaults are the same factory values. Canonical RGBs are literal constants and tests compare them with `C64VICESettings.displayPalette()` at explicit factory settings and with JavaScript.
 
@@ -19,7 +19,7 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 | Profiles | Evidence |
 |---|---|
 | `vice-default` | Frozen public canonical palette from the 8565 CRT-off color model at VICE 3.10 factory settings; generator checks its literal RGBs against both runtimes |
-| `pepto-default` | Former canonical Colodore palette, retained for exact legacy recognition |
+| `pepto-default` | Pepto's palette, the former canonical palette, retained for exact legacy recognition and as the perceptual fallback's second reference |
 | `hawkeye` | 15 identities from the Hawkeye loading screen and purple `bf6efb` from `247914.png`, which uses the same fifteen; the purple was confirmed by comparing every source pixel with the user's corrected indexed PNG |
 | `iron-lord` | 16 title-screen identities; castle reuses its nine-color subset |
 | `armalyte` | 15 confirmed identities; Iron Lord variant with different light gray |

@@ -2,7 +2,7 @@
   "description": "Swift VICE renderer outputs and CRT-off palettes that the JavaScript renderer must reproduce exactly. Settings are VICE resource integers; outputs are SHA-256 hashes of RGBA bytes. An output with a deviceScale is VICE's window at that many device pixels per point, transparent where VICE shows its background; the others have one pixel per point.",
   "images": {
     "strikeforce": "VICE/TestImages/strikeforce.png",
-    "strikeforce-320x200": "Goldens/strikeforce-canonical-display-input-320x200.png"
+    "strikeforce-320x200": "VICE/TestImages/strikeforce-320x200.png"
   },
   "outputs": [
     {

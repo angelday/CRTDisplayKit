@@ -62,7 +62,7 @@ final class ImageImportBaselineTests: XCTestCase {
                     if baseline["status"] as? String == "alreadyCanonical" {
                         XCTAssertEqual(proposal.proposedMappings.map { Int($0.targetIndex) },
                                        proposal.sourceColors.map { color in
-                            ColodorePaletteReference.expectedDefaultVICII.firstIndex { $0.r == color.r && $0.g == color.g && $0.b == color.b }!
+                            C64ImageImportAnalyzer.peptoPalette.firstIndex { $0.r == color.r && $0.g == color.g && $0.b == color.b }!
                         }, id)
                     } else {
                         XCTAssertEqual(colors(proposal.sourceColors), baseline["sourceColors"] as? [[Int]], id)

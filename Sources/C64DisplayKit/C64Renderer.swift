@@ -1,8 +1,7 @@
 import Foundation
 
 /// Which renderer draws C64 indices, with its settings. This is the front door to rendering: it answers the output
-/// size, the display palette, and the CPU render for either renderer, and `C64MetalSession` takes the same value on
-/// the GPU.
+/// size, the display palette, and the CPU render, and `C64MetalSession` takes the same value on the GPU.
 ///
 /// ```swift
 /// let renderer = C64Renderer.vice(.default)
@@ -10,10 +9,8 @@ import Foundation
 /// let output = try renderer.render(image, output: .presentation2x)
 /// ```
 public enum C64Renderer: Equatable, Hashable, Sendable {
-    /// VICE 3.10's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend. The default.
+    /// VICE 3.10's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend.
     case vice(C64VICESettings)
-    /// Pepto's Colodore model of the VIC-II video signal.
-    case colodore(C64ColodoreSettings)
 
     /// VICE at its factory settings.
     public static let `default` = C64Renderer.vice(.default)
@@ -22,17 +19,13 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
     ///
     /// `deviceScale` is the display's device pixels per point, such as `NSWindow.backingScaleFactor` rounded. VICE
     /// filters its frame directly into device pixels, so its output has `deviceScale` pixels per point on each side.
-    /// Colodore's output is defined at one pixel per point, so its size does not change with the scale. Either way,
-    /// frame the view at the size for `deviceScale` 1, in points, and give it a drawable of the size for the
-    /// display's scale; the compositor enlarges Colodore's output.
+    /// Frame the view at the size for `deviceScale` 1, in points, and give it a drawable of the size for the
+    /// display's scale.
     public func renderedSize(for output: C64DisplayOutput, width: Int, height: Int,
                              deviceScale: Int = 1) throws -> C64ImageSize {
         switch self {
         case .vice:
             return try C64VICERenderer.renderedSize(for: output, width: width, height: height, deviceScale: deviceScale)
-        case .colodore:
-            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
-            return try output.renderedSize(forWidth: width, height: height)
         }
     }
 
@@ -48,7 +41,6 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
     public var displayPalette: [C64RGBColor] {
         switch self {
         case .vice(let settings): settings.displayPalette()
-        case .colodore(let settings): settings.displayPalette()
         }
     }
 
@@ -61,9 +53,6 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
         switch self {
         case .vice(let settings):
             return try C64VICERenderer().render(image, settings: settings, output: output, deviceScale: deviceScale)
-        case .colodore(let settings):
-            guard deviceScale > 0 else { throw C64RendererError.invalidScale(deviceScale) }
-            return try C64ColodoreRenderer().render(image, settings: settings, output: output)
         }
     }
 }

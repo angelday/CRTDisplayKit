@@ -1,12 +1,12 @@
 # C64DisplayKit
 
-C64DisplayKit shows Commodore 64 artwork the way a PAL CRT shows it. It maps a picture's RGB colors to the sixteen C64 color indices, then renders those indices with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10 or with Pepto's [Colodore](https://www.colodore.com/) model of the video signal: calibrated colors, chroma effects, scanlines, and corrected pixel proportions.
+C64DisplayKit shows Commodore 64 artwork the way a PAL CRT shows it. It maps a picture's RGB colors to the sixteen C64 color indices, then renders those indices with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10: calibrated colors, chroma effects, scanlines, and corrected pixel proportions.
 
 ```text
-PNG → C64 indices → VICE or Colodore → screen or PNG
+PNG → C64 indices → VICE's PAL CRT → screen or PNG
 ```
 
-The same palettes and golden tests serve three ways in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, and a self-contained `<c64-display>` web component. The Swift package and the tool offer both renderers, with VICE the default; the web component draws only with VICE. VICE's output is the same bytes on the CPU, in Metal, and in the browser.
+The same palettes and test vectors serve three ways in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, and a self-contained `<c64-display>` web component. The output is the same bytes on the CPU, in Metal, and in the browser.
 
 ## Swift
 
@@ -16,7 +16,7 @@ Requires macOS 15+ and a Swift 6.0-compatible toolchain; the package uses Swift 
 import C64DisplayKit
 
 let image = try C64ImageImportPreparation.prepare(data: pngData).accept().indexedImage
-let renderer = C64Renderer.vice(.default)  // or .colodore(.default)
+let renderer = C64Renderer.vice(.default)
 let output = try renderer.render(image, output: .presentation3x)
 let picture = try C64NativeImageConversion.cgImage(from: output)
 ```
@@ -36,10 +36,10 @@ try session.encodeRender(image, renderer: renderer, output: .presentation2x, dev
 
 ```sh
 swift build --scratch-path /tmp/c64displaykit-build -c release --product c64displaykit
-/tmp/c64displaykit-build/release/c64displaykit --render 3x --renderer vice input.png display.png
+/tmp/c64displaykit-build/release/c64displaykit --render 3x input.png display.png
 ```
 
-Without `--render`, the tool writes the indexed PNG. It renders with Colodore unless given `--renderer vice`, and also writes palettes and configurations; see [the command-line section](USAGE.md#command-line-tool).
+Without `--render`, the tool writes the indexed PNG. It also writes palettes and configurations; see [the command-line section](USAGE.md#command-line-tool).
 
 ## Web
 
@@ -83,19 +83,18 @@ Images keep their dimensions and may contain at most sixteen visible colors with
 
 The canonical identity and indexed PNG palette is frozen to VICE 3.10's CRT-off 8565 colors at its factory color settings. Brightness, contrast, saturation, tint, and gamma are 1000, 1250, 1250, 1000, and 1000 on VICE's resource scales. These correspond to 100%, 125%, 125%, 0%, and 1.00. VICE's settings default to the same factory values. Indexed export uses the frozen factory palette unless a caller passes a renderer's display palette. Pepto's former canonical palette remains recognized as `pepto-default` with its original indices.
 
-Renderers consume indices `0...15` and produce opaque output, except that VICE leaves its window's outermost device columns transparent at device scales above 1. A separate mask preserves transparency in canonical previews, Pixels images, and indexed PNGs. Related phases share one mapping; the web component plays them, while native apps supply their own clock.
+The renderer consumes indices `0...15` and produces opaque output, except that VICE leaves its window's outermost device columns transparent at device scales above 1. A separate mask preserves transparency in canonical previews, Pixels images, and indexed PNGs. Related phases share one mapping; the web component plays them, while native apps supply their own clock.
 
-| Standard 320x200 input | Colodore | VICE |
-|---|---|---|
-| Signal RGB | 320x200 | not offered |
-| 2x presentation | 600x399 | 600x400 |
-| 3x presentation | 900x598 | 900x600 |
+| Standard 320x200 input | Size |
+|---|---|
+| 2x presentation | 600x400 |
+| 3x presentation | 900x600 |
 
-Presentation corrects C64 pixel proportions; VICE follows its own window sizes. Native APIs also offer square-pixel output and other integer scales, and VICE renders into device pixels at a display's scale. In the browser, both modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions at VICE's own window sizes. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. WebGPU, other video chips, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Versioning
 
-C64DisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and golden tests, so they are released together under one number, currently `0.3.0`. It is declared twice, as `C64DisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `c64displaykit --version` prints it, and the browser component reports it as `customElements.get("c64-display").version`.
+C64DisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and test vectors, so they are released together under one number, currently `0.3.0`. It is declared twice, as `C64DisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `c64displaykit --version` prints it, and the browser component reports it as `customElements.get("c64-display").version`.
 
 Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// C64DisplayKit 0.3.0 (3f6a7f7)`, then the VICE credit. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
 
@@ -116,4 +115,4 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The Colodore renderer's display model is based on an analysis of the JavaScript on Pepto's [Colodore](https://www.colodore.com/) page. colodore.com publishes no license, and the project license does not cover that page or [its archived copy](ReferenceFixtures/Colodore/README.md), which is excluded from the browser component. The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/C64DisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases.
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/C64DisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases.

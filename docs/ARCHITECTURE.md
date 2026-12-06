@@ -10,7 +10,7 @@ The JavaScript package exposes only the web component; its renderer, controller,
 
 ## Consumer Boundary
 
-The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names a renderer with its settings and answers output sizes, display palettes, and CPU renders. `C64MetalRenderer` and its sessions render the same on the GPU. Export writes indexed PNGs with a chosen palette and sRGB-tagged rendered images. Each renderer's reference model, its Metal implementation, and their resources are internal, so either renderer can change inside without changing consumers.
+The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names the renderer with its settings and answers output sizes, display palettes, and CPU renders. `C64MetalRenderer` and its sessions render the same on the GPU. Export writes indexed PNGs with a chosen palette and sRGB-tagged rendered images. The renderer's engine, its Metal implementation, and their resources are internal, so they can change inside without changing consumers.
 
 Rendering stops at pixels and textures. The library creates no views, windows, or layers, schedules no draws, keeps no caches across images, composites no layers, and presents no review. A native host owns:
 
@@ -21,23 +21,9 @@ Rendering stops at pixels and textures. The library creates no views, windows, o
 - C64 formats: bitmap mode rules such as cell color limits, clashes, and backgrounds, and hardware bitmap or executable export.
 - Interface: settings controls and their mapping to renderer settings, import review, and error wording.
 
-Renderer outputs and palettes are sRGB-encoded RGBA8, and the renderers apply no color management. `C64NativeImageConversion.cgImage(from:)` tags rendered output sRGB; Metal hosts tag their layers. The web component is the exception to the boundary: it owns its canvas, playback, and lifecycle.
+Renderer outputs and palettes are sRGB-encoded RGBA8, and the renderer applies no color management. `C64NativeImageConversion.cgImage(from:)` tags rendered output sRGB; Metal hosts tag their layers. The web component is the exception to the boundary: it owns its canvas, playback, and lifecycle.
 
-## Display Pipeline
-
-```text
-indices → VIC-II luma/chroma → byte-buffered signal planes → chroma resampling/delay
-→ gamma/RGB reconstruction → presentation scaling + separately scaled scanline mask
-```
-
-Numerical invariants:
-
-- Luma is quantized before RGB reconstruction; scanlines use separate raw palette luma.
-- Preserve chroma sampling, edges, compositing, gamma/clamp order, and rounding.
-- Colodore defaults use the 1084S U-only delay with Hanover bars off.
-- Presentation at scale `s` is `round(width * s * 15 / 16)` by `(height - 1) * s + 1`, including the original crop/stretch. Odd-width chroma uses `max(1, floor(width / 2))`.
-
-The Colodore renderer implements only the VIC-II pipeline analyzed from the pinned original HTML, excluding page/gallery/UI dependencies and other-chip branches. Variable geometry is a project extension. The browser component does not include it and draws only with VICE.
+## Browser Display
 
 Both browser modes use the same output choices, `2x` and `3x` with `3x` the default, and independent `aspectCorrection` control (default `true`). Geometry is shared so switching between laced playback and reconstructed intent preserves dimensions: both modes use VICE's window geometry, and disabling correction uses source dimensions multiplied by the scale. Pixels converts indices directly through VICE's CRT-off palette for the current settings and samples at output-pixel centers with nearest-neighbor scaling, preserving binary transparency and bypassing spatial CRT processing. Display draws VICE's CRT frame. Canonical import identities and indexed export use the frozen VICE 3.10 8565 factory palette, which VICE's default settings reproduce. Canvas dimensions, readback, and rendered PNG export follow the selected scale and palette settings; indexed PNG export retains source dimensions and canonical colors. Both modes validate VICE's window size against the canvas limits before committing a frame.
 
@@ -53,7 +39,7 @@ The controller renders a changed frame once and caches one still frame or two ph
 
 Preparation owns decoded RGBA, validates dimensions/limits/binary alpha and <= 16 visible colors, orders source colors, and proposes distinct C64 targets. Empty visible images fail. Native decoding preserves NSImage → TIFF → Core Image → DeviceRGB; the browser uses its decoder and sRGB Canvas. Equivalent raw data must match; decoder RGB may differ.
 
-[Known palettes](KNOWN_PALETTES.md) defines canonical → exact catalog → CIEDE2000/Hungarian priority, bounded indexed-PLTE association, aliases, and ambiguity. Metadata declarations never bypass pixel validation. The perceptual fallback matches against Pepto's palette and the canonical VICE palette and keeps the closer assignment.
+[Known palettes](KNOWN_PALETTES.md) defines canonical → exact catalog → CIEDE2000/Hungarian priority, bounded indexed-PLTE association, aliases, and ambiguity. Metadata declarations never bypass pixel validation. The perceptual fallback matches against Pepto's palette, read from the catalog's `pepto-default` entry, and the canonical VICE palette and keeps the closer assignment.
 
 Accepted results own mappings, indices, and masks. Canonical preview and indexed PNG use the same accepted data; clear renderer storage uses index 0, while PNG export alone may reserve transparent entry 16. Retained preparations support review without decoding again. Recognition identifies the source match independently of later edits or UI review status.
 
@@ -107,10 +93,10 @@ VICE's reference frames, the large test images, and `renderer-vectors.json`, whi
 
 ## Metal Sessions
 
-`C64MetalRenderer` compiles both renderers' pipelines once. A `C64MetalSession` serves one image size and builds each renderer's resources the first time that renderer draws. Both renderers compute into buffers and copy the result into the destination texture with a blit, so drawables need `framebufferOnly` off. The destination's format and size are checked before anything is encoded.
+`C64MetalRenderer` compiles its pipelines once. A `C64MetalSession` serves one image size and builds its resources the first time it draws. The renderer computes into buffers and copies the result into the destination texture with a blit, so drawables need `framebufferOnly` off. The destination's format and size are checked before anything is encoded.
 
-Buffers the CPU writes for a render, the indices for both renderers and Colodore's palette and signal rows, live in a pool of slots. Each encode takes a free slot, or makes one when all are in flight, and the command buffer's completed handler returns it, so encoding never waits for the GPU and never rewrites a buffer an earlier frame still reads. Colodore's slots keep the settings they last held and rewrite their palette and signal rows only when the settings differ. Buffers only the GPU writes, such as signal planes, the double-size frame, and output buffers, are shared by a session's renders; Metal's hazard tracking orders their use across command buffers on one queue. VICE's settings tables are copied into the command stream as bytes at encoding.
+The indices the CPU writes for a render live in a pool of slots. Each encode takes a free slot, or makes one when all are in flight, and the command buffer's completed handler returns it, so encoding never waits for the GPU and never rewrites a buffer an earlier frame still reads. Buffers only the GPU writes, such as the channel rows, the double-size frame, and output buffers, are shared by a session's renders; Metal's hazard tracking orders their use across command buffers on one queue. The settings' tables are copied into the command stream as bytes at encoding.
 
 ## Resources And Distribution
 
-Native shaders belong to the package bundle and compile when a `C64MetalRenderer` is created; pipelines and sessions are reused. Test artwork is separate from runtime resources. The JavaScript source entry is `JavaScript/src/component.js`; supporting modules live under `src/internal/`. The build bundles and minifies its dependency graph into `dist/c64-display.js`, preserving the VICE credit. The package exports only that component entry and includes the bundle, package metadata, README, and license. Generated palette tables require no runtime JSON, checkout, or fetch. Source, tests, build tools, reference HTML, fixtures, examples, engines, and verification tools are excluded from the runtime archive.
+Native shaders belong to the package bundle and compile when a `C64MetalRenderer` is created; pipelines and sessions are reused. Test artwork is separate from runtime resources. The JavaScript source entry is `JavaScript/src/component.js`; supporting modules live under `src/internal/`. The build bundles and minifies its dependency graph into `dist/c64-display.js`, preserving the VICE credit. The package exports only that component entry and includes the bundle, package metadata, README, and license. Generated palette tables require no runtime JSON, checkout, or fetch. Source, tests, build tools, fixtures, examples, engines, and verification tools are excluded from the runtime archive.

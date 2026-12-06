@@ -81,45 +81,39 @@ func runProbe() throws {
     let image = C64IndexedImage(width: width, height: height, indices: indices)
     try image.validate()
 
-    let colodore = C64Renderer.colodore(.default)
-    let signal = try metal.render(image, renderer: colodore, output: .signalRGB)
-    try compare(signal, against: colodore.render(image, output: .signalRGB),
-                label: "Signal RGB", maximum: 0, meanLimit: 0)
-
-    let withoutScanlines = C64Renderer.colodore(C64ColodoreSettings(scanLines: false))
-    try compare(metal.render(image, renderer: withoutScanlines, output: .presentation3x),
-                against: withoutScanlines.render(image, output: .presentation3x),
-                label: "Presentation 3x without scanlines", maximum: 1, meanLimit: 0.020)
-
-    let presentation = try metal.render(image, renderer: colodore, output: .presentation3x)
-    try require(presentation.width == 900 && presentation.height == 598,
+    let standard = C64Renderer.default
+    let presentation = try metal.render(image, renderer: standard, output: .presentation3x)
+    try require(presentation.width == 900 && presentation.height == 600,
                 "Standard presentation 3x dimensions changed")
-    try compare(presentation, against: colodore.render(image, output: .presentation3x),
-                label: "Presentation 3x with scanlines", maximum: 2, meanLimit: 0.020)
+    try compare(presentation, against: standard.render(image, output: .presentation3x),
+                label: "Presentation 3x", maximum: 0, meanLimit: 0)
+    let frame = try metal.render(image, renderer: standard, output: .squarePixels(scale: 2))
+    try require(frame.width == 640 && frame.height == 400, "Double-size frame dimensions changed")
+    try compare(frame, against: standard.render(image, output: .squarePixels(scale: 2)),
+                label: "Double-size frame", maximum: 0, meanLimit: 0)
 
     let viceSettings = C64VICESettings(brightness: 1100, contrast: 1000, saturation: 1300, tint: 900,
                                        uOnlyDelayLine: true, model: .mos6569R1)
     let vice = C64Renderer.vice(viceSettings)
     let vicePresentation = try metal.render(image, renderer: vice, output: .presentation3x)
     try require(vicePresentation.width == 900 && vicePresentation.height == 600,
-                "VICE presentation 3x dimensions changed")
+                "Adjusted presentation 3x dimensions changed")
     try compare(vicePresentation, against: vice.render(image, output: .presentation3x),
-                label: "VICE presentation 3x", maximum: 0, meanLimit: 0)
+                label: "Adjusted presentation 3x", maximum: 0, meanLimit: 0)
     let viceRetina = try metal.render(image, renderer: vice, output: .presentation2x, deviceScale: 2)
-    try require(viceRetina.width == 1200 && viceRetina.height == 800, "VICE device-scale dimensions changed")
+    try require(viceRetina.width == 1200 && viceRetina.height == 800, "Device-scale dimensions changed")
     // VICE leaves the outermost device columns transparent where its window is wider than its picture.
     try require(viceRetina == vice.render(image, output: .presentation2x, deviceScale: 2),
-                "VICE presentation 2x at device scale 2 differs from CPU rendering")
-    print("VICE presentation 2x at device scale 2: 1200x800, exact byte match")
+                "Presentation 2x at device scale 2 differs from CPU rendering")
+    print("Presentation 2x at device scale 2: 1200x800, exact byte match")
 
-    // One session, both renderers, different images and settings, encoded without waiting between frames.
+    // One session, different images and settings, encoded without waiting between frames.
     let session = try metal.makeSession(width: width, height: height)
     let updated = C64IndexedImage(width: width, height: height, indices: indices.map { ($0 + 1) % 16 })
-    let calibrated = C64Renderer.colodore(C64ColodoreSettings(brightness: 55, contrast: 95, saturation: 60,
-                                                             hanoverBars: true, delayType: .uOnly1084,
-                                                             chipRevision: .vicIIFirst))
-    let frames: [(C64IndexedImage, C64Renderer)] = [(image, colodore), (updated, calibrated), (image, vice),
-                                                     (updated, .default), (image, colodore)]
+    let calibrated = C64Renderer.vice(C64VICESettings(brightness: 900, contrast: 1100, saturation: 800,
+                                                      gamma: 1500, model: .mos6569))
+    let frames: [(C64IndexedImage, C64Renderer)] = [(image, standard), (updated, calibrated), (image, vice),
+                                                     (updated, standard), (image, calibrated)]
     var pending: [(MTLTexture, C64ImageSize, C64IndexedImage, C64Renderer, MTLCommandBuffer)] = []
     for (frame, renderer) in frames {
         let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
@@ -135,11 +129,11 @@ func runProbe() throws {
     for (number, frame) in pending.enumerated() {
         frame.4.waitUntilCompleted()
         if let error = frame.4.error { throw error }
-        let expected = try metal.render(frame.2, renderer: frame.3, output: .presentation2x)
+        let expected = try frame.3.render(frame.2, output: .presentation2x)
         try require(try readback(frame.0, size: frame.1, queue: queue) == expected,
-                    "Session frame \(number + 1) differs from Metal rendering")
+                    "Session frame \(number + 1) differs from CPU rendering")
     }
-    print("Session frames across renderers, images, and settings in flight together: exact byte matches")
+    print("Session frames across images and settings in flight together: exact byte matches")
 
     let rgba = indices.flatMap { index -> [UInt8] in
         let color = C64ImageImportAnalyzer.canonicalPalette[Int(index)]

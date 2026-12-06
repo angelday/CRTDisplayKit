@@ -543,7 +543,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const snapshot=vice.displayPalette;
     snapshot[0][0]^=255;
     check(equal(paletteRows(vice.displayPalette),paletteRows(palette)),"displayPalette snapshots do not change subsequent results");
-    const smallURL=resources+"Goldens/strikeforce-canonical-display-input-320x200.png";
+    const smallURL=resources+"VICE/TestImages/strikeforce-320x200.png";
     const smallImage=(await api.preparePNG(await (await fetch(smallURL)).blob())).accept().indexedImage;
     const small=create({src:smallURL,"vice-contrast":"125","vice-saturation":"125","vice-gamma":"2.2"});await small.ready;
     small.removeAttribute("vice-gamma");await expectVector(small,vector("strikeforce-320x200","presentation3x"),"320x200 starts on the display window's raster line, 900x600 at 3x",smallImage);

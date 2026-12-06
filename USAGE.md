@@ -1,6 +1,6 @@
 # C64DisplayKit Swift API And CLI
 
-The library works in three steps: import a picture as C64 color indices, render the indices with VICE or Colodore, and export indices or rendered pixels. This guide follows that order, then covers laced phases, settings, VICE's specifics, and the command-line tool. [`Examples/Swift`](Examples/Swift) holds runnable versions of the code below.
+The library works in three steps: import a picture as C64 color indices, render the indices with VICE's PAL CRT emulation, and export indices or rendered pixels. This guide follows that order, then covers laced phases, settings, VICE's specifics, and the command-line tool. [`Examples/Swift`](Examples/Swift) holds runnable versions of the code below.
 
 ## Install
 
@@ -76,27 +76,26 @@ The catalog contains eight verified tables, including Aseprite, the user-reviewe
 ## Render
 
 ```swift
-let renderer = C64Renderer.vice(.default)  // or .colodore(.default)
+let renderer = C64Renderer.vice(.default)
 let size = try renderer.renderedSize(for: .presentation3x, of: image)
 let output = try renderer.render(image, output: .presentation3x)
 ```
 
-`C64Renderer` names the renderer and carries its settings: `.vice(C64VICESettings)`, the default, or `.colodore(C64ColodoreSettings)`. It answers the output size, the display palette, and the CPU render, and the Metal renderer takes the same value. `C64VICERenderer` and `C64ColodoreRenderer` are the same CPU renderers addressed directly.
+`C64Renderer` names the renderer and carries its settings: `.vice(C64VICESettings)`, and `.default` is VICE at its factory settings. It answers the output size, the display palette, and the CPU render, and the Metal renderer takes the same value. `C64VICERenderer` is the same CPU renderer addressed directly; [VICE Renderer](#vice-renderer) covers its outputs and geometry.
 
 A `C64IndexedImage` holds one index in `0...15` per pixel; the count must equal `width * height`. `C64ImageImportAnalyzer.canonicalPalette` and `canonicalColorNames` share this fixed order: black, white, red, cyan, purple, green, blue, yellow, orange, brown, light red, dark gray, gray, light green, light blue, light gray.
 
-| Output | Colodore, 320x200 input | VICE, 320x200 input |
-|---|---|---|
-| `.signalRGB` | 320x200, without presentation scanlines | Unsupported |
-| `.presentation2x` / `.presentation3x` | 600x399 / 900x598 | 600x400 / 900x600 |
-| `.presentation(scale:)` | Integer-scale aspect-correct presentation | VICE's window at that scale |
-| `.squarePixels(scale: 3)` | 960x600 | 960x600 |
+| Output | 320x200 input |
+|---|---|
+| `.presentation2x` / `.presentation3x` | 600x400 / 900x600, VICE's window with true aspect |
+| `.presentation(scale:)` | VICE's window at that scale |
+| `.squarePixels(scale: 2)` / `.squarePixels(scale: 3)` | 640x400, the double-size frame itself / 960x600 |
 
 `C64RenderedImage.rgba` holds tightly packed, top-row-first RGBA8 pixels. Output is opaque, except that VICE leaves its window's outermost device columns transparent at device scales above 1. Border-inclusive rasters keep their size without adding a border.
 
 ### Device Scale
 
-`deviceScale` is the display's device pixels per point, such as `NSWindow.backingScaleFactor` rounded. VICE filters its frame directly into device pixels, so its output grows with the scale: 1200x800 for `.presentation2x` of a 320x200 image at scale 2, matching VICE's Retina window. Colodore's output is defined at one pixel per point, so its size ignores the scale. Either way, frame a view at `renderedSize(for:of:)` in points and give it a drawable of `renderedSize(for:of:deviceScale:)` pixels; the compositor enlarges Colodore's output.
+`deviceScale` is the display's device pixels per point, such as `NSWindow.backingScaleFactor` rounded. VICE filters its frame directly into device pixels, so its output grows with the scale: 1200x800 for `.presentation2x` of a 320x200 image at scale 2, matching VICE's Retina window. Frame a view at `renderedSize(for:of:)` in points and give it a drawable of `renderedSize(for:of:deviceScale:)` pixels.
 
 ### Pixels
 
@@ -104,7 +103,7 @@ A `C64IndexedImage` holds one index in `0...15` per pixel; the count must equal 
 let pixels = try image.pixels(palette: renderer.displayPalette, transparentPixels: accepted.transparentPixelMask)
 ```
 
-A sharp view of the same artwork draws each index through the renderer's `displayPalette`: the sixteen colors it draws without CRT effects, following its calibration and chip model. `pixels(palette:transparentPixels:)` returns that image at the source size with masked pixels transparent; enlarge it with nearest-neighbor sampling. The default palette is the canonical one.
+A sharp view of the same artwork draws each index through the renderer's `displayPalette`: the sixteen colors it draws without CRT effects, following its calibration and VIC-II model. `pixels(palette:transparentPixels:)` returns that image at the source size with masked pixels transparent; enlarge it with nearest-neighbor sampling. The default palette is the canonical one.
 
 ### Color
 
@@ -124,11 +123,11 @@ commandBuffer.present(drawable)
 commandBuffer.commit()
 ```
 
-`C64MetalRenderer` renders both renderers on the GPU with the CPU renderers' results: VICE byte for byte, and Colodore within the tolerances in [Testing](docs/TESTING.md). Creating one compiles both renderers' shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. Construction does not fail; without a device or shaders, rendering throws `C64RendererError.backendUnavailable`. The default uses the package bundle's shader source; `libraryBundle` can supply a compiled `default.metallib` holding both renderers' kernels, compiled with fast math off to keep VICE exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
+`C64MetalRenderer` renders on the GPU with the CPU renderer's results byte for byte. Creating one compiles its shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. Construction does not fail; without a device or shaders, rendering throws `C64RendererError.backendUnavailable`. The default uses the package bundle's shader source; `libraryBundle` can supply a compiled `default.metallib` holding the VICE kernels, compiled with fast math off to keep the output exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
 
-A `C64MetalSession` renders any image of its size, with either renderer and any settings, into a caller's command buffer; an image of another size throws `invalidDimensions`. It keeps its buffers between renders, so keep a session for each image size on screen. The destination must be an `.rgba8Unorm` texture of `renderer.renderedSize(for:of:deviceScale:)`: a drawable of a layer with `framebufferOnly` off, since the render copies into it, or a private texture from `makeTexture(renderer:output:width:height:deviceScale:)` for your own shaders to read. Anything else throws `invalidDestination(expected:)` with the size it needs.
+A `C64MetalSession` renders any image of its size, with any settings, into a caller's command buffer; an image of another size throws `invalidDimensions`. It keeps its buffers between renders, so keep a session for each image size on screen. The destination must be an `.rgba8Unorm` texture of `renderer.renderedSize(for:of:deviceScale:)`: a drawable of a layer with `framebufferOnly` off, since the render copies into it, or a private texture from `makeTexture(renderer:output:width:height:deviceScale:)` for your own shaders to read. Anything else throws `invalidDestination(expected:)` with the size it needs.
 
-Encoding copies the image's indices, and Colodore's settings, into buffers no command buffer in flight still reads, so the next frame can be encoded while earlier ones draw, with a different image or settings, without waiting. Use a session from one thread at a time, encode its renders on one command queue, and commit every command buffer you encode into: one that is never committed keeps the buffers it was given.
+Encoding copies the image's indices into buffers no command buffer in flight still reads, and the settings' tables into the command stream, so the next frame can be encoded while earlier ones draw, with a different image or settings, without waiting. Use a session from one thread at a time, encode its renders on one command queue, and commit every command buffer you encode into: one that is never committed keeps the buffers it was given.
 
 A view showing rendered output sets the pixel format to `.rgba8Unorm`, turns `framebufferOnly` off, tags its layer sRGB, sizes its drawable itself, and draws again when its content or its window's backing scale changes. [`metal-viewer`](Examples/Swift/Sources/metal-viewer/C64DisplayView.swift) does this in an `MTKView` for SwiftUI.
 
@@ -165,21 +164,15 @@ Accepted `intent`/`phaseA`/`phaseB` expose previews, indexed PNGs, and renderer 
 
 ## Settings And Configuration
 
-`C64ColodoreSettings` holds Colodore's calibration on its 0...100 scales and its display effects. Brightness, contrast, and saturation default to 50, 100, and 50. Scanlines, chroma subsampling, and the 1084S U-only delay line are enabled by default. Hanover bars default to off, and the VIC-II defaults to the normal revision. Gamma and phase remain model internals in the normal display contract.
-
-`C64ColodoreConfiguration` is the shared JSON configuration, schema version 1, also read by the CLI. Decode it with `JSONDecoder`, then call `settings()` to validate; encode `C64ColodoreConfiguration(settings:)` with `JSONEncoder`. `defaultJSON()` supplies defaults. Required fields/types, unknown keys, finite calibration values in `0...100`, version, delay, and chip values are checked; serialization alone does not validate external settings.
-
-```json
-{"version":1,"brightness":50,"contrast":100,"saturation":50,"scan_lines":true,"hanover_bars":false,"chroma_subsampling":true,"delay_line":true,"delay_type":"u-only-1084","chip_revision":"vicii-normal"}
-```
-
-Delay values are `full-chroma`/`u-only-1084`; chip values are `vicii-normal`/`vicii-first`. Errors use `C64ColodoreConfigurationError`. Output geometry is separate.
-
 `C64VICESettings` holds brightness, contrast, saturation, tint, gamma, blur, scanline shade, odd-line phase, and odd-line offset as integers on VICE's resource scales, the U-only delay line, and the VIC-II model. `.default` is VICE's factory settings, with 125% color and contrast, and x64sc's default model, the 8565. `C64VICESettings.Setting` lists each integer setting's range and VICE's display format. The odd-line phase is accepted but, as in VICE, has no effect. `C64VICEModel` offers x64sc's PAL models: `.mos6569R1` (the first revision, with five luminance levels), `.mos6569`, and `.mos8565`.
 
 `displayPalette()` gives the sixteen colors VICE draws with its CRT filter off, and writes into its screenshots, for the settings' model, brightness, contrast, saturation, tint, and gamma. It suits a sharp view of the same artwork beside the CRT output; the other settings apply only to the CRT filter.
 
-`C64VICEConfiguration` is a separate versioned JSON configuration in snake_case: the nine integer settings, `delay_line` (`full` or `u-only`), and `vicii_model` (`6569r1`, `6569`, or `8565`). Decode it with `JSONDecoder` and call `settings()` to validate the version, ranges, and values; unknown keys fail with `C64VICEConfigurationError`. `defaultJSON()` supplies the defaults. It is separate from Colodore's configuration.
+`C64VICEConfiguration` is the versioned JSON configuration, schema version 1, also read by the CLI, in snake_case: the nine integer settings, `delay_line` (`full` or `u-only`), and `vicii_model` (`6569r1`, `6569`, or `8565`). Decode it with `JSONDecoder` and call `settings()` to validate the version, ranges, and values; unknown keys fail with `C64VICEConfigurationError`. Encode `C64VICEConfiguration(settings:)` with `JSONEncoder`; `defaultJSON()` supplies the defaults. Serialization alone does not validate external settings, and output geometry is separate.
+
+```json
+{"version":1,"brightness":1000,"contrast":1250,"saturation":1250,"tint":1000,"gamma":1000,"blur":500,"scanline_shade":750,"odd_line_phase":1250,"odd_line_offset":750,"delay_line":"full","vicii_model":"8565"}
+```
 
 ## VICE Renderer
 
@@ -200,7 +193,6 @@ let frame = try renderer.renderFrame(image, settings: C64VICESettings(contrast: 
 | `.presentation3x` | 900x600 | The same frame in a window enlarged to 3x, scaled up with VICE's bicubic filter |
 | `.presentation(scale:)` | `ceil(width * scale * 0.93650794)` by `height * scale` | A window enlarged to that scale |
 | `.squarePixels(scale:)` | `width * scale` by `height * scale` | A window of that size with the aspect off |
-| `.signalRGB` | Unsupported; throws `C64RendererError.unsupportedOutput` | — |
 
 `C64Renderer.vice(_:)` and `C64VICERenderer.renderedSize(for:width:height:)` give these sizes. The 3x output is softer than a renderer that draws its scanlines at 3x, as VICE is. The presentation matched VICE's window on an Apple GPU within 1 per channel.
 
@@ -231,20 +223,15 @@ swift build --scratch-path /tmp/c64displaykit-build -c release --product c64disp
 cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show-bin-path)/c64displaykit"
 "$cli_bin" input.png /tmp/indexed.png
 "$cli_bin" --render 3x input.png /tmp/display.png
-"$cli_bin" --render 3x --square-pixels input.png /tmp/square.png
-"$cli_bin" --palette /tmp/palette.png --brightness 55
-"$cli_bin" config > /tmp/settings.json
+"$cli_bin" --render 2x --square-pixels --vicii-model 6569r1 input.png /tmp/frame.png
+"$cli_bin" config > /tmp/vice.json
+"$cli_bin" --render 2x --config /tmp/vice.json input.png /tmp/configured.png
+"$cli_bin" --palette /tmp/palette.png --config /tmp/vice.json
 "$cli_bin" --version
-"$cli_bin" --render 2x --config /tmp/settings.json input.png /tmp/configured.png
-"$cli_bin" --render 3x --renderer vice input.png /tmp/vice-3x.png
-"$cli_bin" --render 2x --renderer vice --square-pixels --vicii-model 6569r1 input.png /tmp/vice-frame.png
-"$cli_bin" config --renderer vice > /tmp/vice.json
-"$cli_bin" --render 2x --renderer vice --config /tmp/vice.json input.png /tmp/vice-configured.png
-"$cli_bin" --palette /tmp/vice-palette.png --renderer vice --config /tmp/vice.json
 ```
 
-Default operation exports indexed PNG with the frozen VICE 3.10 factory palette, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png`, `<input>-displaykit-2x.png`/`-3x.png`, or with the VICE renderer `<input>-vice-2x.png`/`-3x.png` in the working directory.
+Default operation exports indexed PNG with the frozen VICE 3.10 factory palette, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png` or `<input>-vice-2x.png`/`-3x.png` in the working directory.
 
-`--renderer vice` renders with [the VICE renderer](#vice-renderer) instead of the default `colodore`: `--render 2x` and `3x` write VICE's presentations, and `--square-pixels` at 2x writes the double-size frame itself. Its settings come from a VICE configuration (`config --renderer vice` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`; `--vicii-first-revision` selects the 6569r1. The Colodore calibration and effect options are rejected with it. `--palette --renderer vice` writes VICE's display palette for the same configuration and model, which at VICE's defaults is the canonical palette.
+`--render 2x` and `3x` write [the VICE renderer's](#vice-renderer) presentations, and `--square-pixels` at 2x writes the double-size frame itself. Settings come from a VICE configuration (`config` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`, which overrides the configuration's model. `--palette` writes the display palette for the same configuration and model, 16x20 pixels per color, which at VICE's defaults is the canonical palette. `--config` requires `--render` or `--palette`.
 
-`--version` prints the package version, the same value as `C64DisplayKitVersion.current` in the library and the browser component's `version`; see [Versioning](README.md#versioning). Options include calibration, chip revision, scanlines, Hanover bars, chroma subsampling, delay, and `--square-pixels`; see `--help`. Explicit flags override configuration. `--config` requires `--render`, or `--palette` with `--renderer vice`; palette export uses calibration/chip settings without spatial effects. `--preview input.png` opens the unchanged source in a native window and requires manual testing.
+`--version` prints the package version, the same value as `C64DisplayKitVersion.current` in the library and the browser component's `version`; see [Versioning](README.md#versioning). `--preview input.png` opens the unchanged source in a native window and requires manual testing.
