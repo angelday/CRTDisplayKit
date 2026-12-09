@@ -7,7 +7,7 @@
 // Every bundle starts with a banner. Its first line names the package version
 // and the commit it was built from, marked "modified" when the bundled sources
 // had uncommitted changes, so a copy can always be traced back to its source.
-// The VICE credit follows it.
+// The renderers' credits follow it: VICE's, then CRT-Geom Deluxe's.
 import {build} from "esbuild";
 import {execFileSync} from "node:child_process";
 import {readFile} from "node:fs/promises";
@@ -28,9 +28,12 @@ for (const argument of process.argv.slice(2)) {
 }
 
 const {version} = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-// The renderer's credit is the first paragraph of its main module.
+// A renderer's credit is the first paragraph of the module that adapts its source.
 const credit = async path => (await readFile(new URL(path, import.meta.url), "utf8")).split("\n\n", 1)[0];
-const credits = await credit("../src/internal/vice/engine.js");
+const credits = [
+  await credit("../src/internal/vice/engine.js"),
+  await credit("../src/internal/crt-geom-deluxe/webgl.js")
+].join("\n");
 
 await build({
   absWorkingDir: root,

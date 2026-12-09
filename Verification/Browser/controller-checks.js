@@ -37,7 +37,9 @@ export async function runControllerChecks(api, fixtures) {
     require(equal(pixels(target),initial)&&ctx.getTransform().toString()===transform&&ctx.globalAlpha===.4,"construction preserves supplied canvas");
     require(!d.state.hasImage&&!d.state.loading&&!d.state.animating,"initial controller state");
     await reject(()=>d.readback(),"controller","noImage","readback before source");
-    require(!Object.hasOwn(d.state,"renderer")&&!Object.hasOwn(d.state,"viceSettings")&&d.state.settings.chipRevision==="vicii-normal","the state holds VICE's settings and the chip revision");
+    require(d.state.renderer==="auto"&&d.state.activeRenderer===null&&d.state.pictureKind===null&&d.state.pixelAspect==="square"&&
+      !Object.hasOwn(d.state,"viceSettings")&&d.state.settings.chipRevision==="vicii-normal"&&d.state.settings.crtGeomDeluxeHalation===0.1,
+      "the state holds the renderer choice, the pixel aspect, both renderers' settings, and the chip revision");
     d.updateSettings({saturation:72});require(d.state.settings.brightness===55&&d.state.settings.saturation===72,"pre-source settings patch retained");
     await d.setImage(raw);frame(d,expected(accepted,{settings:d.state.settings,output:d.state.output}),"first source uses current settings/output");
     require(d.canvas===target&&target.id==="controller-owned"&&target.style.width==="12px"&&target.isConnected,"canvas identity/CSS/placement preserved");
@@ -57,11 +59,12 @@ export async function runControllerChecks(api, fixtures) {
     require(d.state.settings.contrast===88&&d.state.output==="2x","image replacement retains display parameters");
     frame(d,expected(prep(nextRaw).accept(),{settings:d.state.settings,output:d.state.output}),"replacement parity");
     const before=held(d),stateBefore=d.state;
-    for(const [operation,code] of [[()=>d.updateSettings({brightness:201}),"invalidSettings"],[()=>d.updateSettings({scanLines:false}),"invalidSettings"],
+    for(const [operation,code] of [[()=>d.updateSettings({brightness:201}),"invalidSettings"],[()=>d.updateSettings({crtGeomDeluxeSpotSize:0.6}),"invalidSettings"],
+      [()=>d.setRenderer("colodore"),"invalidRenderer"],[()=>d.setPixelAspect("pal"),"invalidPixelAspect"],[()=>d.setPixelAspect(0.2),"invalidPixelAspect"],[()=>d.updateSettings({scanLines:false}),"invalidSettings"],
       [()=>d.updateSettings({chipRevision:"vicii-other"}),"invalidSettings"],[()=>d.replaceSettings({hanoverBars:true}),"invalidSettings"],[()=>d.setOutput("bad"),"invalidOutput"],[()=>d.setOutput("signal-rgb"),"invalidOutput"],[()=>d.setMode("bad"),"invalidMode"],[()=>d.setAspectCorrection("false"),"invalidAspectCorrection"],[()=>d.setPhaseDuration(0),"invalidPhaseDuration"]]){
       await reject(operation,"controller",code,`invalid update ${code}`);require(equal(held(d),before)&&equal(d.state,stateBefore),`invalid update preserves state/frame ${code}`);
     }
-    await reject(()=>d.setImage({width:1,height:1,rgba:Uint8Array.of(1,1,1,128)}),"preparation","partiallyTransparentPixel","partial alpha source");require(equal(held(d),before)&&!d.state.loading,"failed source preserves frame and clears loading");
+    await reject(()=>d.setImage({width:1,height:1,rgba:Uint8Array.of(0,0,0,0)}),"preparation","noVisiblePixels","source without a visible pixel");require(equal(held(d),before)&&!d.state.loading,"failed source preserves frame and clears loading");
     await reject(()=>d.setImage(Uint8Array.of(1,2,3)),"pngMetadata","invalidSignature","malformed PNG source");require(equal(held(d),before),"PNG failure preserves frame");
     const huge=prep({width:6000,height:1,rgba:new Uint8Array(6000*4).fill(255)}).accept();
     d.setOutput("3x");const priorHuge=held(d);await reject(()=>d.setImage(huge),"controller","renderFailed","oversized source output");require(equal(held(d),priorHuge),"oversized replacement preserves frame");d.setOutput("2x");
@@ -146,7 +149,7 @@ export async function runControllerChecks(api, fixtures) {
     Image.prototype.decode=function(){replacingStarted();return new Promise(()=>{});};
     const replacing=lace.setImage(Uint8Array.from(fixtures[0].bytes)).then(()=>null,error=>error);await replacingGate;
     const loadingPhase=lace.state.phase;advance(10);require(lace.state.phase!==loadingPhase&&lace.state.loading,"previous laced source keeps playing during decode");
-    await reject(()=>lace.setImage({width:1,height:1,rgba:Uint8Array.of(1,1,1,128)}),"preparation","partiallyTransparentPixel","failed replacement supersedes pending PNG");
+    await reject(()=>lace.setImage({width:1,height:1,rgba:Uint8Array.of(0,0,0,0)}),"preparation","noVisiblePixels","failed replacement supersedes pending PNG");
     require((await replacing)?.code==="superseded"&&lace.state.animating&&!lace.state.loading,"failed latest replacement preserves prior laced playback");
     Image.prototype.decode=originalDecode;
     await lace.setImage(raw);require(lace.state.sourceKind==="still"&&!lace.state.animating,"still replacement stops laced loop");
@@ -213,6 +216,64 @@ export async function runControllerChecks(api, fixtures) {
     await reject(()=>transparent.exportRenderedPNG(),"pngExport","nonOpaqueRenderedPixel","transparent Pixels rendered export retains encoder policy");
     const indexedClear=(await api.decodePNG(await transparent.exportIndexedPNG())).image;require(equal(Array.from(indexedClear.rgba),Array.from(canonical.rgba)),"transparent Pixels indexed export preserves mask");
     const iframe=document.createElement("iframe");document.body.append(iframe);try{const other=display({canvas:iframe.contentDocument.createElement("canvas"),playing:false});await other.setImage(acceptedPair);frame(other,expected(acceptedPair.phaseA),"iframe output exact pixels");other.dispose();}finally{iframe.remove();}
+    // Pictures in their own colors: CRT-Geom Deluxe draws them by default and VICE on request, with their pixel aspect.
+    // Readback is the CPU's frame; a WebGL canvas stays within the tolerance of the CPU's device pixels.
+    const gradient=(width,height)=>({width,height,rgba:Uint8Array.from(Array.from({length:width*height},(_,i)=>{const x=i%width,y=Math.floor(i/width);return [(x*6)&255,(y*10)&255,((x+y)*13)&255,255];}).flat())});
+    const pictureOf=raw=>({width:raw.width,height:raw.height,rgba:raw.rgba});
+    const deluxeExpected=(picture,{settings={},output="3x",aspectCorrection=true,pixelAspect=1,deviceScale=1}={})=>{
+      const values=api.crtGeomDeluxeSettings(api.normalizeDisplaySettings(settings));
+      const {width,height}=api.outputGeometry(output,picture,aspectCorrection,pixelAspect);
+      const f=api.renderCRTGeomDeluxe(picture,values,width*deviceScale,height*deviceScale);
+      return {...f,rgba:Array.from(f.rgba),values};
+    };
+    const deluxeFrame=(display,e,label,device=e)=>{
+      const actual=held(display);require(equal(actual,{width:e.width,height:e.height,rgba:e.rgba}),label+" readback");
+      const canvas=pixels(display.canvas),difference=api.crtGeomDeluxeDifference(device.rgba,canvas.rgba);
+      require(canvas.width===device.width&&canvas.height===device.height&&(display.state.accelerated?api.withinCRTGeomDeluxeTolerance(difference,e.values):difference.maximum===0),
+        `${label} canvas ${JSON.stringify(difference)} accelerated=${display.state.accelerated}`);
+      frames.push({label,...actual});
+    };
+    const rgbRaw=gradient(40,25),rgb=pictureOf(rgbRaw),own=display({output:"2x"});
+    let ownRenders=0;own.addEventListener("render",()=>ownRenders++);
+    await own.setImage(rgbRaw);
+    require(own.state.pictureKind==="rgb"&&own.state.activeRenderer==="crt-geom-deluxe"&&own.state.renderer==="auto","a picture in its own colors draws with CRT-Geom Deluxe");
+    deluxeFrame(own,deluxeExpected(rgb,{output:"2x"}),"CRT-Geom Deluxe square-pixel picture");
+    require(own.sourcePalette===null,"a picture in its own colors has no source palette");
+    await reject(()=>own.exportIndexedPNG(),"controller","noIndexedImage","a picture in its own colors has no indexed export");
+    const decodedRender=(await api.decodePNG(await own.exportRenderedPNG())).image;require(equal(Array.from(decodedRender.rgba),held(own).rgba),"rendered export is the CPU's frame");
+    let count=ownRenders;own.updateSettings({brightness:150,saturation:20});require(ownRenders===count,"VICE's settings do not redraw a CRT-Geom Deluxe frame");
+    own.updateSettings({crtGeomDeluxeHalation:0.2,crtGeomDeluxeCurvature:false});require(ownRenders===count+1,"CRT-Geom Deluxe's settings redraw it");
+    deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings}),"moved CRT-Geom Deluxe sliders, flat");
+    own.setPixelAspect("snes");require(own.state.pixelAspect==="snes","pixel aspect preset");
+    deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings,pixelAspect:api.PIXEL_ASPECT_PRESETS.snes}),"SNES pixel aspect widens the window");
+    require(own.readback().width===92,"SNES 40x25 at 2x is 92 wide");
+    own.setAspectCorrection(false);deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings,aspectCorrection:false}),"aspect correction off draws square pixels");
+    own.setAspectCorrection(true);own.setPixelAspect(1.25);deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings,pixelAspect:1.25}),"numeric pixel aspect");
+    own.setRenderer("vice");require(own.state.activeRenderer==="vice","VICE draws a picture in its own colors on request");
+    const viceRGB=api.renderVICE(rgb,{settings:api.viceSettings(own.state.settings),chipRevision:"vicii-normal",output:"2x",aspectCorrection:true,pixelAspect:1.25});
+    frame(own,{...viceRGB,rgba:Array.from(viceRGB.rgba)},"VICE draws a picture in its own colors byte for byte");
+    own.setMode("pixels");
+    const ownPixels=api.renderRGBPixels(rgb,{...api.outputGeometry("2x",rgb,true,1.25),adjust:null});
+    frame(own,{width:ownPixels.width,height:ownPixels.height,rgba:Array.from(ownPixels.rgba)},"VICE's Pixels mode shows a picture's own colors");
+    own.setRenderer("crt-geom-deluxe");own.updateSettings({crtGeomDeluxeBrightness:1.2,crtGeomDeluxeSaturation:1.6});
+    const adjusted=api.renderRGBPixels(rgb,{...api.outputGeometry("2x",rgb,true,1.25),adjust:api.colorAdjustment(api.crtGeomDeluxeSettings(own.state.settings))});
+    frame(own,{width:adjusted.width,height:adjusted.height,rgba:Array.from(adjusted.rgba)},"CRT-Geom Deluxe's Pixels mode applies its color sliders");
+    own.setMode("display");own.resetSettings();own.setPixelAspect("square");
+    await reject(()=>own.setImage(rgbRaw,{mapping:[]}),"controller","invalidMapping","a mapping does not apply to a picture in its own colors");
+    // C64 art with CRT-Geom Deluxe keeps the PAL C64's pixel aspect, whatever the chosen one.
+    own.setPixelAspect("snes");await own.setImage(raw);require(own.state.pictureKind==="c64"&&own.state.activeRenderer==="crt-geom-deluxe","C64 art draws with the chosen renderer");
+    deluxeFrame(own,deluxeExpected(accepted.indexedImage,{output:"2x",pixelAspect:api.PIXEL_ASPECT_PRESETS.c64}),"CRT-Geom Deluxe draws C64 art with the PAL pixel aspect");
+    own.setRenderer("auto");require(own.state.activeRenderer==="vice","auto draws C64 art with VICE");frame(own,expected(accepted,{output:"2x"}),"auto VICE frame");
+    // A picture in its own colors from PNG bytes, and at two device pixels per point.
+    const rgbPNG=new Uint8Array(await (await fetch("/Tests/CRTDisplayKitTests/Resources/CRTGeomDeluxe/rgb-40x25.png")).arrayBuffer());
+    const retina=display({output:"3x",deviceScale:2,pixelAspect:"snes"});await retina.setImage(rgbPNG);
+    const decodedRGB=(await api.decodePNG(rgbPNG)).image,rgbPicture=pictureOf({width:decodedRGB.width,height:decodedRGB.height,rgba:decodedRGB.rgba});
+    require(retina.state.pictureKind==="rgb","PNG bytes in their own colors prepare as such");
+    deluxeFrame(retina,deluxeExpected(rgbPicture,{pixelAspect:api.PIXEL_ASPECT_PRESETS.snes}),"device scale 2 reports the window at one pixel per point",
+      deluxeExpected(rgbPicture,{pixelAspect:api.PIXEL_ASPECT_PRESETS.snes,deviceScale:2}));
+    const c64PNG=new Uint8Array(await (await fetch("/Tests/CRTDisplayKitTests/Resources/CRTGeomDeluxe/c64-40x25.png")).arrayBuffer());
+    await retina.setImage(c64PNG);require(retina.state.pictureKind==="c64"&&retina.state.activeRenderer==="vice","canonical PNG bytes prepare as C64 art");
+    retina.dispose();own.dispose();
     d.dispose();target.remove();
   } finally {for(const d of displays)d.dispose();window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;if(ownNow)Object.defineProperty(performance,"now",ownNow);else delete performance.now;}
   require(scheduled.size===0,"all controller-owned animation requests canceled");
@@ -221,5 +282,6 @@ export async function runControllerChecks(api, fixtures) {
   try {const pair=api.prepareRelatedPhases({phaseA:prep(raster(3,2)),phaseB:prep(raster(3,2,1))});let stop;const switched=new Promise(resolve=>{stop=event=>{if(event.detail.reason==="phase")resolve();};live.addEventListener("render",stop);});await live.setImage(pair);
     let timeout;try{await Promise.race([switched,new Promise((_,reject)=>timeout=setTimeout(()=>reject(Error("real playback did not advance")),2000))]);}finally{clearTimeout(timeout);live.removeEventListener("render",stop);}require(live.state.animating,"real requestAnimationFrame advances laced presentation");live.pause();require(!live.state.animating,"real playback pause cancels scheduling");
   } finally {live.dispose();}
-  return {checks,eventCounts,comparisons:await Promise.all(frames.map(async({rgba,...facts})=>({...facts,sha256:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",Uint8Array.from(rgba)))).map(v=>v.toString(16).padStart(2,"0")).join("")})))};
+  const webgl={vice:api.inspectVICEWebGL(),crtGeomDeluxe:api.inspectCRTGeomDeluxeWebGL()};
+  return {checks,eventCounts,webgl,comparisons:await Promise.all(frames.map(async({rgba,...facts})=>({...facts,sha256:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",Uint8Array.from(rgba)))).map(v=>v.toString(16).padStart(2,"0")).join("")})))};
 }

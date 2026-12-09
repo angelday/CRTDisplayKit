@@ -1,0 +1,150 @@
+{
+  "description" : "Swift VICE outputs for a picture in its own colors that the JavaScript renderer must reproduce exactly: the PNG's own bytes, VICE resource integers, and SHA-256 hashes of the RGBA bytes. An output with a deviceScale is VICE's window at that many device pixels per point.",
+  "images" : {
+    "rgb" : "CRTGeomDeluxe/rgb-40x25.png"
+  },
+  "outputs" : [
+    {
+      "height" : 50,
+      "image" : "rgb",
+      "output" : "presentation2x",
+      "pixelAspect" : 1,
+      "settings" : {
+        "blur" : 500,
+        "brightness" : 1000,
+        "contrast" : 1250,
+        "gamma" : 1000,
+        "oddLineOffset" : 750,
+        "oddLinePhase" : 1250,
+        "saturation" : 1250,
+        "scanlineShade" : 750,
+        "tint" : 1000,
+        "uOnlyDelayLine" : false
+      },
+      "sha256" : "ea5f8d1e7b9c6149ee30d11b5f0ddfa8ae8fad324c6d9cafa412f05b46ab3d7c",
+      "width" : 80
+    },
+    {
+      "height" : 50,
+      "image" : "rgb",
+      "output" : "presentation2x",
+      "pixelAspect" : 1.1428572,
+      "settings" : {
+        "blur" : 500,
+        "brightness" : 1000,
+        "contrast" : 1250,
+        "gamma" : 1000,
+        "oddLineOffset" : 750,
+        "oddLinePhase" : 1250,
+        "saturation" : 1250,
+        "scanlineShade" : 750,
+        "tint" : 1000,
+        "uOnlyDelayLine" : false
+      },
+      "sha256" : "71d615495fa3e76c5d43ecb7a837c48e2652d48e659a95b9e8f37684de48ee32",
+      "width" : 92
+    },
+    {
+      "height" : 75,
+      "image" : "rgb",
+      "output" : "presentation3x",
+      "pixelAspect" : 1.1428572,
+      "settings" : {
+        "blur" : 500,
+        "brightness" : 1000,
+        "contrast" : 1250,
+        "gamma" : 1000,
+        "oddLineOffset" : 750,
+        "oddLinePhase" : 1250,
+        "saturation" : 1250,
+        "scanlineShade" : 750,
+        "tint" : 1000,
+        "uOnlyDelayLine" : false
+      },
+      "sha256" : "799b09ccd81ce0022664474d0c381b4ff75d664ff7f28a10bad3b55787b77741",
+      "width" : 138
+    },
+    {
+      "height" : 75,
+      "image" : "rgb",
+      "output" : "presentation3x",
+      "pixelAspect" : 1.0396417,
+      "settings" : {
+        "blur" : 600,
+        "brightness" : 1100,
+        "contrast" : 1300,
+        "gamma" : 1100,
+        "oddLineOffset" : 900,
+        "oddLinePhase" : 1250,
+        "saturation" : 1400,
+        "scanlineShade" : 700,
+        "tint" : 1080,
+        "uOnlyDelayLine" : true
+      },
+      "sha256" : "bcfdf2e7baa4713dea25b2314fb643d6cab66d03d1c297696e7bb771f650ce21",
+      "width" : 125
+    },
+    {
+      "height" : 75,
+      "image" : "rgb",
+      "output" : "square3x",
+      "pixelAspect" : 1.1428572,
+      "settings" : {
+        "blur" : 600,
+        "brightness" : 1100,
+        "contrast" : 1300,
+        "gamma" : 1100,
+        "oddLineOffset" : 900,
+        "oddLinePhase" : 1250,
+        "saturation" : 1400,
+        "scanlineShade" : 700,
+        "tint" : 1080,
+        "uOnlyDelayLine" : true
+      },
+      "sha256" : "f26b40fcf41a8321044765b5d26508f28755e0381b592e5aa03ce188a8ede6aa",
+      "width" : 120
+    },
+    {
+      "deviceScale" : 2,
+      "height" : 100,
+      "image" : "rgb",
+      "output" : "presentation2x",
+      "pixelAspect" : 1.1428572,
+      "settings" : {
+        "blur" : 500,
+        "brightness" : 1000,
+        "contrast" : 1250,
+        "gamma" : 1000,
+        "oddLineOffset" : 750,
+        "oddLinePhase" : 1250,
+        "saturation" : 1250,
+        "scanlineShade" : 750,
+        "tint" : 1000,
+        "uOnlyDelayLine" : false
+      },
+      "sha256" : "b3556bac7abdf2f32a52215a2a05b615a5f8b259b6c2244bfac0d18bf8fcd726",
+      "width" : 184
+    },
+    {
+      "deviceScale" : 2,
+      "height" : 150,
+      "image" : "rgb",
+      "output" : "presentation3x",
+      "pixelAspect" : 1,
+      "settings" : {
+        "blur" : 600,
+        "brightness" : 1100,
+        "contrast" : 1300,
+        "gamma" : 1100,
+        "oddLineOffset" : 900,
+        "oddLinePhase" : 1250,
+        "saturation" : 1400,
+        "scanlineShade" : 700,
+        "tint" : 1080,
+        "uOnlyDelayLine" : true
+      },
+      "sha256" : "fa4267de01a4dc16eaeb2cf4fd6ff5fc7c1d7ef0109d03b1a3a60ea0d9afc350",
+      "width" : 240
+    }
+  ]
+}

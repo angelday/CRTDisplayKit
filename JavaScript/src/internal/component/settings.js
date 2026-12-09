@@ -1,13 +1,16 @@
-// The component's rendering settings: VICE's, whose names carry a vice prefix, and chipRevision. The controller
-// keeps them under VICE's own names.
-import { DEFAULT_DISPLAY_SETTINGS, normalizeDisplaySettings } from "../vice/settings.js";
+// The component's rendering settings: VICE's, whose names carry a vice prefix, chipRevision, and CRT-Geom Deluxe's,
+// whose names carry a crtGeomDeluxe prefix. The controller keeps VICE's under VICE's own names.
+import { DEFAULT_DISPLAY_SETTINGS, normalizeDisplaySettings } from "../settings.js";
 
 const capitalized = (key) => key[0].toUpperCase() + key.slice(1);
 
 // Public name -> the controller's name.
 const FIELDS = Object.freeze(
   Object.fromEntries(
-    Object.keys(DEFAULT_DISPLAY_SETTINGS).map((key) => [key === "chipRevision" ? key : `vice${capitalized(key)}`, key]),
+    Object.keys(DEFAULT_DISPLAY_SETTINGS).map((key) => [
+      key === "chipRevision" || key.startsWith("crtGeomDeluxe") ? key : `vice${capitalized(key)}`,
+      key,
+    ]),
   ),
 );
 

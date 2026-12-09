@@ -211,6 +211,31 @@ function proposeAvailableMappings(colors, available = targetIndices) {
   );
 }
 
+// The CIEDE2000 distance within which every proposed color must sit for a picture's colors to count as C64 colors, as
+// C64ImageImportAnalyzer.c64ColorTolerance states it. Every catalog palette stays within 19.4 of the colors its
+// indices map to, while sixteen-color palettes of other machines move some color by more than 31.
+export const C64_COLOR_TOLERANCE = 22;
+
+// The farthest a mapping moves a source color: the CIEDE2000 distance from a source color to its index's color, in the
+// nearer of the two palettes proposals match against, Pepto's and the canonical one.
+export function largestProposedColorDistance(mappings) {
+  let largest = 0;
+  for (const { sourceColor, targetIndex } of mappings) {
+    const lab = rgbToLab(sourceColor);
+    largest = Math.max(largest, Math.min(...perceptualReferenceLabs.map((reference) => ciede2000(lab, reference[targetIndex]))));
+  }
+  return largest;
+}
+
+// Whether a prepared import's colors are C64 colors: canonical, a known palette's, or each within C64_COLOR_TOLERANCE
+// of the C64 color the proposal maps it to.
+export function hasC64Colors(prepared) {
+  return (
+    prepared.sourcePaletteRecognition.isRecognized ||
+    largestProposedColorDistance(prepared.proposedMappings) <= C64_COLOR_TOLERANCE
+  );
+}
+
 export function proposeMappings(sourceColors) {
   const colors = immutableColors(sourceColors);
   if (colors.length > 16) {

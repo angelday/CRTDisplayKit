@@ -1,13 +1,13 @@
 // Declarative sources, reflected controls, and connection lifecycle for <crt-display>.
-import { createDisplayController, displayPalette } from "./internal/controller.js";
+import { activeRenderer, createDisplayController, displayPalette } from "./internal/controller.js";
 import {
   createDecodedRGBAImage,
-  prepareImageImport,
   prepareRelatedPhases,
   evenColumnPhaseIndex,
   C64ImportError,
 } from "./internal/import.js";
 import { preparePNG } from "./internal/png.js";
+import { preparePicture, preparePNGPicture } from "./internal/picture.js";
 import { createDisplayInspector } from "./internal/component/inspector.js";
 import {
   normalizeComponentSettings,
@@ -74,8 +74,9 @@ function snapshotInput(value) {
 
 class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   // The element's contract: another build registers over it only with the same number. 2 removed the renderer
-  // choice and Colodore's settings.
-  static [REGISTRATION] = 2;
+  // choice and Colodore's settings; 3 added CRT-Geom Deluxe, the renderer choice, pictures in their own colors, and
+  // their pixel aspect.
+  static [REGISTRATION] = 3;
   /** The CRTDisplayKit version this component was built from. */
   static version = VERSION;
   static observedAttributes = [
@@ -213,8 +214,8 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#controller.addEventListener("error", this.#onPlaybackError);
   }
 
-  // Device pixels per CSS pixel for VICE's Display frames: the window's device pixel ratio, rounded to a whole
-  // number as VICE's own window scales are. A ratio below 1.5 draws one pixel per CSS pixel.
+  // Device pixels per CSS pixel for Display frames: the window's device pixel ratio, rounded to a whole number as
+  // VICE's own window scales are. A ratio below 1.5 draws one pixel per CSS pixel.
   #deviceScale() {
     const ratio = this.ownerDocument.defaultView?.devicePixelRatio;
     return Number.isFinite(ratio) && ratio > 1 ? Math.round(ratio) : 1;
@@ -247,7 +248,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
   };
 
-  // A VICE frame drawn at a device scale above one has more canvas pixels than CSS pixels. The element then takes
+  // A Display frame drawn at a device scale above one has more canvas pixels than CSS pixels. The element then takes
   // the frame's CSS width as its intrinsic width, as a canvas of that size would give it, so the device pixels map
   // one to one onto the display while page CSS can still resize the element.
   #updateIntrinsicSize() {
@@ -288,6 +289,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     this.#hasRenderedImage = true;
     this.#canvas.hidden = false;
     this.#updateIntrinsicSize();
+    if (event.detail.reason === "source") this.#updateAccessibleLabel();
     if (event.detail.reason !== "phase") this.#inspector?.update();
     this.#emitEvent("render", {
       reason: event.detail.reason,
@@ -319,9 +321,14 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       this.#canvas.removeAttribute("aria-label");
     } else {
       this.#canvas.removeAttribute("aria-hidden");
-      this.#canvas.setAttribute("aria-label", label ?? "C64 artwork");
+      this.#canvas.setAttribute("aria-label", label ?? this.#defaultLabel());
     }
     this.#inspector?.update();
+  }
+
+  // The label without alt text: C64 artwork, or any other artwork in its own colors.
+  #defaultLabel() {
+    return this.#controller?.state.pictureKind === "rgb" ? "Artwork" : "C64 artwork";
   }
 
   #updateInspector() {
@@ -329,6 +336,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     if (this.hasAttribute("inspector")) {
       this.#inspector ??= createDisplayInspector(this, this.#canvas, {
         sourceSize: () => this.#controller?.sourceSize,
+        defaultLabel: () => this.#defaultLabel(),
         localFileName: () => this.#source?.kind === "image" ? this.#source.value?.name : "",
       });
     } else {
@@ -431,16 +439,16 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
     const kind = importValueKinds.get(input);
     let prepared;
-    if (["prepared", "accepted", "relatedPrepared", "relatedAccepted"].includes(kind)) {
+    if (["picture", "prepared", "accepted", "relatedPrepared", "relatedAccepted"].includes(kind)) {
       prepared = input;
     } else if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
-      prepared = prepareImageImport(input);
+      prepared = preparePicture(input);
     } else if (
       (typeof Blob !== "undefined" && input instanceof Blob) ||
       input instanceof Uint8Array ||
       input instanceof ArrayBuffer
     ) {
-      prepared = await preparePNG(input, { signal });
+      prepared = await preparePNGPicture(input, { signal });
     } else {
       throw componentError("invalidInput");
     }
@@ -575,6 +583,10 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
       if (this.#controller) {
         if (Object.values(SETTING_ATTRIBUTES).includes(property)) {
           this.#controller.updateSettings(controllerSettings({ [property]: value }));
+        } else if (property === "renderer") {
+          this.#controller.setRenderer(value);
+        } else if (property === "pixelAspect") {
+          this.#controller.setPixelAspect(value);
         } else if (property === "output") {
           this.#controller.setOutput(value);
         } else if (property === "mode") {
@@ -779,8 +791,12 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     }
   }
 
+  // The sixteen colors the drawing renderer, or the renderer that would draw C64 art, draws C64 indices in without its
+  // CRT effects.
   get displayPalette() {
-    return displayPalette(controllerSettings(this.#configuration.settings));
+    const renderer =
+      this.#controller?.state.activeRenderer ?? activeRenderer(this.#configuration.renderer, "c64");
+    return displayPalette(controllerSettings(this.#configuration.settings), renderer);
   }
 
   // The visible frame's size in CSS pixels, the size readback reports, without reading its pixels.
@@ -831,7 +847,8 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     let parsed;
     try {
       const defaultValue = parseAttribute(name, null);
-      if (value !== null && value !== undefined && typeof value !== typeof defaultValue) {
+      const pixelAspectNumber = name === "pixel-aspect" && typeof value === "number";
+      if (value !== null && value !== undefined && typeof value !== typeof defaultValue && !pixelAspectNumber) {
         throw componentError("invalidAttribute", { attribute: name });
       }
       parsed = parseAttribute(name, value === null || value === undefined ? null : String(value));

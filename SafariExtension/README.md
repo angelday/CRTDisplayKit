@@ -88,7 +88,7 @@ Manifest `world` needs Safari 18, which the manifest states as its minimum versi
 ## What It Leaves Alone
 
 - GIF artwork on C64GFX, GIF screenshots on CSDb, and original non-PNG screenshots on MobyGames or Lemon64, because the component reads PNG only. MobyGames gallery WebP thumbnails are replaced using their original PNGs when available.
-- Artwork with more than sixteen colors, such as a resized or filtered screenshot. The browser component renders C64 art only for now, so it rejects it, and the page keeps its own image.
+- Artwork with more than sixteen colors, such as a resized or filtered screenshot. The copy of the component CRT View carries renders C64 art only, so it rejects it, and the page keeps its own image.
 - A `.c64flip` that is not interlaced, because it alternates between different pictures rather than two phases of one.
 - Censored artwork whose cover is showing when the page loads. Dismissing the cover afterwards does not start the swap.
 - Any page whose markup does not match.

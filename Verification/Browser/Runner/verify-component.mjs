@@ -55,7 +55,8 @@ function serverFor(library) {
         body=await readFile(resolve(root,path.slice(1)));type="text/javascript";
       } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js",
         "/Tests/CRTDisplayKitTests/Resources/VICE/renderer-vectors.json","/Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce.png",
-        "/Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png"].includes(path)) {
+        "/Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png",
+        "/Tests/CRTDisplayKitTests/Resources/CRTGeomDeluxe/rgb-40x25.png"].includes(path)) {
         body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":path.endsWith(".json")?"application/json":path.endsWith(".png")?"image/png":"text/javascript";
       } else throw Error("unavailable");
       response.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store"});response.end(body);

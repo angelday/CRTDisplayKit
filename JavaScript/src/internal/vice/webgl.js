@@ -2,22 +2,16 @@
 // the Metal renderer (VICEShaders.metal) as fragment shaders. The channel
 // rows and the double-size frame reproduce the CPU's integer arithmetic; the
 // presentation filters each device pixel with the CPU's bicubic taps, in the
-// CPU's order. One context serves every <crt-display> in the page, since
-// browsers allow only a few live WebGL contexts, and each frame is copied into
-// the element's own 2D canvas, so the component's canvas stays a 2D canvas.
+// CPU's order. It draws with the page's shared context, and each frame is
+// copied into the element's own 2D canvas, so the component's canvas stays a
+// 2D canvas.
 //
 // The CPU renderer stays the reference. It draws whenever WebGL 2 is missing,
 // lost, fails its check, or cannot hold a frame, and it produces readback and
 // export, so their bytes never depend on a graphics driver.
-import { makeTables, firstRasterLine, renderVICEFrame } from "./engine.js";
-import { isUnfiltered, presentationTaps, presentVICEFrame, UNIT, windowSize } from "./presentation.js";
-
-const VERTEX = `#version 300 es
-// One triangle that covers the viewport.
-void main() {
-  vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
-}`;
+import { makeTables, firstRasterLine, fullColorEntries, renderVICEFrame } from "./engine.js";
+import { isUnfiltered, presentationTaps, presentVICEFrame, UNIT, windowSize, PAL_PIXEL_ASPECT } from "./presentation.js";
+import { sharedWebGLContext, WebGLUnavailable } from "../webgl-context.js";
 
 // 32-bit wrapping arithmetic through unsigned integers, whose overflow is
 // defined, and arithmetic right shifts written out, as in the Metal kernels.
@@ -40,6 +34,8 @@ precision highp int;
 precision highp usampler2D;
 
 uniform usampler2D indices;
+uniform highp isampler2D entryTable;
+uniform int fullColor;
 uniform int width;
 uniform int height;
 uniform int firstRasterLine;
@@ -59,14 +55,29 @@ bool isOddRow(int row) {
 }
 
 // VICE's draw buffer: rows back to back, so a column beyond either end of a
-// row is the adjacent row's, and index 0 on the lines around the frame.
+// row is the adjacent row's, and entry 0 on the lines around the frame. An
+// entry is a color index, or a full-color picture's color, black first.
 int pixel(int row, int column) {
   int position = row * width + column;
   if (position < 0 || position >= width * height) {
     return 0;
   }
   uint index = texelFetch(indices, ivec2(position % width, position / width), 0).r;
-  return int(min(index, 15u));
+  return fullColor != 0 ? int(index) : int(min(index, 15u));
+}
+
+// A full-color entry's side and center luma and its U and V, the same on both
+// line kinds, 1024 entries to a row.
+ivec4 entry(int index) {
+  return texelFetch(entryTable, ivec2(index & 1023, index >> 10), 0);
+}
+
+int sideOf(int index) {
+  return fullColor != 0 ? entry(index).x : side[index];
+}
+
+int centerOf(int index) {
+  return fullColor != 0 ? entry(index).y : center[index];
 }
 
 ivec2 chromaSums(int row, bool odd, int x) {
@@ -74,8 +85,14 @@ ivec2 chromaSums(int row, bool odd, int x) {
   int v = 0;
   for (int k = -2; k <= 1; k++) {
     int index = pixel(row, x + k);
-    u = add(u, odd ? oddU[index] : evenU[index]);
-    v = add(v, odd ? oddV[index] : evenV[index]);
+    if (fullColor != 0) {
+      ivec4 value = entry(index);
+      u = add(u, value.z);
+      v = add(v, value.w);
+    } else {
+      u = add(u, odd ? oddU[index] : evenU[index]);
+      v = add(v, odd ? oddV[index] : evenV[index]);
+    }
   }
   return ivec2(u, v);
 }
@@ -89,7 +106,7 @@ ivec3 signalAt(int y, int x) {
   ivec2 sums = chromaSums(pixelRow, odd, x);
   int previousRow = y > 0 ? y - 1 : (firstRasterLine > 0 ? -1 : 0);
   ivec2 previous = chromaSums(previousRow, isOddRow(y - 1), x);
-  int luma = add(add(side[pixel(pixelRow, x - 1)], center[pixel(pixelRow, x)]), side[pixel(pixelRow, x + 1)]);
+  int luma = add(add(sideOf(pixel(pixelRow, x - 1)), centerOf(pixel(pixelRow, x))), sideOf(pixel(pixelRow, x + 1)));
   int u = multiply(add(sums.x, previous.x), gain);
   int v = uOnlyDelayLine != 0 ? multiply(add(sums.y, sums.y), gain) : multiply(add(sums.y, previous.y), gain);
   return ivec3(luma, u, v);
@@ -243,160 +260,75 @@ const UNITS = Object.freeze({
   rowIndices: 7,
   rowWeights: 8,
   unitValues: 9,
+  entryTable: 10,
 });
 
 // Index textures kept for recently drawn images, so a laced pair's phases and a few pictures on one page alternate
 // without uploading their indices again.
 const CACHED_IMAGES = 8;
 
-class WebGLUnavailable extends Error {}
+// Full-color entries to a row of the entry table.
+const TABLE_WIDTH = 1024;
 
-function createRenderer(document) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    preserveDrawingBuffer: false,
-    powerPreference: "default",
-  });
-  if (!gl) {
-    return null;
-  }
+function createRenderer(context) {
+  const { gl } = context;
   let resources = null;
-  let lost = false;
-  canvas.addEventListener("webglcontextlost", (event) => {
-    // Allows the browser to restore the context; resources are created again on the next draw.
-    event.preventDefault();
-    lost = true;
-    resources = null;
-  });
-  canvas.addEventListener("webglcontextrestored", () => {
-    lost = false;
-  });
+  let failed = false;
 
-  function compile(type, source) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      throw new WebGLUnavailable(gl.getShaderInfoLog(shader) ?? "shader compilation failed");
-    }
-    return shader;
-  }
-
-  function program(fragment, samplers) {
-    const result = gl.createProgram();
-    gl.attachShader(result, compile(gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(result, compile(gl.FRAGMENT_SHADER, fragment));
-    gl.linkProgram(result);
-    if (!gl.getProgramParameter(result, gl.LINK_STATUS)) {
-      throw new WebGLUnavailable(gl.getProgramInfoLog(result) ?? "program link failed");
-    }
-    const uniforms = new Proxy(
-      {},
-      { get: (cache, name) => (cache[name] ??= gl.getUniformLocation(result, name)) },
-    );
-    gl.useProgram(result);
-    for (const sampler of samplers) {
-      gl.uniform1i(uniforms[sampler], UNITS[sampler]);
-    }
-    return { program: result, uniforms };
-  }
-
-  function texture(unit) {
-    const result = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, result);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return result;
-  }
-
-  function upload(unit, handle, internalFormat, width, height, format, type, data) {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(gl.TEXTURE_2D, handle);
-    gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, data);
-  }
-
-  // A render target texture and its framebuffer, resized on demand.
-  function target(unit, internalFormat, format, type) {
-    const handle = texture(unit);
-    const framebuffer = gl.createFramebuffer();
-    let size = "";
-    return {
-      handle,
-      framebuffer,
-      resize(width, height) {
-        if (size === `${width}x${height}`) {
-          return;
-        }
-        upload(unit, handle, internalFormat, width, height, format, type, null);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, handle, 0);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-          throw new WebGLUnavailable("incomplete framebuffer");
-        }
-        size = `${width}x${height}`;
-      },
-    };
-  }
+  const units = (names) => Object.fromEntries(names.map((name) => [name, UNITS[name]]));
 
   function createResources() {
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.DITHER);
-    const vertexArray = gl.createVertexArray();
-    gl.bindVertexArray(vertexArray);
-    const channels = program(CHANNELS, ["indices"]);
-    const frame = program(FRAME, ["channels", "pictureCurve", "betweenCurve"]);
-    const present = program(PRESENT, [
-      "frame",
-      "columnIndices",
-      "columnWeights",
-      "rowIndices",
-      "rowWeights",
-      "unitValues",
-    ]);
+    context.prepare();
+    const channels = context.program(CHANNELS, units(["indices", "entryTable"]));
+    const frame = context.program(FRAME, units(["channels", "pictureCurve", "betweenCurve"]));
+    const present = context.program(
+      PRESENT,
+      units(["frame", "columnIndices", "columnWeights", "rowIndices", "rowWeights", "unitValues"]),
+    );
     gl.uniform1ui(present.uniforms.zero, 0);
-    const curves = { picture: texture(UNITS.pictureCurve), between: texture(UNITS.betweenCurve) };
+    const curves = { picture: context.texture(UNITS.pictureCurve), between: context.texture(UNITS.betweenCurve) };
     const taps = {
-      columnIndices: texture(UNITS.columnIndices),
-      columnWeights: texture(UNITS.columnWeights),
-      rowIndices: texture(UNITS.rowIndices),
-      rowWeights: texture(UNITS.rowWeights),
+      columnIndices: context.texture(UNITS.columnIndices),
+      columnWeights: context.texture(UNITS.columnWeights),
+      rowIndices: context.texture(UNITS.rowIndices),
+      rowWeights: context.texture(UNITS.rowWeights),
     };
-    upload(UNITS.unitValues, texture(UNITS.unitValues), gl.R32F, 256, 1, gl.RED, gl.FLOAT, UNIT);
+    const unitValues = context.texture(UNITS.unitValues);
+    context.upload(UNITS.unitValues, unitValues, gl.R32F, 256, 1, gl.RED, gl.FLOAT, UNIT);
     return {
-      limit: Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)),
+      generation: context.generation,
+      unitValues,
+      limit: context.limit,
       channels,
       frame,
       present,
       curves,
       taps,
-      channelRows: target(UNITS.channels, gl.RGBA16I, gl.RGBA_INTEGER, gl.SHORT),
-      frameTexture: target(UNITS.frame, gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE),
+      entryTable: context.texture(UNITS.entryTable),
+      channelRows: context.target(UNITS.channels, gl.RGBA16I, gl.RGBA_INTEGER, gl.SHORT),
+      frameTexture: context.target(UNITS.frame, gl.RGBA8UI, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE),
       images: new Map(),
       boundImage: null,
       tablesKey: null,
+      tablesPicture: null,
       tapsKey: null,
     };
   }
 
+  // Uploads an image's indices, or a full-color picture's entries, and binds them.
   function bindImage(state, image) {
     let handle = state.images.get(image);
     if (handle) {
       // Most recently used last.
       state.images.delete(image);
     } else {
-      handle = texture(UNITS.indices);
-      upload(UNITS.indices, handle, gl.R8UI, image.width, image.height, gl.RED_INTEGER, gl.UNSIGNED_BYTE, image.indices);
+      handle = context.texture(UNITS.indices);
+      if (image.rgba) {
+        const { entries } = fullColorEntries(image);
+        context.upload(UNITS.indices, handle, gl.R32UI, image.width, image.height, gl.RED_INTEGER, gl.UNSIGNED_INT, entries);
+      } else {
+        context.upload(UNITS.indices, handle, gl.R8UI, image.width, image.height, gl.RED_INTEGER, gl.UNSIGNED_BYTE, image.indices);
+      }
       if (state.images.size >= CACHED_IMAGES) {
         const [oldest, oldestHandle] = state.images.entries().next().value;
         state.images.delete(oldest);
@@ -412,22 +344,38 @@ function createRenderer(document) {
     }
   }
 
-  function setTables(state, settings) {
+  function setTables(state, settings, image) {
     const key = JSON.stringify(settings);
-    if (state.tablesKey === key) {
+    const picture = image.rgba ? image : null;
+    if (state.tablesKey === key && state.tablesPicture === picture) {
       return;
     }
-    const tables = makeTables(settings);
+    const colors = picture ? fullColorEntries(picture).colors : null;
+    const tables = makeTables(settings, colors);
     const { uniforms } = state.channels;
     gl.useProgram(state.channels.program);
-    for (const name of ["side", "center", "evenU", "evenV", "oddU", "oddV"]) {
-      gl.uniform1iv(uniforms[name], tables[name]);
+    gl.uniform1i(uniforms.fullColor, picture ? 1 : 0);
+    if (picture) {
+      const rows = Math.ceil(colors.length / TABLE_WIDTH);
+      const entries = new Int32Array(TABLE_WIDTH * rows * 4);
+      for (let i = 0; i < colors.length; i++) {
+        entries.set([tables.side[i], tables.center[i], tables.evenU[i], tables.evenV[i]], i * 4);
+      }
+      if (rows > state.limit) {
+        throw new WebGLUnavailable("too many colors for the entry table");
+      }
+      context.upload(UNITS.entryTable, state.entryTable, gl.RGBA32I, TABLE_WIDTH, rows, gl.RGBA_INTEGER, gl.INT, entries);
+    } else {
+      for (const name of ["side", "center", "evenU", "evenV", "oddU", "oddV"]) {
+        gl.uniform1iv(uniforms[name], tables[name]);
+      }
     }
     gl.uniform1i(uniforms.oddLineGain, tables.oddLineGain);
     gl.uniform1i(uniforms.uOnlyDelayLine, settings.uOnlyDelayLine ? 1 : 0);
-    upload(UNITS.pictureCurve, state.curves.picture, gl.R8UI, 768, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, tables.picture);
-    upload(UNITS.betweenCurve, state.curves.between, gl.R8UI, 1536, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, tables.between);
+    context.upload(UNITS.pictureCurve, state.curves.picture, gl.R8UI, 768, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, tables.picture);
+    context.upload(UNITS.betweenCurve, state.curves.between, gl.R8UI, 1536, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, tables.between);
     state.tablesKey = key;
+    state.tablesPicture = picture;
   }
 
   function setTaps(state, presentation, key) {
@@ -437,12 +385,33 @@ function createRenderer(document) {
     const { columns, rows, columnTaps, rowTaps } = presentation;
     if (columnTaps) {
       const { taps } = state;
-      upload(UNITS.columnIndices, taps.columnIndices, gl.RGBA32I, columns.count, 1, gl.RGBA_INTEGER, gl.INT, columnTaps.index);
-      upload(UNITS.columnWeights, taps.columnWeights, gl.RGBA32F, columns.count, 1, gl.RGBA, gl.FLOAT, columnTaps.weight);
-      upload(UNITS.rowIndices, taps.rowIndices, gl.RGBA32I, rows.count, 1, gl.RGBA_INTEGER, gl.INT, rowTaps.index);
-      upload(UNITS.rowWeights, taps.rowWeights, gl.RGBA32F, rows.count, 1, gl.RGBA, gl.FLOAT, rowTaps.weight);
+      context.upload(UNITS.columnIndices, taps.columnIndices, gl.RGBA32I, columns.count, 1, gl.RGBA_INTEGER, gl.INT, columnTaps.index);
+      context.upload(UNITS.columnWeights, taps.columnWeights, gl.RGBA32F, columns.count, 1, gl.RGBA, gl.FLOAT, columnTaps.weight);
+      context.upload(UNITS.rowIndices, taps.rowIndices, gl.RGBA32I, rows.count, 1, gl.RGBA_INTEGER, gl.INT, rowTaps.index);
+      context.upload(UNITS.rowWeights, taps.rowWeights, gl.RGBA32F, rows.count, 1, gl.RGBA, gl.FLOAT, rowTaps.weight);
     }
     state.tapsKey = key;
+  }
+
+  // Binds each texture to the unit its pass reads it from, since other users of the shared context bind their own.
+  function bindTextures(state) {
+    const bound = [
+      [UNITS.channels, state.channelRows.handle],
+      [UNITS.pictureCurve, state.curves.picture],
+      [UNITS.betweenCurve, state.curves.between],
+      [UNITS.frame, state.frameTexture.handle],
+      [UNITS.columnIndices, state.taps.columnIndices],
+      [UNITS.columnWeights, state.taps.columnWeights],
+      [UNITS.rowIndices, state.taps.rowIndices],
+      [UNITS.rowWeights, state.taps.rowWeights],
+      [UNITS.unitValues, state.unitValues],
+      [UNITS.entryTable, state.entryTable],
+    ];
+    for (const [unit, handle] of bound) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, handle);
+    }
+    state.boundImage = null;
   }
 
   function pass(state, step, framebuffer, width, height) {
@@ -453,8 +422,10 @@ function createRenderer(document) {
   }
 
   // Runs the three passes and leaves the output in the canvas's bottom-left corner.
-  function render(image, settings, presentation, scale, aspectMode, deviceScale) {
-    resources ??= createResources();
+  function render(image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect) {
+    if (resources?.generation !== context.generation) {
+      resources = createResources();
+    }
     const state = resources;
     const { width, height } = image;
     const frameWidth = 2 * width;
@@ -462,17 +433,14 @@ function createRenderer(document) {
     if (sizes.some((size) => size > state.limit) || Math.max(presentation.columns.count, presentation.rows.count) > state.limit) {
       return false;
     }
-    if (canvas.width < presentation.width || canvas.height < presentation.height) {
-      canvas.width = Math.max(canvas.width, presentation.width);
-      canvas.height = Math.max(canvas.height, presentation.height);
-    }
-    if (gl.drawingBufferWidth < canvas.width || gl.drawingBufferHeight < canvas.height) {
+    if (!context.fit(presentation.width, presentation.height)) {
       return false;
     }
 
+    bindTextures(state);
     bindImage(state, image);
-    setTables(state, settings);
-    setTaps(state, presentation, JSON.stringify([width, height, scale, aspectMode, deviceScale]));
+    setTables(state, settings, image);
+    setTaps(state, presentation, JSON.stringify([width, height, scale, aspectMode, deviceScale, pixelAspect]));
 
     state.channelRows.resize(frameWidth, height + 1);
     gl.useProgram(state.channels.program);
@@ -499,72 +467,74 @@ function createRenderer(document) {
     return !gl.isContextLost();
   }
 
+  function attempt(operation) {
+    if (failed || !context.usable) {
+      return null;
+    }
+    try {
+      return operation();
+    } catch (error) {
+      if (error instanceof WebGLUnavailable) {
+        resources = null;
+        failed = true;
+        return null;
+      }
+      throw error;
+    }
+  }
+
   return {
-    canvas,
-    gl,
     get usable() {
-      return !lost && !gl.isContextLost();
+      return !failed && context.usable;
     },
     // Draws the presented frame into a 2D context at its origin. Returns false, having drawn nothing, when WebGL
     // cannot draw it, so the caller draws it on the CPU.
-    draw(context, image, settings, presentation, scale, aspectMode, deviceScale) {
-      if (lost || gl.isContextLost()) {
-        return false;
-      }
-      try {
-        if (!render(image, settings, presentation, scale, aspectMode, deviceScale)) {
-          return false;
-        }
-        const { width, height } = presentation;
-        context.drawImage(canvas, 0, canvas.height - height, width, height, 0, 0, width, height);
-        return true;
-      } catch (error) {
-        if (error instanceof WebGLUnavailable) {
-          resources = null;
-          lost = true;
-          return false;
-        }
-        throw error;
-      }
+    draw(target, image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect) {
+      return (
+        attempt(() => {
+          if (!render(image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect)) {
+            return false;
+          }
+          context.copy(target, presentation.width, presentation.height);
+          return true;
+        }) ?? false
+      );
     },
     // The presented frame's RGBA bytes, top row first, for the check below.
-    read(image, settings, presentation, scale, aspectMode, deviceScale) {
-      if (!render(image, settings, presentation, scale, aspectMode, deviceScale)) {
-        return null;
-      }
-      const { width, height } = presentation;
-      const bottomUp = new Uint8Array(width * height * 4);
-      // The output's first framebuffer row, bottom-left origin, is its last canvas row.
-      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bottomUp);
-      const rgba = new Uint8ClampedArray(bottomUp.length);
-      const row = width * 4;
-      for (let y = 0; y < height; y++) {
-        rgba.set(bottomUp.subarray((height - 1 - y) * row, (height - y) * row), y * row);
-      }
-      return rgba;
+    read(image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect) {
+      return attempt(() =>
+        render(image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect)
+          ? context.read(presentation.width, presentation.height)
+          : null,
+      );
     },
   };
 }
 
-// A small image that uses every color index on both line parities, beside its neighbors in both directions.
-function checkImage() {
-  const width = 24;
-  const height = 13;
+// A small image that uses every color index on both line parities, beside its neighbors in both directions, and a
+// full-color picture of the same size with more colors than the entry table has in a row.
+function checkImages() {
+  const width = 48;
+  const height = 26;
   const indices = new Uint8Array(width * height);
+  const rgba = new Uint8Array(width * height * 4);
   for (let i = 0; i < indices.length; i++) {
     indices[i] = (i * 7 + Math.floor(i / width) * 5) & 15;
+    rgba.set([(i * 37) & 255, (i * 11 + 64) & 255, (i * 5 + Math.floor(i / width) * 29) & 255, 255], i * 4);
   }
-  return { width, height, indices };
+  return [
+    { width, height, indices },
+    { width, height, rgba },
+  ];
 }
 
-// Draws the check image with settings away from the defaults and compares the output with the CPU's, byte for byte,
+// Draws the check images with settings away from the defaults and compares the output with the CPU's, byte for byte,
 // at one and two device pixels per point. A driver that differs anywhere leaves the CPU to draw.
 function passesCheck(renderer) {
   return checkResults(renderer).every((result) => result.differences === 0);
 }
 
 function checkResults(renderer) {
-  const image = checkImage();
   const settings = {
     brightness: 1100,
     contrast: 1300,
@@ -578,72 +548,84 @@ function checkResults(renderer) {
     uOnlyDelayLine: false,
     model: "6569R1",
   };
-  const frame = renderVICEFrame(image, settings);
   const results = [];
-  for (const [scale, aspectMode, deviceScale] of [
-    [3, "true", 1],
-    [2, "true", 2],
-    [2, "off", 1],
-  ]) {
-    const expected = presentVICEFrame(frame, scale, aspectMode, deviceScale);
-    const presentation = presentationTaps(frame, scale, aspectMode, deviceScale);
-    const actual = renderer.read(image, settings, presentation, scale, aspectMode, deviceScale);
-    let differences = actual?.length === expected.rgba.length ? 0 : Infinity;
-    let largest = 0;
-    let first = null;
-    for (let i = 0; actual && differences !== Infinity && i < actual.length; i++) {
-      const difference = Math.abs(actual[i] - expected.rgba[i]);
-      if (difference) {
-        differences += 1;
-        largest = Math.max(largest, difference);
-        first ??= { index: i, actual: actual[i], expected: expected.rgba[i] };
+  for (const image of checkImages()) {
+    const frame = renderVICEFrame(image, settings);
+    for (const [scale, aspectMode, deviceScale, pixelAspect] of [
+      [3, "true", 1, PAL_PIXEL_ASPECT],
+      [2, "true", 2, PAL_PIXEL_ASPECT],
+      [2, "off", 1, 1],
+      [3, "true", 1, Math.fround(8 / 7)],
+    ]) {
+      const expected = presentVICEFrame(frame, scale, aspectMode, deviceScale, pixelAspect);
+      const presentation = presentationTaps(frame, scale, aspectMode, deviceScale, pixelAspect);
+      const actual = renderer.read(image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect);
+      let differences = actual?.length === expected.rgba.length ? 0 : Infinity;
+      let largest = 0;
+      let first = null;
+      for (let i = 0; actual && differences !== Infinity && i < actual.length; i++) {
+        const difference = Math.abs(actual[i] - expected.rgba[i]);
+        if (difference) {
+          differences += 1;
+          largest = Math.max(largest, difference);
+          first ??= { index: i, actual: actual[i], expected: expected.rgba[i] };
+        }
       }
+      const picture = image.rgba ? "rgb" : "c64";
+      results.push({ picture, scale, aspectMode, deviceScale, pixelAspect, differences, largest, first });
     }
-    results.push({ scale, aspectMode, deviceScale, differences, largest, first });
   }
   return results;
+}
+
+let pageRenderer;
+let checked;
+
+// The page's one renderer on the shared context, or null without WebGL 2.
+function renderer() {
+  if (pageRenderer === undefined) {
+    const context = sharedWebGLContext();
+    pageRenderer = context ? createRenderer(context) : null;
+  }
+  return pageRenderer;
 }
 
 // Why the page draws VICE on the CPU or the GPU, for the package's browser checks: the check's results per output,
 // or the error that kept WebGL from drawing.
 export function inspectVICEWebGL() {
   try {
-    const renderer = typeof document === "undefined" ? null : createRenderer(document);
-    return renderer ? { results: checkResults(renderer) } : { error: "WebGL 2 is unavailable" };
+    const page = renderer();
+    return page ? { results: checkResults(page) } : { error: "WebGL 2 is unavailable" };
   } catch (error) {
     return { error: String(error?.message ?? error) };
   }
 }
 
-let shared;
-
 // The page's WebGL renderer, or null when WebGL 2 is unavailable or does not match the CPU renderer.
 export function viceWebGL() {
-  if (shared === undefined) {
-    shared = null;
+  if (checked === undefined) {
+    checked = false;
     try {
-      const renderer = typeof document === "undefined" ? null : createRenderer(document);
-      if (renderer && passesCheck(renderer)) {
-        shared = renderer;
-      }
+      const page = renderer();
+      checked = Boolean(page && passesCheck(page));
     } catch {
-      shared = null;
+      checked = false;
     }
   }
-  return shared?.usable ? shared : null;
+  return checked && pageRenderer?.usable ? pageRenderer : null;
 }
 
 // A VICE Display frame that WebGL draws: its size in CSS pixels, a device-pixel draw into a 2D canvas, and its
 // one-pixel-per-point bytes, rendered on the CPU when first read. A draw that WebGL cannot make falls back to the
 // CPU's device pixels. Null when WebGL is unavailable.
-export function renderVICEWebGLDisplay(image, { settings, scale, aspectMode, deviceScale }) {
+export function renderVICEWebGLDisplay(image, { settings, scale, aspectMode, deviceScale, pixelAspect = PAL_PIXEL_ASPECT }) {
   const renderer = viceWebGL();
   if (!renderer) {
     return null;
   }
   const texture = { width: 2 * image.width, height: 2 * image.height };
-  const presentation = presentationTaps(texture, scale, aspectMode, deviceScale);
-  const points = windowSize(texture.width, texture.height, scale, aspectMode);
+  const presentation = presentationTaps(texture, scale, aspectMode, deviceScale, pixelAspect);
+  const points = windowSize(texture.width, texture.height, scale, aspectMode, pixelAspect);
   let frame = null;
   let pointPixels = null;
   let devicePixels = null;
@@ -652,7 +634,7 @@ export function renderVICEWebGLDisplay(image, { settings, scale, aspectMode, dev
     width: points.width,
     height: points.height,
     get rgba() {
-      pointPixels ??= presentVICEFrame(crtFrame(), scale, aspectMode);
+      pointPixels ??= presentVICEFrame(crtFrame(), scale, aspectMode, 1, pixelAspect);
       return pointPixels.rgba;
     },
     device: {
@@ -660,10 +642,10 @@ export function renderVICEWebGLDisplay(image, { settings, scale, aspectMode, dev
       height: presentation.height,
       // Draws into a context whose canvas has the device size. Returns whether WebGL drew it.
       draw(context) {
-        if (renderer.draw(context, image, settings, presentation, scale, aspectMode, deviceScale)) {
+        if (renderer.draw(context, image, settings, presentation, scale, aspectMode, deviceScale, pixelAspect)) {
           return true;
         }
-        devicePixels ??= presentVICEFrame(crtFrame(), scale, aspectMode, deviceScale);
+        devicePixels ??= presentVICEFrame(crtFrame(), scale, aspectMode, deviceScale, pixelAspect);
         const pixels = context.createImageData(presentation.width, presentation.height);
         pixels.data.set(devicePixels.rgba);
         context.putImageData(pixels, 0, 0);

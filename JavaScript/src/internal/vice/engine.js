@@ -131,13 +131,72 @@ export function toneCurve(s) {
   return { g, shade };
 }
 
-// Values derived from one settings change; settings are VICE resource integers. The WebGL renderer uploads them.
-export function makeTables(s) {
+// How a full-color pixel enters the filter, as VICEFullColor computes it: at the point where an index's measured color
+// would, as luminance Y and the color differences P and Q, read as a color of the canonical palette's space. The
+// coefficients invert that palette's conversion, BT.601 with VICE's factory 125% contrast and 125% saturation.
+const FULL_COLOR = (() => {
+  const contrast = 1250 / 1000;
+  const saturation = 1250 / 1000;
+  const [kr, kg, kb] = [0.299, 0.587, 0.114];
+  const p = contrast * 1.772 * saturation;
+  const q = contrast * 1.402 * saturation;
+  return Object.freeze({
+    yR: f(kr / contrast), yG: f(kg / contrast), yB: f(kb / contrast),
+    pR: f(-kr / p), pG: f(-kg / p), pB: f((1 - kb) / p),
+    qR: f((1 - kr) / q), qG: f(-kg / q), qB: f(-kb / q),
+  });
+})();
+
+// The color of a pixel's red, green and blue bytes, its sums in this order without fused multiply-adds.
+export function fullColorLineColor(r, g, b) {
+  const k = FULL_COLOR;
+  return {
+    y: f(f(f(k.yR * r) + f(k.yG * g)) + f(k.yB * b)),
+    p: f(f(f(k.pR * r) + f(k.pG * g)) + f(k.pB * b)),
+    q: f(f(f(k.qR * r) + f(k.qG * g)) + f(k.qB * b)),
+  };
+}
+
+const fullColorPictures = new WeakMap();
+
+// A full-color picture's distinct colors as table entries, black first, which the cleared lines around the frame
+// read as they read index 0, and each pixel's entry. The picture's bytes are premultiplied RGBA; alpha is ignored.
+// Kept for each picture, whose bytes do not change.
+export function fullColorEntries(picture) {
+  let result = fullColorPictures.get(picture);
+  if (!result) {
+    result = Object.freeze(entriesOf(picture));
+    fullColorPictures.set(picture, result);
+  }
+  return result;
+}
+
+function entriesOf({ width, height, rgba }) {
+  const entries = new Uint32Array(width * height);
+  const entryOfColor = new Map([[0, 0]]);
+  const colors = [fullColorLineColor(0, 0, 0)];
+  for (let i = 0, o = 0; i < entries.length; i++, o += 4) {
+    const key = rgba[o] | (rgba[o + 1] << 8) | (rgba[o + 2] << 16);
+    let entry = entryOfColor.get(key);
+    if (entry === undefined) {
+      entry = colors.length;
+      entryOfColor.set(key, entry);
+      colors.push(fullColorLineColor(rgba[o], rgba[o + 1], rgba[o + 2]));
+    }
+    entries[i] = entry;
+  }
+  return { entries, colors };
+}
+
+// Values derived from one settings change; settings are VICE resource integers. The WebGL renderer uploads them. With
+// fullColor, the entries are a full-color picture's colors rather than the model's sixteen, each the same on both
+// line kinds, so the odd-line chroma equals the even-line chroma; the odd-line gain still applies.
+export function makeTables(s, fullColor = null) {
   const chromaScale = f(f(s.saturation * F("0.256")) * F("1.75"));
   const tint = truncated(f(f(s.tint * F("0.025")) - 25));
   const ws = Math.trunc((64 * s.blur) / 1000) | 0;
   const oddLineGain = truncated(f(f(f(s.oddLineOffset * F("0.00075")) + F("0.25")) * 32));
-  const { even, odd } = LINES[s.model];
+  const { even, odd } = fullColor ? { even: fullColor, odd: null } : LINES[s.model];
   const luma = Int32Array.from(even, (c) => truncated(f(c.y * 256)));
   const curve = toneCurve(s);
   const picture = new Uint8Array(768);
@@ -148,13 +207,19 @@ export function makeTables(s) {
   for (let n = -512; n <= 1023; n++) {
     between[n + 512] = Math.min(255, truncated(f(curve.g(f(n / 2)) * curve.shade)));
   }
+  const evenU = Int32Array.from(even, (c) => truncated(f(c.p * chromaScale)));
+  const evenV = Int32Array.from(even, (c) => truncated(f(f(c.q + tint) * chromaScale)));
   return {
+    chromaScale,
+    tint,
+    sideWeight: ws,
+    centerWeight: (255 - 2 * ws) | 0,
     side: luma.map((l) => Math.imul(l, ws)),
     center: luma.map((l) => Math.imul(l, (255 - 2 * ws) | 0)),
-    evenU: Int32Array.from(even, (c) => truncated(f(c.p * chromaScale))),
-    evenV: Int32Array.from(even, (c) => truncated(f(f(c.q + tint) * chromaScale))),
-    oddU: Int32Array.from(odd, (c) => (0 - truncated(f(c.p * chromaScale))) | 0),
-    oddV: Int32Array.from(odd, (c) => (0 - truncated(f(f(c.q - tint) * chromaScale))) | 0),
+    evenU,
+    evenV,
+    oddU: odd ? Int32Array.from(odd, (c) => (0 - truncated(f(c.p * chromaScale))) | 0) : evenU,
+    oddV: odd ? Int32Array.from(odd, (c) => (0 - truncated(f(f(c.q - tint) * chromaScale))) | 0) : evenV,
     oddLineGain,
     picture,
     between,
@@ -170,16 +235,26 @@ export function firstRasterLine(width, height) {
 }
 
 // VICE's double-size CRT output, 2W x 2H opaque RGBA: each source pixel becomes two output columns, and each source
-// line a picture row followed by a between-line row. `settings` holds VICE resource integers and the model.
-export function renderVICEFrame({ width, height, indices }, settings, rasterLine = firstRasterLine(width, height)) {
-  const t = makeTables(settings);
+// line a picture row followed by a between-line row. `settings` holds VICE resource integers and the model. A picture
+// with rgba bytes is in its own colors, which enter the filter as fullColorLineColor describes, on the raster lines an
+// indexed image of its size lies on; the model has no effect on it.
+export function renderVICEFrame(picture, settings, rasterLine = firstRasterLine(picture.width, picture.height)) {
+  const { width, height } = picture;
+  const fullColor = picture.rgba ? fullColorEntries(picture) : null;
+  const t = makeTables(settings, fullColor?.colors);
   const isOdd = (y) => ((rasterLine + y) & 1) !== 0;
 
   // VICE's draw buffer: rows back to back, so pixels beyond a row's ends are the adjacent rows', with two lines of
-  // index 0 before and after for the raster lines VICE clears and does not draw.
-  const pixels = new Uint8Array((height + 4) * width);
-  for (let i = 0; i < indices.length; i++) pixels[2 * width + i] = Math.min(indices[i], 15);
-  const start = (y) => (y + 2) * width;
+  // entry 0 before and after for the raster lines VICE clears and does not draw, and two more entries beyond those,
+  // which the filter reaches on a frame one pixel wide. Entry 0 is index 0, or a full-color picture's black.
+  const margin = 2 * width + 2;
+  const pixels = new (fullColor ? Uint32Array : Uint8Array)(width * height + 2 * margin);
+  if (fullColor) {
+    pixels.set(fullColor.entries, margin);
+  } else {
+    for (let i = 0; i < picture.indices.length; i++) pixels[margin + i] = Math.min(picture.indices[i], 15);
+  }
+  const start = (y) => (y + 2) * width + 2;
 
   const outputWidth = 2 * width;
   const rgba = new Uint8ClampedArray(outputWidth * 2 * height * 4);

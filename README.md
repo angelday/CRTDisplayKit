@@ -9,7 +9,7 @@ PNG → C64 art?  yes → C64 indices → VICE (default) or CRT-Geom Deluxe → 
                 no  → RGB pixels and pixel aspect → CRT-Geom Deluxe (default) or VICE → screen or PNG
 ```
 
-The same palettes and test vectors serve every way in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, a self-contained `<crt-display>` web component, and CRT View, a Safari extension built on the component. VICE's output is the same bytes on the CPU, in Metal, and in the browser. CRT-Geom Deluxe runs on the CPU and in Metal in the native library, and on the CPU in the command-line tool. The web component and CRT View render C64 art through VICE for now.
+The same palettes and test vectors serve every way in: a Swift package for macOS with CPU and Metal rendering, a command-line tool, a self-contained `<crt-display>` web component, and CRT View, a Safari extension built on the component. VICE's output is the same bytes on the CPU, in Metal, and in the browser. CRT-Geom Deluxe runs on the CPU and in Metal in the native library, on the CPU in the command-line tool, and in JavaScript and WebGL in the web component, each within a stated tolerance of the native CPU renderer. CRT View still carries a build of the component that renders C64 art through VICE only.
 
 ## Swift
 
@@ -53,7 +53,7 @@ The tool writes indexed PNGs of C64 art by default. `--render` draws C64 art thr
 </script>
 ```
 
-The component loads, maps, renders, and plays laced pairs of C64 art by itself. Add the `inspector` attribute to give an artwork its own interactive display controls. To build it and see [the example page](Examples/index.html), run from the repository root:
+The component loads, maps, renders, and plays laced pairs of C64 art by itself, and draws any other PNG in its own colors through CRT-Geom Deluxe, at the pixel aspect `pixel-aspect` names. Add the `inspector` attribute to give an artwork its own interactive display controls. To build it and see [the example page](Examples/index.html), run from the repository root:
 
 ```sh
 npm ci --prefix JavaScript
@@ -99,13 +99,13 @@ The renderers consume indices `0...15` or RGB pixels and produce opaque output, 
 | 2x presentation | 600x400 |
 | 3x presentation | 900x600 |
 
-Presentation corrects C64 pixel proportions at VICE's own window sizes, and an RGB picture's proportions by its pixel aspect at the same scales. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. CRT-Geom Deluxe in the browser and an Aseprite extension are planned. WebGPU, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions at VICE's own window sizes, and an RGB picture's proportions by its pixel aspect at the same scales. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes and both renderers default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. An Aseprite extension is planned. WebGPU, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Versioning
 
 CRTDisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and test vectors, so they are released together under one number, currently `0.3.0`. It is declared twice, as `CRTDisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `crtdisplaykit --version` prints it, and the browser component reports it as `customElements.get("crt-display").version`.
 
-Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, then the VICE credit. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
+Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, then the VICE and CRT-Geom Deluxe credits. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
 
 Change both declarations together. Before 1.0, a change that consumers must adapt to raises the minor version, and anything else raises the patch version. Releases are tagged `v<version>`.
 

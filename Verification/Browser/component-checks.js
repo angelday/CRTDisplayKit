@@ -184,6 +184,22 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       "removing the opt-in restores the plain canvas");
     firstInspectable.remove();
     secondInspectable.remove();
+    // A picture in its own colors: the inspector has no sixteen-color palette, and its sliders are CRT-Geom Deluxe's.
+    {
+      const gradient=(width,height)=>({width,height,rgba:Uint8Array.from(Array.from({length:width*height},(_,i)=>{const x=i%width,y=Math.floor(i/width);return [(x*6)&255,(y*10)&255,((x+y)*13)&255,255];}).flat())});
+      const own=create({inspector:"","pixel-aspect":"snes"});own.image=gradient(40,25);await own.ready;
+      check(own.canvas.getAttribute("aria-label")==="Artwork","a picture in its own colors without alt text is labeled as artwork");
+      trigger(own).click();const ownPanel=panel(own),brightness=ownPanel.querySelector("#brightness");
+      check(ownPanel.querySelector(".palette").hidden&&brightness.name==="crtGeomDeluxeBrightness"&&brightness.min==="0.1"&&brightness.max==="2"&&
+        ownPanel.querySelector("#saturation").max==="4"&&ownPanel.querySelector("output").textContent==="1.00","the inspector shows CRT-Geom Deluxe's color sliders without a palette");
+      check(ownPanel.querySelector("#inspector-aspect").textContent==="True"&&ownPanel.querySelector("#inspector-aspect").title==="True Aspect (SNES pixels)","the inspector names the picture's pixel aspect");
+      brightness.value="1.2";brightness.dispatchEvent(new Event("input"));
+      check(own.crtGeomDeluxeBrightness===1.2&&own.viceBrightness===100&&brightness.getAttribute("aria-valuetext")==="1.20","CRT-Geom Deluxe's brightness slider sets its own setting");
+      own.renderer="vice";
+      check(brightness.name==="viceBrightness"&&brightness.max==="200"&&ownPanel.querySelector(".palette").hidden,"choosing VICE switches the sliders to VICE's");
+      ownPanel.querySelector("#inspector-reset").click();check(own.crtGeomDeluxeBrightness===1.2&&own.viceBrightness===100,"Reset restores the drawing renderer's sliders");
+      own.remove();
+    }
     const e=create({alt:"Spectrum through VICE",id:"display-one",class:"artwork"});
     const events=[];for(const type of ["loading","ready","error","render"])e.addEventListener(type,event=>events.push({type,...event.detail}));
     const early=e.ready;e.image=raw();await early;
@@ -193,7 +209,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(e.canvas.getAttribute("aria-label")==="Spectrum through VICE"&&e.canvas.getAttribute("role")==="img","accessible canvas alt label");
     check(e.id==="display-one"&&e.className==="artwork"&&e.shadowRoot.querySelector('[part="status"]').hidden,"ordinary host attributes and status parts");
     expectFrame(e,expected(accepted(raw())),"default component/renderer parity");
-    check(!("renderer" in e)&&!Object.hasOwn(e.state.display,"renderer"),"the component has no renderer choice");
+    check(e.renderer==="auto"&&e.pixelAspect==="square"&&e.state.display.renderer==="auto"&&e.state.display.activeRenderer==="vice"&&e.state.display.pictureKind==="c64",
+      "C64 art draws with VICE by default");
     const config={viceBrightness:64,viceContrast:86,viceSaturation:73,viceTint:4.5,viceGamma:1.8,viceBlur:20,viceScanlineShade:40,
       viceOddLineOffset:10,viceUOnlyDelayLine:true,chipRevision:"vicii-first"};
     e.settings=config;e.output="2x";
@@ -213,10 +230,13 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(!e.shadowRoot.querySelector('[part="status"]').hidden,"error fallback is visible");
     e.viceBrightness=57;check(e.state.status==="ready","valid correction clears parameter error");
     const ignored=e.readback(),ignoredErrors=events.filter(x=>x.type==="error").length;
-    e.setAttribute("colodore-brightness","10");e.setAttribute("renderer","colodore");
+    e.setAttribute("colodore-brightness","10");
     check(e.state.status==="ready"&&events.filter(x=>x.type==="error").length===ignoredErrors&&equal(Array.from(e.readback().rgba),Array.from(ignored.rgba))&&!("colodoreBrightness" in e),
-      "Colodore's attributes and the renderer attribute are ignored");
-    e.removeAttribute("colodore-brightness");e.removeAttribute("renderer");
+      "Colodore's attributes are ignored");
+    e.removeAttribute("colodore-brightness");
+    e.setAttribute("renderer","colodore");
+    check(e.state.error?.code==="invalidAttribute"&&e.renderer==="auto"&&equal(Array.from(e.readback().rgba),Array.from(ignored.rgba)),"the renderer attribute rejects Colodore and keeps the frame");
+    e.removeAttribute("renderer");
     await reject((async()=>{e.settings={viceBrightness:201};})(),"component","invalidSettings","invalid settings property rejects");
     await reject((async()=>{e.settings={brightness:58};})(),"component","invalidSettings","former unprefixed settings names are rejected");
     await reject((async()=>{e.settings={colodoreBrightness:58};})(),"component","invalidSettings","Colodore's settings are rejected");
@@ -350,7 +370,9 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     const http=await reject(url.ready,"component","httpError","HTTP failure readiness");
     check(http.details.status===404&&url.state.status==="error","HTTP error status and fallback");expectFrame(url,urlFrame,"HTTP failure keeps previous picture");
     url.src="/fixtures/not-a-png.png";await reject(url.ready,"pngMetadata","invalidSignature","PNG header failure readiness");expectFrame(url,urlFrame,"decode failure keeps previous picture");
-    url.src="/fixtures/seventeen-colors.png";await reject(url.ready,"preparation","tooManyColors","excess palette failure readiness");expectFrame(url,urlFrame,"mapping failure keeps previous picture");
+    url.src="/fixtures/seventeen-colors.png";await url.ready;
+    check(url.state.display.pictureKind==="rgb"&&url.state.display.activeRenderer==="crt-geom-deluxe"&&url.canvas.getAttribute("aria-label")==="Artwork",
+      "seventeen colors draw in their own colors with CRT-Geom Deluxe");
     url.src=corsOrigin+"/fixtures/canonical-indexed.png";await reject(url.ready,"component","sourceLoadFailed","normal cross-origin CORS failure");
     url.src="/fixtures/slow.png?latest-parameters";const slowReady=url.ready;check(url.getAttribute("aria-busy")==="true","URL loading exposes busy state");
     url.settings={viceBrightness:67,viceScanlineShade:20};url.output="3x";await slowReady;
@@ -483,7 +505,9 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       check(actual.width===wanted.width&&actual.height===wanted.height&&await sha(actual.rgba)===wanted.sha256,label);
       check(equal(element.frameSize,{width:actual.width,height:actual.height})&&Object.isFrozen(element.frameSize),label+" frameSize is the readback size");
       const device=deviceScale===1?actual:viceDevice(element,image);
-      check(element.canvas.width===wanted.width*deviceScale&&element.canvas.height===wanted.height*deviceScale&&equal(frameBytes(element.canvas),Array.from(device.rgba)),label+" visible canvas");
+      const canvasBytes=frameBytes(element.canvas),mismatch=canvasBytes.findIndex((value,i)=>value!==device.rgba[i]);
+      check(element.canvas.width===wanted.width*deviceScale&&element.canvas.height===wanted.height*deviceScale&&mismatch<0&&canvasBytes.length===device.rgba.length,
+        label+` visible canvas (${element.canvas.width}x${element.canvas.height}, first difference at ${mismatch}: ${canvasBytes.slice(mismatch,mismatch+4)} for ${Array.from(device.rgba.slice(mismatch,mismatch+4))}, accelerated ${element.state.display.accelerated})`);
       const box=element.canvas.getBoundingClientRect();
       check(Math.abs(box.width-wanted.width)<0.01&&Math.abs(box.height-wanted.height)<0.01,label+" keeps its CSS size");
       const pinned=vector(wanted.image,wanted.output,wanted.settings.model,deviceScale);
@@ -588,6 +612,58 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       check(equal(Array.from(small.readback().rgba),Array.from(before.rgba)),"a device pixel ratio change keeps the readback");
       const box=small.canvas.getBoundingClientRect();
       check(Math.abs(box.width-600)<0.01&&Math.abs(box.height-400)<0.01,"a device pixel ratio change keeps the CSS size");
+    }
+    // CRT-Geom Deluxe draws pictures in their own colors with WebGL where the browser has WebGL 2 and its output stays
+    // within the tolerance of the CPU's; the CPU draws them otherwise. Readback is always the CPU's frame.
+    {
+      const deluxeWebGL=api.inspectCRTGeomDeluxeWebGL(),deluxeAccelerated=Boolean(deluxeWebGL.results?.every(result=>result.passes));
+      check(!deluxeWebGL.results||deluxeAccelerated,deluxeWebGL.results?`CRT-Geom Deluxe's WebGL check stays within the tolerance: ${JSON.stringify(deluxeWebGL.results.map(r=>r.difference))}`:
+        `WebGL 2 is unavailable (${deluxeWebGL.error}); CRT-Geom Deluxe draws on the CPU`);
+      const rgbURL=resources+"CRTGeomDeluxe/rgb-40x25.png";
+      const decoded=(await api.decodePNG(await (await fetch(rgbURL)).blob())).image,picture={width:decoded.width,height:decoded.height,rgba:decoded.rgba};
+      const deluxe=create({src:rgbURL,"pixel-aspect":"snes",output:"2x"});await deluxe.ready;
+      const deluxeExpected=(scale=1)=>{
+        const values=api.crtGeomDeluxeSettings(api.controllerSettings(deluxe.settings));
+        const rgb=deluxe.state.display.pictureKind==="rgb",drawn=rgb?picture:c64Picture;
+        const pixelAspect=rgb?api.pixelAspectValue(deluxe.pixelAspect):api.PIXEL_ASPECT_PRESETS.c64;
+        const {width,height}=api.outputGeometry(deluxe.output,drawn,deluxe.aspectCorrection,pixelAspect);
+        return {values,frame:api.renderCRTGeomDeluxe(drawn,values,width*scale,height*scale)};
+      };
+      let c64Picture=null;
+      const expectDeluxe=label=>{
+        const {values,frame}=deluxeExpected(),device=deviceScale===1?frame:deluxeExpected(deviceScale).frame,actual=deluxe.readback();
+        check(actual.width===frame.width&&actual.height===frame.height&&equal(Array.from(actual.rgba),Array.from(frame.rgba)),label);
+        const difference=api.crtGeomDeluxeDifference(device.rgba,frameBytes(deluxe.canvas));
+        check(deluxe.canvas.width===device.width&&deluxe.canvas.height===device.height&&deluxe.state.display.accelerated===deluxeAccelerated&&
+          (deluxeAccelerated?api.withinCRTGeomDeluxeTolerance(difference,values):difference.maximum===0),`${label} visible canvas ${JSON.stringify(difference)}`);
+        frames.push({label,width:actual.width,height:actual.height,rgba:actual.rgba});
+      };
+      check(deluxe.state.display.pictureKind==="rgb"&&deluxe.state.display.activeRenderer==="crt-geom-deluxe"&&deluxe.readback().width===92,"a picture in its own colors draws with CRT-Geom Deluxe at its pixel aspect");
+      expectDeluxe("CRT-Geom Deluxe draws the picture at 2x with the SNES pixel aspect");
+      deluxe.setAttribute("crt-geom-deluxe-halation","0.2");deluxe.setAttribute("crt-geom-deluxe-curvature","false");deluxe.crtGeomDeluxeSaturation=1.6;
+      check(deluxe.crtGeomDeluxeHalation===0.2&&deluxe.crtGeomDeluxeCurvature===false&&deluxe.getAttribute("crt-geom-deluxe-saturation")==="1.6","CRT-Geom Deluxe's attributes and properties reflect each other");
+      expectDeluxe("CRT-Geom Deluxe's attributes reach the renderer");
+      deluxe.output="3x";deluxe.pixelAspect=1.25;check(deluxe.getAttribute("pixel-aspect")==="1.25","a numeric pixel aspect reflects to its attribute");
+      expectDeluxe("CRT-Geom Deluxe at 3x with a numeric pixel aspect");
+      const thrown=assign=>{try{assign();}catch(error){return error;}return null;};
+      check(thrown(()=>{deluxe.crtGeomDeluxeSpotSize=0.6;})?.code==="invalidAttribute"&&deluxe.crtGeomDeluxeSpotSize===0.3,"out-of-range CRT-Geom Deluxe settings are rejected");
+      check(thrown(()=>{deluxe.pixelAspect="pal";})?.code==="invalidAttribute"&&deluxe.pixelAspect===1.25,"unknown pixel aspects are rejected");
+      deluxe.mode="pixels";
+      const pixelsSize=api.outputGeometry("3x",picture,true,1.25);
+      const pixels=api.renderRGBPixels(picture,{...pixelsSize,adjust:api.colorAdjustment(api.crtGeomDeluxeSettings(api.controllerSettings(deluxe.settings)))});
+      expectFrame(deluxe,pixels,"CRT-Geom Deluxe's Pixels mode shows the picture's own colors through its color sliders");
+      deluxe.mode="display";deluxe.renderer="vice";
+      const viceOptions={settings:api.viceSettings(api.controllerSettings(deluxe.settings)),chipRevision:"vicii-normal",output:"3x",aspectCorrection:true,pixelAspect:1.25};
+      expectFrame(deluxe,api.renderVICE(picture,viceOptions),"VICE draws the picture in its own colors on request",api.renderVICE(picture,{...viceOptions,deviceScale}));
+      check(deluxe.state.display.activeRenderer==="vice"&&deluxe.sourcePalette===null,"a picture in its own colors has no source palette");
+      await reject(Promise.resolve().then(()=>deluxe.exportIndexedPNG()),"controller","noIndexedImage","a picture in its own colors has no indexed export");
+      deluxe.renderer="crt-geom-deluxe";deluxe.removeAttribute("crt-geom-deluxe-curvature");deluxe.src=strikeforceURL;await deluxe.ready;
+      c64Picture=strikeforce.indexedImage;
+      check(deluxe.state.display.pictureKind==="c64"&&deluxe.state.display.activeRenderer==="crt-geom-deluxe","the renderer choice holds for C64 art");
+      expectDeluxe("CRT-Geom Deluxe draws C64 art with the PAL pixel aspect");
+      check(equal(paletteRows(deluxe.displayPalette),api.crtGeomDeluxeDisplayPalette(api.crtGeomDeluxeSettings(api.controllerSettings(deluxe.settings))).map(c=>[c.r,c.g,c.b])),
+        "displayPalette is CRT-Geom Deluxe's palette through its color sliders while it draws");
+      deluxe.remove();
     }
     const vicePair=create({"src-a":phaseSourceURLs[0],"src-b":phaseSourceURLs[1],"even-column-phase":"phaseA",playing:"false",output:"2x"});
     await vicePair.ready;

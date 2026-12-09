@@ -7,14 +7,14 @@ const f = Math.fround;
 export const PAL_PIXEL_ASPECT = Math.fround(0.93650794);
 
 // VICE's window drawing area, in points, for a texture at an output scale: the texture's size times scale / 2, with
-// the width multiplied by the PAL pixel aspect and rounded up in true mode.
-export function windowSize(textureWidth, textureHeight, scale, aspectMode) {
+// the width multiplied by the pixel aspect, the PAL C64's or a picture's own, and rounded up in true mode.
+export function windowSize(textureWidth, textureHeight, scale, aspectMode, pixelAspect = PAL_PIXEL_ASPECT) {
   const width = Math.trunc((textureWidth * scale) / 2);
   const height = Math.trunc((textureHeight * scale) / 2);
   if (aspectMode === "off") {
     return { width, height };
   }
-  return { width: Math.ceil(f(width * PAL_PIXEL_ASPECT)), height };
+  return { width: Math.ceil(f(width * pixelAspect)), height };
 }
 
 // The device pixel columns or rows whose centers lie inside [start, end).
@@ -26,11 +26,11 @@ function centers(start, end, limit) {
 
 // Where the frame lands in a view of viewWidth x viewHeight points with deviceScale device pixels per point, and which
 // texel coordinate each device pixel samples.
-function geometry(textureWidth, textureHeight, viewWidth, viewHeight, aspectMode, deviceScale) {
+function geometry(textureWidth, textureHeight, viewWidth, viewHeight, aspectMode, deviceScale, pixelAspect) {
   const deviceWidth = viewWidth * deviceScale;
   const deviceHeight = viewHeight * deviceScale;
   const viewAspect = f(viewWidth / viewHeight);
-  const aspect = f(f(textureWidth / textureHeight) * PAL_PIXEL_ASPECT);
+  const aspect = f(f(textureWidth / textureHeight) * pixelAspect);
   let sx = 1;
   let sy = 1;
   if (aspectMode === "true") {
@@ -119,9 +119,9 @@ export function isUnfiltered(scale, aspectMode, deviceScale) {
 // The presentation of a frame of frame.width x frame.height texels: the output's size in device pixels, the columns
 // and rows the image covers, and the four texels and weights each of those columns and rows samples. The CPU
 // presentation and the WebGL one share them, so both filter with the same float32 values.
-export function presentationTaps(frame, scale, aspectMode, deviceScale = 1) {
-  const view = windowSize(frame.width, frame.height, scale, aspectMode);
-  const g = geometry(frame.width, frame.height, view.width, view.height, aspectMode, deviceScale);
+export function presentationTaps(frame, scale, aspectMode, deviceScale = 1, pixelAspect = PAL_PIXEL_ASPECT) {
+  const view = windowSize(frame.width, frame.height, scale, aspectMode, pixelAspect);
+  const g = geometry(frame.width, frame.height, view.width, view.height, aspectMode, deviceScale, pixelAspect);
   const { columns, rows } = g;
   const empty = columns.count === 0 || rows.count === 0;
   return {
@@ -137,17 +137,19 @@ export function presentationTaps(frame, scale, aspectMode, deviceScale = 1) {
 }
 
 // Presents a double-size frame as VICE's window shows it at an output scale on a display with deviceScale device
-// pixels per point. VICE filters the frame directly into the device pixels, so the output has deviceScale times the
-// window's size on each side. Scale 2 with aspect off at one pixel per point is the frame itself.
+// pixels per point, with the PAL C64's pixel aspect or a picture's own. VICE filters the frame directly into the
+// device pixels, so the output has deviceScale times the window's size on each side. Scale 2 with aspect off at one
+// pixel per point is the frame itself.
 //
 // VICE rounds its true-aspect window width up to whole points, so at device scales above one the outermost columns
 // can fall outside the image, where VICE shows its window background. They are transparent here, as in the Swift
 // renderers, so the page's background shows there; every other pixel is opaque.
-export function presentVICEFrame(frame, scale, aspectMode, deviceScale = 1) {
+export function presentVICEFrame(frame, scale, aspectMode, deviceScale = 1, pixelAspect = PAL_PIXEL_ASPECT) {
   if (isUnfiltered(scale, aspectMode, deviceScale)) {
     return frame;
   }
-  const { width, height, columns, rows, columnTaps, rowTaps } = presentationTaps(frame, scale, aspectMode, deviceScale);
+  const { width, height, columns, rows, columnTaps, rowTaps } =
+    presentationTaps(frame, scale, aspectMode, deviceScale, pixelAspect);
   // Transparent until the image's pixels are written.
   const rgba = new Uint8ClampedArray(width * height * 4);
   if (columns.count === 0 || rows.count === 0) {

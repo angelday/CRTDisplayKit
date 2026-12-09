@@ -14,5 +14,7 @@ test("controller initial options reject invalid settings/mode/timing before allo
     [{phaseDurationMilliseconds:Infinity},"invalidPhaseDuration"],[{settings:{gamma:5}},"invalidSettings"],
     [{settings:{model:"8565"}},"invalidSettings"],[{settings:{chipRevision:"vicii-other"}},"invalidSettings"],
     [{settings:{scanLines:false}},"invalidSettings"],[{output:"signal-rgb"},"invalidOutput"],
-    [{renderer:"vice"},"invalidOptions"],[{viceSettings:{}},"invalidOptions"],[{webgl:"true"},"invalidOptions"]]) assert.throws(()=>createDisplayController(options),failure(code));
+    [{renderer:"colodore"},"invalidRenderer"],[{renderer:"VICE"},"invalidRenderer"],[{pixelAspect:"pal"},"invalidPixelAspect"],
+    [{pixelAspect:5},"invalidPixelAspect"],[{settings:{crtGeomDeluxeHalation:0.5}},"invalidSettings"],
+    [{viceSettings:{}},"invalidOptions"],[{webgl:"true"},"invalidOptions"]]) assert.throws(()=>createDisplayController(options),failure(code));
 });

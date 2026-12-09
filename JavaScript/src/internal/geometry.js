@@ -1,0 +1,47 @@
+// Pixel aspects and the window both renderers draw a picture in, as CRTPixelAspect and VICERenderer.renderedSize
+// compute them: VICE's window at 2x or 3x, with the C64's PAL pixel aspect for C64 art and a picture's own otherwise.
+import { validateOutput } from "./contract.js";
+import { PAL_PIXEL_ASPECT, windowSize } from "./vice/presentation.js";
+
+const f = Math.fround;
+
+// The pixel aspect presets, by the names the command-line tool takes, as float32 like the presentation geometry. The
+// presets for other systems divide the square-pixel rate of a 240- or 288-line picture on a 4:3 tube by the mode's
+// pixel clock; VGA's is 320x200 on a 4:3 monitor.
+export const PIXEL_ASPECT_PRESETS = Object.freeze({
+  square: 1,
+  c64: PAL_PIXEL_ASPECT,
+  "amiga-pal": f(7.375 / 7.09379),
+  "amiga-ntsc": f(6 / 7),
+  snes: f(8 / 7),
+  "mega-drive": f(32 / 35),
+  vga: f(5 / 6),
+});
+
+export const DEFAULT_PIXEL_ASPECT = "square";
+
+// A preset's name or a width-over-height number from 1/4 to 4, as the float32 the geometry uses.
+export function pixelAspectValue(value) {
+  if (typeof value === "string" && Object.hasOwn(PIXEL_ASPECT_PRESETS, value)) {
+    return PIXEL_ASPECT_PRESETS[value];
+  }
+  const aspect = typeof value === "number" ? f(value) : NaN;
+  if (!Number.isFinite(aspect) || aspect < 0.25 || aspect > 4) {
+    throw new RangeError(`pixel aspect must be ${Object.keys(PIXEL_ASPECT_PRESETS).join(", ")}, or a number from 0.25 through 4`);
+  }
+  return aspect;
+}
+
+// VICE renders its CRT only at double size, so the outputs are scales 2 and 3 of its window.
+export function outputScale(output) {
+  return validateOutput(output) === "2x" ? 2 : 3;
+}
+
+// How a picture of width x height pixels is drawn at an output: the scale, VICE's aspect mode, the pixel aspect, and
+// the window in CSS pixels. Aspect correction applies the pixel aspect; square pixels, or turning it off, present the
+// picture with the aspect off.
+export function outputGeometry(output, { width, height }, aspectCorrection, pixelAspect = PAL_PIXEL_ASPECT) {
+  const scale = outputScale(output);
+  const aspectMode = aspectCorrection && pixelAspect !== 1 ? "true" : "off";
+  return { scale, aspectMode, pixelAspect, ...windowSize(2 * width, 2 * height, scale, aspectMode, pixelAspect) };
+}

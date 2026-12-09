@@ -81,6 +81,30 @@ test("presentation matches the Swift renderer's outputs byte for byte, at every 
   }
 });
 
+test("a picture in its own colors matches the Swift renderer's outputs byte for byte, on either model", () => {
+  const rgbVectors = JSON.parse(readFileSync(new URL("VICE/rgb-renderer-vectors.json", resources), "utf8"));
+  const pictures = Object.fromEntries(Object.entries(rgbVectors.images).map(([name, path]) => [name, readPNGPixels(new URL(path, resources))]));
+  const presentations = { presentation2x: [2, "true"], presentation3x: [3, "true"], square2x: [2, "off"], square3x: [3, "off"] };
+  assert.equal(rgbVectors.outputs.length, 7);
+  for (const vector of rgbVectors.outputs) {
+    const [scale, aspectMode] = presentations[vector.output];
+    const deviceScale = vector.deviceScale ?? 1;
+    const label = `${vector.output} ${vector.pixelAspect} @${deviceScale}`;
+    for (const model of ["8565", "6569R1"]) {
+      const frame = renderVICEFrame(pictures[vector.image], { ...vector.settings, model });
+      const output = presentVICEFrame(frame, scale, vector.pixelAspect === 1 ? "off" : aspectMode, deviceScale, vector.pixelAspect);
+      assert.deepEqual([output.width, output.height], [vector.width, vector.height], label);
+      assert.equal(sha256(output.rgba), vector.sha256, `${label} ${model}`);
+    }
+  }
+  // The renderer's own entry point applies the pixel aspect from the output and aspect correction.
+  const vector = rgbVectors.outputs.find((v) => v.output === "presentation3x" && v.pixelAspect !== 1 && v.settings.blur === 500 && !v.deviceScale);
+  const output = renderVICE(pictures.rgb, {
+    settings: normalizeVICESettings(), chipRevision: "vicii-normal", output: "3x", aspectCorrection: true, pixelAspect: vector.pixelAspect,
+  });
+  assert.equal(sha256(output.rgba), vector.sha256);
+});
+
 test("Display frames draw device pixels and report VICE's window at one pixel per point", () => {
   const image = images["strikeforce-320x200"];
   const options = { settings: normalizeVICESettings({ contrast: 125, saturation: 125 }), chipRevision: "vicii-normal", output: "2x", aspectCorrection: true };

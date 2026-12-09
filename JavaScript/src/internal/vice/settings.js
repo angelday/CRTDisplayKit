@@ -54,19 +54,14 @@ export function normalizeVICESettings(overrides = {}) {
   return Object.freeze(settings);
 }
 
-// The display's settings: VICE's in its dialog units and the chip revision, which selects VICE's VIC-II model.
+// The chip revision, which selects VICE's VIC-II model.
 export const DEFAULT_CHIP_REVISION = "vicii-normal";
-export const DEFAULT_DISPLAY_SETTINGS = Object.freeze({ chipRevision: DEFAULT_CHIP_REVISION, ...DEFAULT_VICE_SETTINGS });
 
-export function normalizeDisplaySettings(overrides = {}) {
-  if (overrides === null || typeof overrides !== "object" || Array.isArray(overrides)) {
-    throw new TypeError("settings must be an object");
-  }
-  const { chipRevision = DEFAULT_CHIP_REVISION, ...vice } = overrides;
-  if (!Object.hasOwn(MODELS, chipRevision)) {
+export function validateChipRevision(value) {
+  if (!Object.hasOwn(MODELS, value)) {
     throw new RangeError("chipRevision must be vicii-normal or vicii-first");
   }
-  return Object.freeze({ chipRevision, ...normalizeVICESettings(vice) });
+  return value;
 }
 
 // The renderer's settings: VICE resource integers and the VIC-II model.

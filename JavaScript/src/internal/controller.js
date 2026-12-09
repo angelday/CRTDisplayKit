@@ -1,11 +1,18 @@
-// Owns prepared images, rendered frame caches, and the laced playback clock.
+// Owns prepared pictures, rendered frame caches, and the laced playback clock.
 import { validateOutput as validateOutputName, validateDimensions, DEFAULT_OUTPUT } from "./contract.js";
-import { renderPixels } from "./pixels.js";
-import { normalizeDisplaySettings, viceResourceSettings } from "./vice/settings.js";
-import { renderVICEAcceleratedDisplay, renderVICEDisplay, viceOutputDimensions } from "./vice/renderer.js";
+import { renderPixels, renderRGBPixels } from "./pixels.js";
+import { normalizeDisplaySettings, viceSettings, crtGeomDeluxeSettings } from "./settings.js";
+import { viceResourceSettings } from "./vice/settings.js";
+import { renderVICEAcceleratedDisplay, renderVICEDisplay } from "./vice/renderer.js";
 import { createVICEPalette } from "./vice/palette.js";
-import { preparePNG, encodeIndexedPNG, encodeRenderedPNG } from "./png.js";
-import { prepareImageImport, createPaletteMappingState, C64ImportError } from "./import.js";
+import { PAL_PIXEL_ASPECT } from "./vice/presentation.js";
+import { crtGeomDeluxeDisplayPalette, renderCRTGeomDeluxeDisplay } from "./crt-geom-deluxe/renderer.js";
+import { renderCRTGeomDeluxeWebGLDisplay } from "./crt-geom-deluxe/webgl.js";
+import { colorAdjustment } from "./crt-geom-deluxe/parameters.js";
+import { DEFAULT_PIXEL_ASPECT, outputGeometry, pixelAspectValue } from "./geometry.js";
+import { encodeIndexedPNG, encodeRenderedPNG } from "./png.js";
+import { preparePicture, preparePNGPicture, pictureValues } from "./picture.js";
+import { createPaletteMappingState, C64ImportError } from "./import.js";
 import { importValueKinds, validateLimits, ownColor, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
 
 function controllerError(code, details = {}, cause) {
@@ -39,8 +46,21 @@ function validateOutput(value) {
   return withControllerError("invalidOutput", () => validateOutputName(value));
 }
 
-// The sixteen colors VICE draws with its CRT filter off for the settings, which Pixels mode uses.
-export function displayPalette(settings) {
+// The renderer choice: VICE for C64 art and CRT-Geom Deluxe for any other picture, or either for both.
+export const RENDERERS = Object.freeze(["auto", "vice", "crt-geom-deluxe"]);
+export const DEFAULT_RENDERER = "auto";
+
+// The renderer that draws a kind of picture, "c64" or "rgb", for a choice.
+export function activeRenderer(renderer, pictureKind) {
+  return renderer !== "auto" ? renderer : pictureKind === "rgb" ? "crt-geom-deluxe" : "vice";
+}
+
+// The sixteen colors a renderer draws C64 indices in without its CRT effects for the settings, which Pixels mode
+// uses: VICE's with its CRT filter off, or the canonical palette through CRT-Geom Deluxe's color sliders.
+export function displayPalette(settings, renderer = "vice") {
+  if (renderer === "crt-geom-deluxe") {
+    return crtGeomDeluxeDisplayPalette(crtGeomDeluxeSettings(settings)).map(({ r, g, b }) => Uint8ClampedArray.of(r, g, b));
+  }
   return createVICEPalette(viceResourceSettings(settings, settings.chipRevision));
 }
 
@@ -48,6 +68,19 @@ function validateMode(value) {
   if (!["pixels", "display"].includes(value)) {
     throw controllerError("invalidMode");
   }
+  return value;
+}
+
+function validateRenderer(value) {
+  if (!RENDERERS.includes(value)) {
+    throw controllerError("invalidRenderer");
+  }
+  return value;
+}
+
+// A pixel aspect preset's name or a number, kept as given.
+function validatePixelAspect(value) {
+  withControllerError("invalidPixelAspect", () => pixelAspectValue(value));
   return value;
 }
 
@@ -115,10 +148,51 @@ function normalizeSourceOptions(options) {
   };
 }
 
+// A picture in its own colors: its premultiplied bytes, which the renderers draw, and its straight bytes, which Pixels
+// mode shows.
+function rgbSource(picture, { mapping, limits }) {
+  if (mapping !== undefined) {
+    throw controllerError("invalidMapping", { reason: "notC64Art" });
+  }
+  const { width, height, straight, premultiplied } = pictureValues(picture);
+  validateLimits(width, height, limits);
+  return {
+    kind: "still",
+    pictureKind: "rgb",
+    values: {},
+    images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
+    straight: Object.freeze({ width, height, rgba: straight }),
+    frameKey: null,
+    displayFrames: {},
+  };
+}
+
 async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, signal) {
-  const kind = importValueKinds.get(input);
+  let kind = importValueKinds.get(input);
   let accepted,
     related = false;
+  if (kind !== "picture" && kind !== "prepared" && kind !== "accepted" && kind !== "relatedAccepted" && kind !== "relatedPrepared") {
+    // Decoded or encoded pictures are C64 art when they are, and in their own colors otherwise.
+    if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
+      input = withControllerError("invalidInput", () => preparePicture(input, { limits, diagnosticColorLimit }));
+    } else if (
+      (typeof Blob !== "undefined" && input instanceof Blob) ||
+      input instanceof Uint8Array ||
+      input instanceof ArrayBuffer
+    ) {
+      input = await preparePNGPicture(input, { signal, limits, diagnosticColorLimit });
+    } else {
+      throw controllerError("invalidInput");
+    }
+    kind = "picture";
+  }
+  if (kind === "picture") {
+    if (input.kind === "rgb") {
+      return rgbSource(input, { mapping, limits });
+    }
+    input = input.preparedImport;
+    kind = "prepared";
+  }
   if (kind === "accepted" || kind === "relatedAccepted") {
     if (mapping !== undefined) {
       throw controllerError("invalidMapping", { reason: "acceptedInputAlreadyMapped" });
@@ -133,23 +207,7 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
     accepted = input.accept(state);
     related = true;
   } else {
-    let prepared;
-    if (kind === "prepared") {
-      prepared = input;
-    } else if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
-      prepared = withControllerError("invalidInput", () =>
-        prepareImageImport(input, { limits, diagnosticColorLimit }),
-      );
-    } else if (
-      (typeof Blob !== "undefined" && input instanceof Blob) ||
-      input instanceof Uint8Array ||
-      input instanceof ArrayBuffer
-    ) {
-      prepared = await preparePNG(input, { signal, limits, diagnosticColorLimit });
-    } else {
-      throw controllerError("invalidInput");
-    }
-    accepted = prepared.accept(mapping);
+    accepted = input.accept(mapping);
   }
   const values = related
     ? { intent: accepted.intent, phaseA: accepted.phaseA, phaseB: accepted.phaseB }
@@ -160,7 +218,7 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
     validateLimits(image.width, image.height, limits);
     images[key] = image;
   }
-  return { kind: related ? "related" : "still", values, images, frameKey: null, displayFrames: {} };
+  return { kind: related ? "related" : "still", pictureKind: "c64", values, images, frameKey: null, displayFrames: {} };
 }
 
 export function createDisplayController(options = {}) {
@@ -174,9 +232,14 @@ export function createDisplayController(options = {}) {
     "phaseDurationMilliseconds",
     "deviceScale",
     "webgl",
+    "renderer",
+    "pixelAspect",
   ]);
-  // VICE's settings in its dialog units and the chip revision.
+  // VICE's settings in its dialog units, the chip revision, and CRT-Geom Deluxe's settings in MAME's units.
   let settings = withControllerError("invalidSettings", () => normalizeDisplaySettings(options.settings));
+  let renderer = validateRenderer(options.renderer === undefined ? DEFAULT_RENDERER : options.renderer);
+  // The pixel aspect of pictures in their own colors; C64 art has the PAL C64's.
+  let pixelAspect = validatePixelAspect(options.pixelAspect === undefined ? DEFAULT_PIXEL_ASPECT : options.pixelAspect);
   let output = validateOutput(options.output === undefined ? DEFAULT_OUTPUT : options.output);
   let mode = validateMode(options.mode === undefined ? "display" : options.mode);
   let aspectCorrection = validateAspectCorrection(
@@ -189,10 +252,10 @@ export function createDisplayController(options = {}) {
   let phaseDurationMilliseconds = validatePhaseDuration(
     options.phaseDurationMilliseconds === undefined ? 20 : options.phaseDurationMilliseconds,
   );
-  // VICE filters its frame directly into device pixels, so its Display frames draw the canvas at this many pixels
+  // Both renderers filter directly into device pixels, so their Display frames draw the canvas at this many pixels
   // per CSS pixel; readback and export keep one pixel per CSS pixel. Pixels mode ignores it.
   let deviceScale = validateDeviceScale(options.deviceScale === undefined ? 1 : options.deviceScale);
-  // VICE's Display frames draw with WebGL where the page has it, and on the CPU otherwise; false keeps them on the CPU.
+  // Display frames draw with WebGL where the page has it, and on the CPU otherwise; false keeps them on the CPU.
   const webgl = options.webgl === undefined ? true : options.webgl;
   if (typeof webgl !== "boolean") {
     throw controllerError("invalidOptions", { key: "webgl" });
@@ -242,6 +305,10 @@ export function createDisplayController(options = {}) {
     Object.freeze({
       hasImage: source !== null,
       sourceKind: source?.kind ?? null,
+      pictureKind: source?.pictureKind ?? null,
+      renderer,
+      activeRenderer: source ? activeRenderer(renderer, source.pictureKind) : null,
+      pixelAspect,
       settings,
       output,
       mode,
@@ -281,15 +348,18 @@ export function createDisplayController(options = {}) {
   }
 
   // The current display parameters; changes build a modified copy.
-  const parameters = () => ({ settings, output, mode, aspectCorrection, deviceScale });
+  const parameters = () => ({ settings, output, mode, aspectCorrection, deviceScale, renderer, pixelAspect });
 
-  // The device scale a VICE frame draws at: the requested one while its canvas stays within the output limits,
+  // The pixel aspect a picture is drawn with: the PAL C64's for C64 art, and the chosen one otherwise.
+  const pixelAspectOf = (candidate, next) =>
+    candidate.pictureKind === "rgb" ? pixelAspectValue(next.pixelAspect) : PAL_PIXEL_ASPECT;
+
+  // The device scale a Display frame draws at: the requested one while its canvas stays within the output limits,
   // otherwise one pixel per CSS pixel, which the browser enlarges.
-  function viceDeviceScale(image, next) {
+  function drawingDeviceScale({ width, height }, next) {
     if (next.deviceScale === 1) {
       return 1;
     }
-    const { width, height } = viceOutputDimensions(next.output, image, next.aspectCorrection);
     const limits = DEFAULT_IMPORT_LIMITS;
     const deviceWidth = width * next.deviceScale,
       deviceHeight = height * next.deviceScale;
@@ -300,39 +370,78 @@ export function createDisplayController(options = {}) {
       : 1;
   }
 
-  // VICE's window for an image at the output, which both modes draw at; it must fit the canvas limits.
-  function windowSize(image, next) {
-    const size = viceOutputDimensions(next.output, image, next.aspectCorrection);
-    validateDimensions(size.width, size.height);
-    return size;
+  // VICE's window for a picture at the output, which both modes and both renderers draw at; it must fit the canvas
+  // limits.
+  function windowSize(candidate, image, next) {
+    const geometry = outputGeometry(next.output, image, next.aspectCorrection, pixelAspectOf(candidate, next));
+    validateDimensions(geometry.width, geometry.height);
+    return geometry;
   }
 
-  // Sharp pixels through VICE's CRT-off palette at VICE's window size.
+  // Sharp pixels at the window size: C64 indices through the drawing renderer's palette, or a picture's own colors,
+  // through CRT-Geom Deluxe's color sliders when it draws them.
   function renderPixelMode(candidate, next) {
     const image = candidate.images.intent;
-    const size = windowSize(image, next);
+    const { width, height } = windowSize(candidate, image, next);
+    const drawing = activeRenderer(next.renderer, candidate.pictureKind);
+    if (candidate.pictureKind === "rgb") {
+      const adjust = drawing === "crt-geom-deluxe" ? colorAdjustment(crtGeomDeluxeSettings(next.settings)) : null;
+      return renderRGBPixels(candidate.straight, { width, height, adjust });
+    }
     return renderPixels(image, {
-      palette: displayPalette(next.settings),
-      ...size,
+      palette: displayPalette(next.settings, drawing),
+      width,
+      height,
       transparentPixels: candidate.values.intent.transparentPixelMask,
     });
   }
 
-  function renderDisplayMode(image, next) {
-    windowSize(image, next);
+  function renderDisplayMode(candidate, image, next) {
+    const pictureAspect = pixelAspectOf(candidate, next);
+    const geometry = windowSize(candidate, image, next);
+    const drawingScale = drawingDeviceScale(geometry, next);
+    if (activeRenderer(next.renderer, candidate.pictureKind) === "crt-geom-deluxe") {
+      const options = {
+        settings: crtGeomDeluxeSettings(next.settings),
+        width: geometry.width,
+        height: geometry.height,
+        deviceScale: drawingScale,
+      };
+      return (webgl && renderCRTGeomDeluxeWebGLDisplay(image, options)) || renderCRTGeomDeluxeDisplay(image, options);
+    }
     const options = {
-      settings: next.settings,
+      settings: viceSettings(next.settings),
       chipRevision: next.settings.chipRevision,
       output: next.output,
       aspectCorrection: next.aspectCorrection,
-      deviceScale: viceDeviceScale(image, next),
+      deviceScale: drawingScale,
+      pixelAspect: pictureAspect,
     };
     return (webgl && renderVICEAcceleratedDisplay(image, options)) || renderVICEDisplay(image, options);
   }
 
+  // Everything the visible frame depends on: the drawing renderer and its settings, the output, and, for a picture in
+  // its own colors, its pixel aspect; a Display frame also depends on the device scale.
+  function outputKey(candidate, next) {
+    const drawing = activeRenderer(next.renderer, candidate?.pictureKind);
+    const relevant =
+      drawing === "vice"
+        ? { chipRevision: next.settings.chipRevision, ...viceSettings(next.settings) }
+        : crtGeomDeluxeSettings(next.settings);
+    return JSON.stringify([
+      next.mode,
+      next.output,
+      next.aspectCorrection,
+      drawing,
+      relevant,
+      candidate?.pictureKind === "rgb" ? pixelAspectValue(next.pixelAspect) : null,
+      next.mode === "display" ? next.deviceScale : null,
+    ]);
+  }
+
   // The key of a display frame: everything its pixels depend on.
-  function displayFrameKey(next) {
-    return JSON.stringify([next.settings, next.deviceScale, next.output, next.aspectCorrection]);
+  function displayFrameKey(candidate, next) {
+    return outputKey(candidate, { ...next, mode: "display" });
   }
 
   function renderFrame(candidate, next, nextPhase) {
@@ -340,12 +449,12 @@ export function createDisplayController(options = {}) {
     if (next.mode === "pixels") {
       return withControllerError("renderFailed", () => renderPixelMode(candidate, next));
     }
-    const frameKey = displayFrameKey(next);
+    const frameKey = displayFrameKey(candidate, next);
     if (candidate.frameKey === frameKey && candidate.displayFrames[key]) {
       return candidate.displayFrames[key];
     }
     const rendered = withControllerError("renderFailed", () =>
-      renderDisplayMode(candidate.images[key], next),
+      renderDisplayMode(candidate, candidate.images[key], next),
     );
     // Cache at most one still frame or the two related phases for one parameter
     // set. A failed draw preserves the prior cache and visible frame. Playback
@@ -468,22 +577,18 @@ export function createDisplayController(options = {}) {
 
   const sameValues = (a, b) => Object.keys(a).every((key) => a[key] === b[key]);
 
-  // Whether the visible frame depends on a change. Pixels mode draws one pixel per CSS pixel, so a device scale
+  // Whether the visible frame depends on a change: the drawing renderer's settings and the picture's own pixel
+  // aspect, but not the other renderer's settings. Pixels mode draws one pixel per CSS pixel, so a device scale
   // change redraws only Display mode.
   function changesOutput(next) {
-    return (
-      next.output !== output ||
-      next.mode !== mode ||
-      next.aspectCorrection !== aspectCorrection ||
-      !sameValues(settings, next.settings) ||
-      (next.mode === "display" && next.deviceScale !== deviceScale)
-    );
+    return outputKey(source, next) !== outputKey(source, parameters());
   }
 
   function applyParameters(changes, reason) {
     requireActive();
-    const next = { ...parameters(), ...changes };
-    if (!changesOutput(next) && next.deviceScale === deviceScale) {
+    const current = parameters();
+    const next = { ...current, ...changes };
+    if (Object.keys(next).every((key) => (key === "settings" ? sameValues(settings, next.settings) : next[key] === current[key]))) {
       return canvas;
     }
     const rendered = source && changesOutput(next) ? renderFrame(source, next, phase) : null;
@@ -491,7 +596,7 @@ export function createDisplayController(options = {}) {
       withControllerError("renderFailed", () => commit(rendered));
     }
     const changedMode = mode !== next.mode;
-    ({ settings, output, mode, aspectCorrection, deviceScale } = next);
+    ({ settings, output, mode, aspectCorrection, deviceScale, renderer, pixelAspect } = next);
     if (changedMode) {
       restartLoop();
     }
@@ -546,6 +651,16 @@ export function createDisplayController(options = {}) {
     return applyParameters({ deviceScale: validateDeviceScale(value) }, "devicePixelRatio");
   }
 
+  function setRenderer(value) {
+    requireActive();
+    return applyParameters({ renderer: validateRenderer(value) }, "renderer");
+  }
+
+  function setPixelAspect(value) {
+    requireActive();
+    return applyParameters({ pixelAspect: validatePixelAspect(value) }, "pixelAspect");
+  }
+
   function setAspectCorrection(value) {
     requireActive();
     return applyParameters(
@@ -592,6 +707,9 @@ export function createDisplayController(options = {}) {
     if (!source) {
       throw controllerError("noImage");
     }
+    if (source.pictureKind === "rgb") {
+      throw controllerError("noIndexedImage");
+    }
     return encodeIndexedPNG(source.values[currentFrameName()], options);
   }
 
@@ -622,7 +740,7 @@ export function createDisplayController(options = {}) {
       return state();
     },
     // The visible frame's size in CSS pixels, which readback and export report, or null without one. The canvas
-    // holds more pixels when a VICE frame is drawn at a device scale above one.
+    // holds more pixels when a Display frame is drawn at a device scale above one.
     get frameSize() {
       return frame ? { width: frame.width, height: frame.height } : null;
     },
@@ -631,9 +749,9 @@ export function createDisplayController(options = {}) {
       return image ? { width: image.width, height: image.height } : null;
     },
     // The visible image's own color for each of the 16 indices it is drawn with, or null for an index it does not
-    // use; null without an image. A laced pair's phases and intent share one mapping, so they agree on each index.
+    // use; null without C64 art. A laced pair's phases and intent share one mapping, so they agree on each index.
     get sourcePalette() {
-      if (!source) {
+      if (!source || source.pictureKind !== "c64") {
         return null;
       }
       const palette = Array(16).fill(null);
@@ -652,6 +770,8 @@ export function createDisplayController(options = {}) {
     setMode,
     setAspectCorrection,
     setDeviceScale,
+    setRenderer,
+    setPixelAspect,
     play,
     pause,
     setPhaseDuration,

@@ -15,6 +15,35 @@ const CONTROLS = [
   ["saturation", "Saturation"],
 ];
 
+// Each renderer's color sliders: VICE's in percent, as its settings dialog shows them, and CRT-Geom Deluxe's in
+// MAME's units, with MAME's ranges and steps.
+const SLIDERS = Object.freeze({
+  vice: {
+    prefix: "vice",
+    brightness: { min: 0, max: 200, step: 1 },
+    contrast: { min: 0, max: 200, step: 1 },
+    saturation: { min: 0, max: 200, step: 1 },
+    text: (value) => `${value}%`,
+  },
+  "crt-geom-deluxe": {
+    prefix: "crtGeomDeluxe",
+    brightness: { min: 0.1, max: 2, step: 0.01 },
+    contrast: { min: 0.1, max: 2, step: 0.05 },
+    saturation: { min: 0, max: 4, step: 0.01 },
+    text: (value) => value.toFixed(2),
+  },
+});
+
+// The pixel aspects' names, for the aspect's tooltip.
+const PIXEL_ASPECT_NAMES = Object.freeze({
+  c64: "PAL C64",
+  "amiga-pal": "PAL Amiga",
+  "amiga-ntsc": "NTSC Amiga",
+  snes: "SNES",
+  "mega-drive": "Mega Drive",
+  vga: "VGA",
+});
+
 const controlMarkup = ([icon, name]) => `
   <div class="inspector-control">
     <label for="${icon}">${CALIBRATION_ICONS[icon]} ${name}</label>
@@ -71,7 +100,7 @@ function fileNameFromURL(value, base) {
   }
 }
 
-export function createDisplayInspector(picture, canvas, { sourceSize, localFileName }) {
+export function createDisplayInspector(picture, canvas, { sourceSize, defaultLabel, localFileName }) {
   const doc = picture.ownerDocument;
   const win = doc.defaultView;
   const root = picture.shadowRoot;
@@ -111,8 +140,9 @@ export function createDisplayInspector(picture, canvas, { sourceSize, localFileN
   const originalLabel = find("inspector-original");
   const renderedLabel = find("inspector-rendered");
   const paletteKind = find("inspector-palette-kind");
-  const sliders = [...panel.querySelectorAll(".inspector-control")].map(row => ({
-    input: row.querySelector("input"), output: row.querySelector("output"),
+  const paletteSection = panel.querySelector(".palette");
+  const sliders = [...panel.querySelectorAll(".inspector-control")].map((row, index) => ({
+    key: CONTROLS[index][0], input: row.querySelector("input"), output: row.querySelector("output"),
   }));
   const initialSettings = picture.settings;
 
@@ -136,7 +166,7 @@ export function createDisplayInspector(picture, canvas, { sourceSize, localFileN
   function update() {
     const original = originalSlot.assignedElements().find(element => element.localName === "img");
     const showsOriginal = Boolean(original && picture.hasAttribute("original-view"));
-    const label = (showsOriginal && original.alt) || picture.alt || "C64 artwork";
+    const label = (showsOriginal && original.alt) || picture.alt || defaultLabel();
     trigger.title = showsOriginal ? "Click for image details" : "Click to adjust display";
     trigger.setAttribute("aria-label", `Inspect ${label}`);
     trigger.toggleAttribute("data-original", showsOriginal);
@@ -153,10 +183,13 @@ export function createDisplayInspector(picture, canvas, { sourceSize, localFileN
       filename.textContent = name;
       filename.title = name;
     }
-    const square = showsOriginal || !picture.aspectCorrection;
+    const display = picture.state.display;
+    const ownColors = display?.pictureKind === "rgb";
+    const pixelAspect = ownColors ? display.pixelAspect : "c64";
+    const square = showsOriginal || !picture.aspectCorrection || pixelAspect === "square" || pixelAspect === 1;
     panel.dataset.view = showsOriginal ? "original" : "display";
     aspect.textContent = square ? "1:1" : "True";
-    aspect.title = square ? "Square pixels" : "True Aspect (PAL C64 pixels)";
+    aspect.title = square ? "Square pixels" : `True Aspect (${PIXEL_ASPECT_NAMES[pixelAspect] ?? pixelAspect} pixels)`;
     const originalSize = original?.naturalWidth
       ? { width: original.naturalWidth, height: original.naturalHeight }
       : sourceSize();
@@ -167,6 +200,8 @@ export function createDisplayInspector(picture, canvas, { sourceSize, localFileN
       ? { width: originalSize.width * scale, height: originalSize.height * scale }
       : picture.frameSize);
 
+    // A picture in its own colors has no sixteen-color palette.
+    paletteSection.hidden = ownColors;
     const source = picture.sourcePalette;
     const showSource = showsOriginal && source;
     const colors = showSource ? source : picture.displayPalette;
@@ -186,11 +221,16 @@ export function createDisplayInspector(picture, canvas, { sourceSize, localFileN
 
     crt.disabled = reducedMotion.matches && picture.state.display?.sourceKind === "related";
     crt.textContent = picture.mode === "pixels" ? "Turn on CRT" : "Turn off CRT";
-    for (const { input, output } of sliders) {
-      const value = picture.settings[input.name];
+    const kind = SLIDERS[display?.activeRenderer ?? "vice"];
+    for (const { key, input, output } of sliders) {
+      const name = `${kind.prefix}${key[0].toUpperCase()}${key.slice(1)}`;
+      if (input.name !== name) {
+        Object.assign(input, { name, min: kind[key].min, max: kind[key].max, step: kind[key].step });
+      }
+      const value = picture.settings[name];
       input.valueAsNumber = value;
-      input.setAttribute("aria-valuetext", `${value}%`);
-      output.textContent = `${value}%`;
+      input.setAttribute("aria-valuetext", kind.text(value));
+      output.textContent = kind.text(value);
     }
     place();
   }
