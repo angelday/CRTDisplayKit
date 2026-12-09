@@ -2,7 +2,8 @@
 using namespace metal;
 
 // VICE's PAL CRT filter and window presentation on the GPU. The CRT passes
-// reproduce VICERenderEngine's integer arithmetic exactly; the presentation
+// reproduce VICERenderEngine's integer arithmetic exactly, and a full-color
+// pixel's conversion its float operations in their order; the presentation
 // pass applies C64VICEPresentation's bicubic taps in the same order.
 
 // Each product rounds before it is added, as on the CPU. A fused multiply-add
@@ -73,32 +74,108 @@ static inline bool vice_is_odd_row(constant VICECRTParameters &parameters, int r
     return ((parameters.firstRasterLine + row) & 1) != 0;
 }
 
-// VICE's draw buffer: rows back to back, so a column beyond either end of a
-// row is the adjacent row's, and index 0 on the lines around the frame.
-static inline uint vice_pixel(device const uchar *indices,
-                              constant VICECRTParameters &parameters,
-                              int row,
-                              int column) {
-    int position = row * int(parameters.width) + column;
-    if (position < 0 || position >= int(parameters.width * parameters.height)) {
-        return 0;
-    }
-    return min(uint(indices[position]), 15u);
-}
+// How a full-color pixel enters the filter, from VICEFullColor and the
+// settings' VICETables: Y, P and Q as weighted sums of its bytes, then the
+// tables' own truncations.
+struct VICEFullColorParameters {
+    float yR;
+    float yG;
+    float yB;
+    float pR;
+    float pG;
+    float pB;
+    float qR;
+    float qG;
+    float qB;
+    float chromaScale;
+    float tint;
+    int sideWeight;
+    int centerWeight;
+};
 
-// The 4-pixel chroma sums of a row at column x, with that row's parity tables.
-static inline int2 vice_chroma_sums(device const uchar *indices,
+// The pixels of VICE's draw buffer by position: rows back to back, so a column
+// beyond either end of a row is the adjacent row's, and black on the lines
+// around the frame. Each source answers a pixel's weighted luma and its chroma
+// for a line kind.
+
+// C64 indices, through the settings' tables.
+struct VICEIndexedPixels {
+    device const uchar *indices;
+    constant VICECRTTables *tables;
+    int count;
+
+    uint index(int position) const {
+        if (position < 0 || position >= count) {
+            return 0;
+        }
+        return min(uint(indices[position]), 15u);
+    }
+
+    int side(int position) const {
+        return tables->side[index(position)];
+    }
+
+    int center(int position) const {
+        return tables->center[index(position)];
+    }
+
+    int2 chroma(int position, bool odd) const {
+        uint i = index(position);
+        return odd ? int2(tables->oddU[i], tables->oddV[i]) : int2(tables->evenU[i], tables->evenV[i]);
+    }
+};
+
+// A full-color picture's premultiplied RGBA, whose color is the same on both
+// line kinds.
+struct VICEFullColorPixels {
+    device const uchar4 *pixels;
+    constant VICEFullColorParameters *color;
+    int count;
+
+    float3 rgb(int position) const {
+        if (position < 0 || position >= count) {
+            return float3(0.0f);
+        }
+        uchar4 pixel = pixels[position];
+        return float3(float(pixel.x), float(pixel.y), float(pixel.z));
+    }
+
+    int luma(int position) const {
+        float3 c = rgb(position);
+        float y = (color->yR * c.x + color->yG * c.y) + color->yB * c.z;
+        return int(y * 256.0f);
+    }
+
+    int side(int position) const {
+        return vice_mul(luma(position), color->sideWeight);
+    }
+
+    int center(int position) const {
+        return vice_mul(luma(position), color->centerWeight);
+    }
+
+    int2 chroma(int position, bool odd) const {
+        float3 c = rgb(position);
+        float p = (color->pR * c.x + color->pG * c.y) + color->pB * c.z;
+        float q = (color->qR * c.x + color->qG * c.y) + color->qB * c.z;
+        return int2(int(p * color->chromaScale), int((q + color->tint) * color->chromaScale));
+    }
+};
+
+// The 4-pixel chroma sums of a row at column x, with that row's parity.
+template <typename Pixels>
+static inline int2 vice_chroma_sums(Pixels pixels,
                                     constant VICECRTParameters &parameters,
-                                    constant VICECRTTables &tables,
                                     int row,
                                     bool odd,
                                     int x) {
+    int start = row * int(parameters.width) + x;
     int u = 0;
     int v = 0;
     for (int k = -2; k <= 1; k++) {
-        uint index = vice_pixel(indices, parameters, row, x + k);
-        u = vice_add(u, odd ? tables.oddU[index] : tables.evenU[index]);
-        v = vice_add(v, odd ? tables.oddV[index] : tables.evenV[index]);
+        int2 chroma = pixels.chroma(start + k, odd);
+        u = vice_add(u, chroma.x);
+        v = vice_add(v, chroma.y);
     }
     return int2(u, v);
 }
@@ -106,9 +183,9 @@ static inline int2 vice_chroma_sums(device const uchar *indices,
 // Luma, U and V of channel row y at column x, for y in 0...height: the row
 // after the last repeats the last row with the next raster line's tables and
 // gain, using the last row's sums as its previous-row sums.
-static inline int3 vice_signal(device const uchar *indices,
+template <typename Pixels>
+static inline int3 vice_signal(Pixels pixels,
                                constant VICECRTParameters &parameters,
-                               constant VICECRTTables &tables,
                                int y,
                                int x) {
     int height = int(parameters.height);
@@ -116,16 +193,14 @@ static inline int3 vice_signal(device const uchar *indices,
     bool odd = vice_is_odd_row(parameters, y);
     int gain = odd ? parameters.oddLineGain : 32;
 
-    int2 sums = vice_chroma_sums(indices, parameters, tables, pixelRow, odd, x);
+    int2 sums = vice_chroma_sums(pixels, parameters, pixelRow, odd, x);
     // Row 0's previous-row sums come from the raster line above the frame,
     // with that line's parity; on the first raster line, from row 0 itself.
     int previousRow = y > 0 ? y - 1 : (parameters.firstRasterLine > 0 ? -1 : 0);
-    int2 previous = vice_chroma_sums(indices, parameters, tables, previousRow,
-                                     vice_is_odd_row(parameters, y - 1), x);
+    int2 previous = vice_chroma_sums(pixels, parameters, previousRow, vice_is_odd_row(parameters, y - 1), x);
 
-    int luma = vice_add(vice_add(tables.side[vice_pixel(indices, parameters, pixelRow, x - 1)],
-                                 tables.center[vice_pixel(indices, parameters, pixelRow, x)]),
-                        tables.side[vice_pixel(indices, parameters, pixelRow, x + 1)]);
+    int position = pixelRow * int(parameters.width) + x;
+    int luma = vice_add(vice_add(pixels.side(position - 1), pixels.center(position)), pixels.side(position + 1));
     int u = vice_mul(vice_add(sums.x, previous.x), gain);
     int v = parameters.uOnlyDelayLine != 0
         ? vice_mul(vice_add(sums.y, sums.y), gain)
@@ -133,14 +208,13 @@ static inline int3 vice_signal(device const uchar *indices,
     return int3(luma, u, v);
 }
 
-// One thread per output column and channel row: the channel values of row y
-// at column j, the second of each pair the floor mean of two columns. Each
-// value is wrapped to 16 bits, so it is stored as one.
-kernel void vice_crt_channels(device const uchar *indices [[buffer(0)]],
-                              device short4 *channels [[buffer(1)]],
-                              constant VICECRTParameters &parameters [[buffer(2)]],
-                              constant VICECRTTables &tables [[buffer(3)]],
-                              uint2 position [[thread_position_in_grid]]) {
+// The channel values of row y at column j, the second of each pair the floor
+// mean of two columns. Each value is wrapped to 16 bits, so it is stored as one.
+template <typename Pixels>
+static inline void vice_write_channels(Pixels pixels,
+                                       device short4 *channels,
+                                       constant VICECRTParameters &parameters,
+                                       uint2 position) {
     uint outputWidth = 2 * parameters.width;
     if (position.x >= outputWidth || position.y > parameters.height) {
         return;
@@ -148,9 +222,9 @@ kernel void vice_crt_channels(device const uchar *indices [[buffer(0)]],
 
     int x = int(position.x / 2);
     int y = int(position.y);
-    int3 sample = vice_signal(indices, parameters, tables, y, x);
+    int3 sample = vice_signal(pixels, parameters, y, x);
     if ((position.x & 1) != 0) {
-        int3 next = vice_signal(indices, parameters, tables, y, x + 1);
+        int3 next = vice_signal(pixels, parameters, y, x + 1);
         sample = int3(vice_shift(vice_add(sample.x, next.x), 1),
                       vice_shift(vice_add(sample.y, next.y), 1),
                       vice_shift(vice_add(sample.z, next.z), 1));
@@ -163,6 +237,26 @@ kernel void vice_crt_channels(device const uchar *indices [[buffer(0)]],
     int b = vice_wrap16(vice_shift(vice_add(luma, u), 16));
     int g = vice_wrap16(vice_shift(vice_sub(luma, vice_shift(vice_add(vice_mul(50, u), vice_mul(130, v)), 8)), 16));
     channels[position.y * outputWidth + position.x] = short4(short(r), short(g), short(b), 0);
+}
+
+// One thread per output column and channel row, for C64 indices.
+kernel void vice_crt_channels(device const uchar *indices [[buffer(0)]],
+                              device short4 *channels [[buffer(1)]],
+                              constant VICECRTParameters &parameters [[buffer(2)]],
+                              constant VICECRTTables &tables [[buffer(3)]],
+                              uint2 position [[thread_position_in_grid]]) {
+    VICEIndexedPixels pixels = { indices, &tables, int(parameters.width * parameters.height) };
+    vice_write_channels(pixels, channels, parameters, position);
+}
+
+// The same for a full-color picture's pixels.
+kernel void vice_crt_channels_full_color(device const uchar4 *rgba [[buffer(0)]],
+                                         device short4 *channels [[buffer(1)]],
+                                         constant VICECRTParameters &parameters [[buffer(2)]],
+                                         constant VICEFullColorParameters &color [[buffer(4)]],
+                                         uint2 position [[thread_position_in_grid]]) {
+    VICEFullColorPixels pixels = { rgba, &color, int(parameters.width * parameters.height) };
+    vice_write_channels(pixels, channels, parameters, position);
 }
 
 static inline uchar vice_picture(constant VICECRTTables &tables, int channel) {

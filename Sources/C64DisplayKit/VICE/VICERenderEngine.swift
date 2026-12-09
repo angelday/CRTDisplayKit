@@ -9,11 +9,26 @@ enum VICERenderEngine {
     }
 
     static func render(_ frame: VICEFrame, tables: VICETables, uOnlyDelayLine: Bool) -> C64RenderedImage {
+        render(DrawBuffer(frame), tables: tables, uOnlyDelayLine: uOnlyDelayLine)
+    }
+
+    /// Renders a full-color picture, whose pixels enter the filter as `VICEFullColor` describes, on the raster
+    /// lines an indexed image of its size would lie on.
+    static func render(_ picture: C64FullColorImage, settings: C64VICESettings) -> C64RenderedImage {
+        let frame = VICEFullColor.entries(of: picture)
+        let buffer = DrawBuffer(width: picture.width, height: picture.height,
+                                firstRasterLine: VICEFrame.firstRasterLine(width: picture.width,
+                                                                           height: picture.height),
+                                entries: frame.entries)
+        return render(buffer, tables: VICETables(settings: settings, fullColor: frame.colors),
+                      uOnlyDelayLine: settings.uOnlyDelayLine)
+    }
+
+    private static func render(_ buffer: DrawBuffer, tables: VICETables, uOnlyDelayLine: Bool) -> C64RenderedImage {
+        let frame = buffer
         let outputWidth = 2 * frame.width
         let outputHeight = 2 * frame.height
         var rgba = [UInt8](repeating: 255, count: outputWidth * outputHeight * 4)
-
-        let buffer = DrawBuffer(frame)
 
         // Row 0's previous-row sums come from the raster line above the frame, with that line's parity. On the
         // first raster line there is none, and they come from row 0 itself.
@@ -67,22 +82,38 @@ enum VICERenderEngine {
     }
 }
 
-/// The frame as VICE's draw buffer holds it: rows back to back, with two lines of index 0 before and after, which
-/// stand for the raster lines VICE clears and does not draw. Indices are clamped to the color tables.
+/// The frame as VICE's draw buffer holds it: rows back to back, with two lines of entry 0 before and after, which
+/// stand for the raster lines VICE clears and does not draw, and two more entries beyond those, which the filter
+/// reaches on a frame one pixel wide. Each pixel is its table entry: a C64 index, clamped to the model's sixteen,
+/// or one of a full-color picture's colors, of which entry 0 is black as index 0 is.
 private struct DrawBuffer {
     let pixels: [Int]
     let width: Int
+    let height: Int
+    let firstRasterLine: Int
 
     init(_ frame: VICEFrame) {
-        width = frame.width
-        let margin = [Int](repeating: 0, count: 2 * frame.width)
-        pixels = margin + frame.indices.map { min(Int($0), VICEColorModel.colorCount - 1) } + margin
+        self.init(width: frame.width, height: frame.height, firstRasterLine: frame.firstRasterLine,
+                  entries: frame.indices.map { min(Int($0), VICEColorModel.colorCount - 1) })
+    }
+
+    init(width: Int, height: Int, firstRasterLine: Int, entries: [Int]) {
+        self.width = width
+        self.height = height
+        self.firstRasterLine = firstRasterLine
+        let margin = [Int](repeating: 0, count: 2 * width + 2)
+        pixels = margin + entries + margin
+    }
+
+    /// Whether row `y` lies on an odd raster line.
+    func isOddRow(_ y: Int) -> Bool {
+        (firstRasterLine + y) & 1 != 0
     }
 
     /// The position of column 0 of frame row `y`, which may be -1 or `H`; columns beyond either end of a row
     /// continue into the adjacent row.
     @inline(__always) func start(ofRow y: Int) -> Int {
-        (y + 2) * width
+        (y + 2) * width + 2
     }
 }
 

@@ -50,16 +50,36 @@ final class VICEMetalSession {
                       deviceScale: Int,
                       into texture: MTLTexture,
                       commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
-        try renderer.encode(resources: resources, indices: indices, settings: settings, output: output,
+        try renderer.encode(resources: resources, input: .indices(indices), settings: settings, output: output,
+                            deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: texture).size
+    }
+
+    /// As `encodeRender(indices:settings:output:deviceScale:into:commandBuffer:)` for the premultiplied RGBA of a
+    /// full-color picture of the session's size.
+    @discardableResult
+    func encodeRender(pixels: [UInt8],
+                      settings: C64VICESettings,
+                      output: C64DisplayOutput,
+                      deviceScale: Int,
+                      into texture: MTLTexture,
+                      commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
+        try renderer.encode(resources: resources, input: .pixels(pixels), settings: settings, output: output,
                             deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: texture).size
     }
 }
 
-/// Renders indexed images with VICE 3.10's VIC-II PAL CRT emulation on the GPU, with the outputs, sizes, and errors
-/// of `C64VICERenderer`.
+/// What a render reads: C64 indices, or a full-color picture's premultiplied RGBA.
+private enum VICEMetalInput {
+    case indices([UInt8])
+    case pixels([UInt8])
+}
+
+/// Renders indexed images and full-color pictures with VICE 3.10's VIC-II PAL CRT emulation on the GPU, with the
+/// outputs, sizes, and errors of `C64VICERenderer`.
 ///
-/// The CRT filter is integer arithmetic and table lookups, and the presentation applies the CPU's bicubic taps in
-/// the same order in `f32` without fused multiply-adds, so every output equals `C64VICERenderer`'s byte for byte.
+/// The CRT filter is integer arithmetic and table lookups, a full-color pixel's conversion repeats the CPU's `f32`
+/// operations in their order, and the presentation applies the CPU's bicubic taps in the same order in `f32`, all
+/// without fused multiply-adds, so every output equals `C64VICERenderer`'s byte for byte.
 struct VICEMetalRenderer {
     private let device: MTLDevice?
     private let commandQueue: MTLCommandQueue?
@@ -88,11 +108,28 @@ struct VICEMetalRenderer {
                 settings: C64VICESettings = .default,
                 output: C64DisplayOutput = .presentation3x,
                 deviceScale: Int = 1) throws -> C64RenderedImage {
-        let resources = try makeResources(for: image)
+        try render(.indices(image.indices), resources: makeResources(for: image), settings: settings, output: output,
+                   deviceScale: deviceScale)
+    }
+
+    /// A full-color picture as `C64VICERenderer.render(_:settings:output:deviceScale:)` draws it.
+    func render(_ picture: C64FullColorImage,
+                settings: C64VICESettings = .default,
+                output: C64DisplayOutput,
+                deviceScale: Int = 1) throws -> C64RenderedImage {
+        try render(.pixels(picture.rgba), resources: makeResources(width: picture.width, height: picture.height),
+                   settings: settings, output: output, deviceScale: deviceScale)
+    }
+
+    private func render(_ input: VICEMetalInput,
+                        resources: VICEMetalResources,
+                        settings: C64VICESettings,
+                        output: C64DisplayOutput,
+                        deviceScale: Int) throws -> C64RenderedImage {
         guard let commandBuffer = commandQueue?.makeCommandBuffer() else {
             throw C64RendererError.backendUnavailable
         }
-        let plan = try encode(resources: resources, indices: image.indices, settings: settings, output: output,
+        let plan = try encode(resources: resources, input: input, settings: settings, output: output,
                               deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: nil)
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
@@ -121,6 +158,12 @@ struct VICEMetalRenderer {
         VICEMetalSession(renderer: self, resources: try makeResources(for: image), indices: image.indices)
     }
 
+    /// A session for pictures of one size, holding index 0 until it is given indices.
+    func makeSession(width: Int, height: Int) throws -> VICEMetalSession {
+        VICEMetalSession(renderer: self, resources: try makeResources(width: width, height: height),
+                         indices: [UInt8](repeating: 0, count: width * height))
+    }
+
     func renderTexture(_ image: C64IndexedImage,
                        settings: C64VICESettings = .default,
                        output: C64DisplayOutput = .presentation3x,
@@ -138,8 +181,8 @@ struct VICEMetalRenderer {
         guard let commandBuffer = commandQueue?.makeCommandBuffer() else {
             throw C64RendererError.backendUnavailable
         }
-        let size = try encode(resources: resources, indices: image.indices, settings: settings, output: output,
-                              deviceScale: deviceScale, commandBuffer: commandBuffer,
+        let size = try encode(resources: resources, input: .indices(image.indices), settings: settings,
+                              output: output, deviceScale: deviceScale, commandBuffer: commandBuffer,
                               destinationTexture: texture).size
         commandBuffer.commit()
         commandBuffer.waitUntilCompleted()
@@ -155,21 +198,26 @@ struct VICEMetalRenderer {
                       deviceScale: Int = 1,
                       into texture: MTLTexture,
                       commandBuffer: MTLCommandBuffer) throws -> C64ImageSize {
-        try encode(resources: makeResources(for: image), indices: image.indices, settings: settings, output: output,
-                   deviceScale: deviceScale, commandBuffer: commandBuffer, destinationTexture: texture).size
+        try encode(resources: makeResources(for: image), input: .indices(image.indices), settings: settings,
+                   output: output, deviceScale: deviceScale, commandBuffer: commandBuffer,
+                   destinationTexture: texture).size
     }
 
     private func makeResources(for image: C64IndexedImage) throws -> VICEMetalResources {
         try image.validate()
-        guard let device, let resources = VICEMetalResources(device: device, width: image.width,
-                                                             height: image.height) else {
+        return try makeResources(width: image.width, height: image.height)
+    }
+
+    private func makeResources(width: Int, height: Int) throws -> VICEMetalResources {
+        guard width > 0, height > 0 else { throw C64RendererError.invalidDimensions(width: width, height: height) }
+        guard let device, let resources = VICEMetalResources(device: device, width: width, height: height) else {
             throw C64RendererError.backendUnavailable
         }
         return resources
     }
 
     fileprivate func encode(resources: VICEMetalResources,
-                            indices: [UInt8],
+                            input: VICEMetalInput,
                             settings: C64VICESettings,
                             output: C64DisplayOutput,
                             deviceScale: Int,
@@ -192,27 +240,45 @@ struct VICEMetalRenderer {
             ? resources.presentationResources(width: window.width, height: window.height, deviceScale: deviceScale,
                                               aspectMode: presentation.aspectMode)
             : nil
+        let pool: MetalUploadPool<MetalIndexSlot>
+        let bytes: [UInt8]
+        let channels: MTLComputePipelineState
+        switch input {
+        case .indices(let indices):
+            pool = resources.indexPool
+            bytes = indices
+            channels = pipelines.channels
+        case .pixels(let rgba):
+            // Absent from a caller's compiled library that predates it.
+            guard let fullColor = pipelines.channelsFullColor else { throw C64RendererError.backendUnavailable }
+            pool = resources.pixelPool
+            bytes = rgba
+            channels = fullColor
+        }
         guard !presents || presentationResources != nil,
-              let slot = resources.indexPool.acquire() else {
+              let slot = pool.acquire() else {
             throw C64RendererError.backendUnavailable
         }
         guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
-            resources.indexPool.release(slot)
+            pool.release(slot)
             throw C64RendererError.backendUnavailable
         }
-        slot.write(indices)
-        resources.indexPool.release(slot, after: commandBuffer)
+        slot.write(bytes)
+        pool.release(slot, after: commandBuffer)
 
         var crt = resources.crtState(for: settings)
         let frameWidth = 2 * resources.width
         let frameHeight = 2 * resources.height
 
-        encoder.setComputePipelineState(pipelines.channels)
+        encoder.setComputePipelineState(channels)
         encoder.setBuffer(slot.buffer, offset: 0, index: 0)
         encoder.setBuffer(resources.channelBuffer, offset: 0, index: 1)
         encoder.setBytes(&crt.parameters, length: MemoryLayout<VICECRTParameters>.stride, index: 2)
         crt.tables.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 3) }
-        encoder.dispatch(pipelines.channels, width: frameWidth, height: resources.height + 1)
+        if case .pixels = input {
+            encoder.setBytes(&crt.fullColor, length: MemoryLayout<VICEFullColorParameters>.stride, index: 4)
+        }
+        encoder.dispatch(channels, width: frameWidth, height: resources.height + 1)
 
         encoder.setComputePipelineState(pipelines.frame)
         encoder.setBuffer(resources.channelBuffer, offset: 0, index: 0)
@@ -258,9 +324,11 @@ private struct VICEMetalRenderPlan {
     let size: C64ImageSize
 }
 
-/// The three kernels, built once per renderer.
+/// The kernels, built once per renderer.
 private final class VICEMetalPipelines {
     let channels: MTLComputePipelineState
+    /// Nil in a caller's compiled library that predates full-color pictures; indexed renders still work.
+    let channelsFullColor: MTLComputePipelineState?
     let frame: MTLComputePipelineState
     let present: MTLComputePipelineState
 
@@ -272,6 +340,7 @@ private final class VICEMetalPipelines {
             return nil
         }
         self.channels = channels
+        channelsFullColor = Self.pipeline("vice_crt_channels_full_color", library, device)
         self.frame = frame
         self.present = present
     }
@@ -309,6 +378,40 @@ private struct VICECRTParameters {
     var uOnlyDelayLine: UInt32
 }
 
+/// `VICEFullColorParameters` in the shader: thirteen 4-byte fields, laid out alike in both.
+private struct VICEFullColorParameters {
+    var yR: Float
+    var yG: Float
+    var yB: Float
+    var pR: Float
+    var pG: Float
+    var pB: Float
+    var qR: Float
+    var qG: Float
+    var qB: Float
+    var chromaScale: Float
+    var tint: Float
+    var sideWeight: Int32
+    var centerWeight: Int32
+
+    init(tables: VICETables) {
+        let k = VICEFullColor.coefficients
+        yR = k.yR
+        yG = k.yG
+        yB = k.yB
+        pR = k.pR
+        pG = k.pG
+        pB = k.pB
+        qR = k.qR
+        qG = k.qG
+        qB = k.qB
+        chromaScale = tables.chromaScale
+        tint = Float(tables.tint)
+        sideWeight = tables.sideWeight
+        centerWeight = tables.centerWeight
+    }
+}
+
 /// `VICEPresentationParameters` in the shader.
 private struct VICEPresentationParameters {
     var frameWidth: UInt32
@@ -340,12 +443,21 @@ private struct VICEPresentationResources {
     let rowWeightBuffer: MTLBuffer
 }
 
+/// One settings change's shader inputs.
+private struct VICECRTState {
+    var parameters: VICECRTParameters
+    var tables: [UInt8]
+    var fullColor: VICEFullColorParameters
+}
+
 private final class VICEMetalResources {
     let width: Int
     let height: Int
     let firstRasterLine: Int
     /// The indices of each render in flight.
     let indexPool: MetalUploadPool<MetalIndexSlot>
+    /// The full-color pixels of each render in flight, four bytes per pixel.
+    let pixelPool: MetalUploadPool<MetalIndexSlot>
     /// One row of channel values per source row and one more, `2 * width` columns of four `Int16`s.
     let channelBuffer: MTLBuffer
     /// The double-size frame.
@@ -358,7 +470,7 @@ private final class VICEMetalResources {
     private var presentations: [VICEPresentationKey: VICEPresentationResources] = [:]
     /// The tables of the settings rendered last. A calibration drag changes them per frame; anything else renders
     /// with the same settings repeatedly.
-    private var crt: (settings: C64VICESettings, state: (parameters: VICECRTParameters, tables: [UInt8]))?
+    private var crt: (settings: C64VICESettings, state: VICECRTState)?
 
     init?(device: MTLDevice, width: Int, height: Int) {
         self.device = device
@@ -367,6 +479,7 @@ private final class VICEMetalResources {
         firstRasterLine = VICEFrame.firstRasterLine(width: width, height: height)
         let count = width * height
         indexPool = MetalUploadPool { MetalIndexSlot(device: device, count: count) }
+        pixelPool = MetalUploadPool { MetalIndexSlot(device: device, count: 4 * count) }
         guard let channelBuffer = device.makeBuffer(length: (height + 1) * 2 * width * 8,
                                                     options: .storageModePrivate),
               let frameBuffer = device.makeBuffer(length: 4 * width * height * 4, options: .storageModeShared) else {
@@ -378,7 +491,7 @@ private final class VICEMetalResources {
 
     /// The shader parameters and tables for settings. The tables reach the GPU as bytes copied at encoding, so a
     /// render still in flight keeps the tables it was encoded with.
-    func crtState(for settings: C64VICESettings) -> (parameters: VICECRTParameters, tables: [UInt8]) {
+    func crtState(for settings: C64VICESettings) -> VICECRTState {
         if let crt, crt.settings == settings { return crt.state }
         let tables = VICETables(settings: settings)
         var bytes = [UInt8]()
@@ -393,7 +506,8 @@ private final class VICEMetalResources {
                                            firstRasterLine: Int32(firstRasterLine),
                                            oddLineGain: tables.oddLineGain,
                                            uOnlyDelayLine: settings.uOnlyDelayLine ? 1 : 0)
-        let state = (parameters: parameters, tables: bytes)
+        let state = VICECRTState(parameters: parameters, tables: bytes,
+                                 fullColor: VICEFullColorParameters(tables: tables))
         crt = (settings, state)
         return state
     }

@@ -1,7 +1,8 @@
 import Foundation
 
-/// Which renderer draws C64 indices, with its settings. This is the front door to rendering: it answers the output
-/// size, the display palette, and the CPU render, and `C64MetalSession` takes the same value on the GPU.
+/// Which renderer draws C64 indices or a full-color picture, with its settings. This is the front door to rendering:
+/// it answers the output size, display palette, and rendered pixels. `C64MetalSession` takes the same value for live
+/// rendering.
 ///
 /// ```swift
 /// let renderer = C64Renderer.vice(.default)
@@ -11,22 +12,20 @@ import Foundation
 public enum C64Renderer: Equatable, Hashable, Sendable {
     /// VICE 3.10's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend.
     case vice(C64VICESettings)
+    /// MAME 0.289's CRT-Geom Deluxe preset drawing the canonical C64 palette. Requires Metal.
+    case crtGeomDeluxe(C64CRTGeomDeluxeSettings)
 
     /// VICE at its factory settings.
     public static let `default` = C64Renderer.vice(.default)
 
     /// The size in pixels that `render(_:output:deviceScale:)` produces for an image of the given size.
     ///
-    /// `deviceScale` is the display's device pixels per point, such as `NSWindow.backingScaleFactor` rounded. VICE
-    /// filters its frame directly into device pixels, so its output has `deviceScale` pixels per point on each side.
-    /// Frame the view at the size for `deviceScale` 1, in points, and give it a drawable of the size for the
-    /// display's scale.
+    /// Both renderers use VICE's window geometry. `deviceScale` is the display's device pixels per point,
+    /// such as `NSWindow.backingScaleFactor` rounded. Frame the view at the size for `deviceScale` 1,
+    /// in points, and give it a drawable of the size for the display's scale.
     public func renderedSize(for output: C64DisplayOutput, width: Int, height: Int,
                              deviceScale: Int = 1) throws -> C64ImageSize {
-        switch self {
-        case .vice:
-            return try C64VICERenderer.renderedSize(for: output, width: width, height: height, deviceScale: deviceScale)
-        }
+        try C64VICERenderer.renderedSize(for: output, width: width, height: height, deviceScale: deviceScale)
     }
 
     /// As `renderedSize(for:width:height:deviceScale:)`, after validating the image.
@@ -41,10 +40,12 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
     public var displayPalette: [C64RGBColor] {
         switch self {
         case .vice(let settings): settings.displayPalette()
+        case .crtGeomDeluxe: C64ImageImportAnalyzer.canonicalPalette
         }
     }
 
-    /// Renders on the CPU. `C64MetalSession` produces the same bytes on the GPU.
+    /// Renders VICE on the CPU and CRT-Geom Deluxe on Metal, waiting for the result.
+    /// `C64MetalSession` encodes the same picture into a caller-owned command buffer.
     ///
     /// VICE leaves the outermost device columns transparent where its window is wider than its picture at device
     /// scales above one; every other pixel is opaque.
@@ -53,6 +54,26 @@ public enum C64Renderer: Equatable, Hashable, Sendable {
         switch self {
         case .vice(let settings):
             return try C64VICERenderer().render(image, settings: settings, output: output, deviceScale: deviceScale)
+        case .crtGeomDeluxe(let settings):
+            return try CRTGeomDeluxeMetalRenderer.shared.render(image, settings: settings, output: output,
+                                                                deviceScale: deviceScale)
+        }
+    }
+}
+
+public extension C64Renderer {
+    /// Renders a full-color picture, VICE on the CPU and CRT-Geom Deluxe on Metal, waiting for the result. Both draw
+    /// it over black and output opaque pixels, apart from VICE's transparent window slack.
+    ///
+    /// `.squarePixels(scale:)` keeps the picture's proportions; the presentation outputs apply the C64's PAL aspect.
+    /// VICE reads a pixel as a color of the canonical palette's space; see `C64VICERenderer.renderFrame(_:settings:)`.
+    func render(_ picture: C64FullColorImage, output: C64DisplayOutput, deviceScale: Int = 1) throws -> C64RenderedImage {
+        switch self {
+        case .vice(let settings):
+            return try C64VICERenderer().render(picture, settings: settings, output: output, deviceScale: deviceScale)
+        case .crtGeomDeluxe(let settings):
+            return try CRTGeomDeluxeMetalRenderer.shared.render(picture, settings: settings, output: output,
+                                                                deviceScale: deviceScale)
         }
     }
 }

@@ -104,6 +104,21 @@ public enum C64NativeImageConversion {
         }
         return result
     }
+
+    /// A full-color picture as an image tagged sRGB with its premultiplied alpha, without changing its bytes: the
+    /// sharp view of the picture the CRT draws over black.
+    public static func cgImage(from image: C64FullColorImage) throws -> CGImage {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let provider = CGDataProvider(data: Data(image.rgba) as CFData),
+              let result = CGImage(width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                                   bytesPerRow: image.width * 4, space: space,
+                                   bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                   provider: provider, decode: nil, shouldInterpolate: false,
+                                   intent: .defaultIntent) else {
+            throw C64ImagePreparationError.imageConversionFailed
+        }
+        return result
+    }
 }
 
 public extension C64ImageImportPreparation {

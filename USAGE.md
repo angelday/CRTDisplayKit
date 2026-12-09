@@ -1,6 +1,6 @@
 # C64DisplayKit Swift API And CLI
 
-The library works in three steps: import a picture as C64 color indices, render the indices with VICE's PAL CRT emulation, and export indices or rendered pixels. This guide follows that order, then covers laced phases, settings, VICE's specifics, and the command-line tool. [`Examples/Swift`](Examples/Swift) holds runnable versions of the code below.
+The library imports a picture as C64 color indices, renders the indices with VICE's PAL CRT emulation or MAME's CRT-Geom Deluxe, and exports indices or rendered pixels. [`Examples/Swift`](Examples/Swift) holds runnable versions of the code below.
 
 ## Install
 
@@ -48,6 +48,8 @@ let png = try edited.indexedPNGData()
 
 `sourcePaletteRecognition` reports canonical/known/inferred, agreeing `paletteIDs`, and `isRecognized`. It describes the source match independently of later edits or whether a review dialog is needed. `usesProposedMapping` compares accepted assignments with the proposal; `preparedImport` retains the original preparation.
 
+`hasC64Colors` tells whether the source colors are C64 colors at all: canonical, a known palette's, or each within `C64ImageImportAnalyzer.c64ColorTolerance`, a CIEDE2000 distance of 22, of the color the proposal maps it to. Every known C64 palette is within it, and so are black and white or a few grays. Sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, move some color by more than 31. Preparation proposes a mapping either way. A consumer can instead show a picture whose colors are not C64 colors in its own colors, as a [full-color picture](#full-color-pictures). `C64PaletteMappingProposal` reports the same test, without recognition, as `hasC64Colors` and `largestProposedColorDistance`.
+
 A fresh `makeMappingState()` starts from the proposal. Reopen an edited result with its current assignments:
 
 ```swift
@@ -81,7 +83,7 @@ let size = try renderer.renderedSize(for: .presentation3x, of: image)
 let output = try renderer.render(image, output: .presentation3x)
 ```
 
-`C64Renderer` names the renderer and carries its settings: `.vice(C64VICESettings)`, and `.default` is VICE at its factory settings. It answers the output size, the display palette, and the CPU render, and the Metal renderer takes the same value. `C64VICERenderer` is the same CPU renderer addressed directly; [VICE Renderer](#vice-renderer) covers its outputs and geometry.
+`C64Renderer` names the renderer and carries its settings. `.vice(C64VICESettings)` uses the supplied settings, and `.default` uses VICE 3.10 at its factory settings. `.crtGeomDeluxe(C64CRTGeomDeluxeSettings)` draws the canonical C64 palette through MAME 0.289's CRT-Geom Deluxe preset. `curvature` is on by default, as in the preset; off draws the picture flat. Nine of MAME's sliders are settings too, in MAME's units with the preset as defaults: shadow mask strength and brightness boost, spot size minimum and dilation, raster bloom, halation amplitude and blur width, radius of curvature, and the simulated CRT's gamma. `C64CRTGeomDeluxeSettings.Setting` lists them with MAME's names, ranges, and steps, and the renderer clamps each to its range, as MAME's slider menu does. Both renderers accept the same output sizes, report their own display palette, and also draw [full-color pictures](#full-color-pictures). `render` runs VICE on the CPU and CRT-Geom Deluxe on Metal. `C64MetalRenderer` runs both renderers on the GPU. [VICE Renderer](#vice-renderer) covers VICE's outputs and geometry.
 
 A `C64IndexedImage` holds one index in `0...15` per pixel; the count must equal `width * height`. `C64ImageImportAnalyzer.canonicalPalette` and `canonicalColorNames` share this fixed order: black, white, red, cyan, purple, green, blue, yellow, orange, brown, light red, dark gray, gray, light green, light blue, light gray.
 
@@ -103,7 +105,7 @@ A `C64IndexedImage` holds one index in `0...15` per pixel; the count must equal 
 let pixels = try image.pixels(palette: renderer.displayPalette, transparentPixels: accepted.transparentPixelMask)
 ```
 
-A sharp view of the same artwork draws each index through the renderer's `displayPalette`: the sixteen colors it draws without CRT effects, following its calibration and VIC-II model. `pixels(palette:transparentPixels:)` returns that image at the source size with masked pixels transparent; enlarge it with nearest-neighbor sampling. The default palette is the canonical one.
+A sharp view of the same artwork draws each index through the renderer's `displayPalette`. VICE supplies its calibrated VIC-II palette and CRT-Geom Deluxe supplies the canonical palette. `pixels(palette:transparentPixels:)` returns that image at the source size with masked pixels transparent. Enlarge it with nearest-neighbor sampling. The default palette is the canonical one.
 
 ### Color
 
@@ -123,13 +125,29 @@ commandBuffer.present(drawable)
 commandBuffer.commit()
 ```
 
-`C64MetalRenderer` renders on the GPU with the CPU renderer's results byte for byte. Creating one compiles its shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. Construction does not fail; without a device or shaders, rendering throws `C64RendererError.backendUnavailable`. The default uses the package bundle's shader source; `libraryBundle` can supply a compiled `default.metallib` holding the VICE kernels, compiled with fast math off to keep the output exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
+`C64MetalRenderer` reproduces VICE's CPU results byte for byte and draws CRT-Geom Deluxe at the requested device scale. Creating one compiles its shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. When a renderer's device or shaders are unavailable, rendering throws `C64RendererError.backendUnavailable`. The package bundle supplies the shader source. `libraryBundle` can supply a compiled `default.metallib` holding the VICE kernels, compiled with fast math off to keep the output exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
 
 A `C64MetalSession` renders any image of its size, with any settings, into a caller's command buffer; an image of another size throws `invalidDimensions`. It keeps its buffers between renders, so keep a session for each image size on screen. The destination must be an `.rgba8Unorm` texture of `renderer.renderedSize(for:of:deviceScale:)`: a drawable of a layer with `framebufferOnly` off, since the render copies into it, or a private texture from `makeTexture(renderer:output:width:height:deviceScale:)` for your own shaders to read. Anything else throws `invalidDestination(expected:)` with the size it needs.
 
-Encoding copies the image's indices into buffers no command buffer in flight still reads, and the settings' tables into the command stream, so the next frame can be encoded while earlier ones draw, with a different image or settings, without waiting. Use a session from one thread at a time, encode its renders on one command queue, and commit every command buffer you encode into: one that is never committed keeps the buffers it was given.
+Encoding copies the image's indices or the picture's pixels into buffers no command buffer in flight still reads, and the settings' tables into the command stream, so the next frame can be encoded while earlier ones draw, with a different image or settings, without waiting. Use a session from one thread at a time, encode its renders on one command queue, and commit every command buffer you encode into: one that is never committed keeps the buffers it was given.
 
 A view showing rendered output sets the pixel format to `.rgba8Unorm`, turns `framebufferOnly` off, tags its layer sRGB, sizes its drawable itself, and draws again when its content or its window's backing scale changes. [`metal-viewer`](Examples/Swift/Sources/metal-viewer/C64DisplayView.swift) does this in an `MTKView` for SwiftUI.
+
+### Full-Color Pictures
+
+```swift
+let picture = try C64FullColorImage(data: pngData)
+let renderer = C64Renderer.vice(.default)
+let size = try renderer.renderedSize(for: .squarePixels(scale: 3), width: picture.width, height: picture.height)
+let output = try metal.render(picture, renderer: renderer, output: .squarePixels(scale: 3))
+let cpuOutput = try renderer.render(picture, output: .squarePixels(scale: 3))
+try session.encodeRender(picture, renderer: renderer, output: .squarePixels(scale: 3), deviceScale: scale,
+                         into: drawable.texture, commandBuffer: commandBuffer)
+```
+
+Both renderers also draw a picture in its own colors, such as one that C64 import refuses for having more than sixteen colors or partial transparency. `C64FullColorImage` holds sRGB RGBA8 bytes with premultiplied alpha, so its color channels are the picture over black. `init(data:)` decodes any format ImageIO reads and `init(cgImage:)` draws an image, both converting its colors to sRGB within `C64ImagePreparationLimits`. `C64NativeImageConversion.cgImage(from:)` returns the picture as a sharp sRGB image with its alpha. The renderers ignore alpha and their output is opaque, except for VICE's transparent outermost columns at device scales above 1. Sizes follow `renderer.renderedSize(for:width:height:deviceScale:)`: `.squarePixels(scale:)` keeps the picture's proportions, and the presentation outputs apply the C64's PAL aspect. A session encodes pictures of its size into the same destinations as indexed images.
+
+VICE takes each pixel into its PAL filter where an index's measured color would enter, and the pixel goes through the same blur, delay line, tone curve, and scanlines. It reads a pixel as a color of the canonical palette's space, VICE's CRT-off colors at its factory settings. At those settings a canonical color comes out close to its index's CRT-off color, and the settings move a picture's colors as they move the C64's. The VIC-II model has no effect, since its measured colors are the sixteen indices'. Odd lines get the same color as even lines. Black renders exactly as index 0. `C64Renderer.render(_:output:deviceScale:)` and `C64VICERenderer` draw VICE on the CPU, which for a photo is much slower than Metal. CRT-Geom Deluxe requires Metal.
 
 ## Export
 
@@ -176,7 +194,7 @@ Accepted `intent`/`phaseA`/`phaseB` expose previews, indexed PNGs, and renderer 
 
 ## VICE Renderer
 
-The VICE renderer reproduces VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the window presentation of VICE's GTK3 frontend. `C64VICERenderer` adds the frame itself and its raster geometry to what `C64Renderer.vice(_:)` offers.
+The VICE renderer reproduces VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the window presentation of VICE's GTK3 frontend. `C64VICERenderer` adds the frame itself and its raster geometry to what `C64Renderer.vice(_:)` offers. `renderFrame(_:settings:)` and `render(_:settings:output:deviceScale:)` also take a `C64FullColorImage`, with the same sizes and raster lines as an indexed image of its size.
 
 ```swift
 let renderer = C64VICERenderer()
@@ -223,6 +241,9 @@ swift build --scratch-path /tmp/c64displaykit-build -c release --product c64disp
 cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show-bin-path)/c64displaykit"
 "$cli_bin" input.png /tmp/indexed.png
 "$cli_bin" --render 3x input.png /tmp/display.png
+"$cli_bin" --render 3x --renderer crt-geom-deluxe input.png /tmp/crt-geom-deluxe.png
+"$cli_bin" --render 3x --no-curvature input.png /tmp/crt-geom-deluxe-flat.png
+"$cli_bin" --render 3x photo.png /tmp/photo-crt.png
 "$cli_bin" --render 2x --square-pixels --vicii-model 6569r1 input.png /tmp/frame.png
 "$cli_bin" config > /tmp/vice.json
 "$cli_bin" --render 2x --config /tmp/vice.json input.png /tmp/configured.png
@@ -230,8 +251,12 @@ cli_bin="$(swift build --scratch-path /tmp/c64displaykit-build -c release --show
 "$cli_bin" --version
 ```
 
-Default operation exports indexed PNG with the frozen VICE 3.10 factory palette, including binary transparency. CPU-rendered output requires opaque input. Omitted paths write `<input>-c64-indexed.png` or `<input>-vice-2x.png`/`-3x.png` in the working directory.
+Default operation exports indexed PNG with the frozen VICE 3.10 factory palette, including binary transparency. Renders of C64 pictures require opaque input. Omitted paths write `<input>-c64-indexed.png` or `<input>-<renderer>-2x.png`/`-3x.png` in the working directory, where the renderer is `vice` or `crt-geom-deluxe`; a flat CRT-Geom Deluxe render adds `-flat` before the scale.
 
-`--render 2x` and `3x` write [the VICE renderer's](#vice-renderer) presentations, and `--square-pixels` at 2x writes the double-size frame itself. Settings come from a VICE configuration (`config` prints the defaults) passed with `--config`, and `--vicii-model 6569r1|6569|8565`, which overrides the configuration's model. `--palette` writes the display palette for the same configuration and model, 16x20 pixels per color, which at VICE's defaults is the canonical palette. `--config` requires `--render` or `--palette`.
+`--render 2x` and `3x` write a C64 picture through VICE by default: [the VICE renderer's](#vice-renderer) presentations, or square pixels with `--square-pixels`. Pass a VICE configuration with `--config` when rendering through VICE or exporting a palette. `config` prints the defaults. `--vicii-model 6569r1|6569|8565` overrides the configuration's model. `--palette` writes the display palette for the same configuration and model, 16x20 pixels per color, which at VICE's defaults is the canonical palette.
+
+`--renderer crt-geom-deluxe` draws the same picture through CRT-Geom Deluxe in the same output sizes, and `--no-curvature` draws it flat. A renderer's own options also choose it: `--config` and `--vicii-model` select VICE, and `--no-curvature` selects CRT-Geom Deluxe. Combining options of both renderers is an error. CRT-Geom Deluxe requires Metal.
+
+A picture that C64 import refuses for having more than sixteen colors or partial transparency is full-color input, and so for `--render` is one whose colors are not C64 colors (`hasC64Colors`); indexed export still maps such a picture. The tool draws the PNG's own sRGB colors, composited over black, through VICE by default or CRT-Geom Deluxe on request, at the selected scale with square pixels, and writes an opaque sRGB PNG. VICE reads the colors as colors of the canonical palette's space (see [Full-Color Pictures](#full-color-pictures)), so `--config` applies and `--vicii-model` has no effect. The CRT-Geom Deluxe preset includes halation, raster bloom, and horizontal low-pass filtering on sources wider than 960 pixels. The phosphors are modeled at steady state for the supplied image. [MAME Deluxe preset](https://github.com/mamedev/mame/blob/mame0289/bgfx/chains/crt-geom-deluxe.json)
 
 `--version` prints the package version, the same value as `C64DisplayKitVersion.current` in the library and the browser component's `version`; see [Versioning](README.md#versioning). `--preview input.png` opens the unchanged source in a native window and requires manual testing.

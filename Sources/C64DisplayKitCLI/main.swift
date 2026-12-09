@@ -66,40 +66,114 @@ private final class PreviewApplicationDelegate: NSObject, NSApplicationDelegate 
 }
 
 private func run(_ command: RenderCommand) throws {
-    let sourceImage = try loadRGBAImage(at: command.inputURL)
-    let imported = try indexedImage(from: sourceImage)
-    let image = imported.image
-    let importKind = imported.kind
-    let transparentPixels = transparentPixelMask(from: sourceImage)
-    if case .render = command.outputMode,
-       transparentPixels.contains(true) {
-        throw CLIError.cannotRenderTransparentImage
-    }
-    print("input file: \(command.inputURL.path)")
-
-    print("c64displaykit")
-    print("import: \(importKind)")
-    print("input: \(image.width)x\(image.height) indexed C64 pixels")
-
     switch command.outputMode {
     case .indexedPNG:
-        let pngData = try C64IndexedPNGEncoder.encode(image,
-                                                       transparentPixels: transparentPixels)
-        try writePNGData(pngData, to: command.outputURL)
+        let input = try loadC64Input(at: command.inputURL)
+        let outputURL = try resolvedOutputURL(inputURL: command.inputURL, outputPath: command.outputPath,
+                                              defaultSuffix: "c64-indexed")
+        let pngData = try C64IndexedPNGEncoder.encode(input.image,
+                                                       transparentPixels: input.transparentPixels)
+        try writePNGData(pngData, to: outputURL)
         print("output: canonical indexed PNG")
-        print("transparency: \(transparentPixels.contains(true) ? "palette entry 16" : "none")")
+        print("transparency: \(input.transparentPixels.contains(true) ? "palette entry 16" : "none")")
         print("bytes: \(pngData.count)")
+        print("wrote: \(outputURL.path)")
 
-    case .render(let scale, let output, let settings, let configurationURL):
-        let rendered = try C64Renderer.vice(settings).render(image, output: output)
-        print("renderer: VICE, VIC-II \(settings.model.rawValue)")
-        try writeRenderedPNG(rendered, to: command.outputURL)
-        print("scale: \(scale.label)")
-        print("settings: \(configurationURL?.path ?? "default")")
-        print("output: \(rendered.width)x\(rendered.height) RGBA")
-        print("bytes: \(rendered.rgba.count)")
+    case .render(let options):
+        try runRender(command, options: options)
     }
-    print("wrote: \(command.outputURL.path)")
+}
+
+/// Pictures render through the chosen renderer, VICE unless told otherwise. A picture that is not C64 art renders its
+/// own colors over black with square pixels: one C64 import refuses, with more than sixteen colors or partial
+/// transparency, or one whose colors are not C64 colors.
+private func runRender(_ command: RenderCommand, options: RenderOptions) throws {
+    let decoded = try loadRGBAImage(at: command.inputURL)
+    let c64: (image: C64IndexedImage, kind: String)?
+    var fullColorReason: String?
+    do {
+        let analysis = try C64ImageImportAnalyzer.analyze(rgba: decoded.rgba, width: decoded.width,
+                                                          height: decoded.height)
+        if case .needsMapping(let proposal) = analysis, !proposal.hasC64Colors {
+            c64 = nil
+            fullColorReason = String(format: "not C64 colors, one is %.1f from its nearest",
+                                     proposal.largestProposedColorDistance)
+        } else {
+            c64 = try indexedImage(from: analysis)
+        }
+    } catch let error as C64ImageImportError where error.isFullColorInput {
+        c64 = nil
+        fullColorReason = error.fullColorReason
+    }
+    let renderer = options.renderer ?? .vice
+    print("input file: \(command.inputURL.path)")
+    print("c64displaykit")
+
+    let rendered: C64RenderedImage
+    var colorSpace = CGColorSpaceCreateDeviceRGB()
+    if let c64 {
+        guard !transparentPixelMask(from: decoded).contains(true) else {
+            throw CLIError.cannotRenderTransparentImage
+        }
+        print("import: \(c64.kind)")
+        print("input: \(c64.image.width)x\(c64.image.height) indexed C64 pixels")
+        let output = options.squarePixels ? options.scale.squarePixelOutput : options.scale.presentationOutput
+        switch renderer {
+        case .vice:
+            rendered = try C64Renderer.vice(options.vice).render(c64.image, output: output)
+            print("renderer: VICE, VIC-II \(options.vice.model.rawValue)")
+            print("settings: \(options.configurationURL?.path ?? "default")")
+        case .crtGeomDeluxe:
+            rendered = try C64Renderer.crtGeomDeluxe(options.deluxe).render(c64.image, output: output)
+            print("renderer: \(renderer.name)")
+        }
+    } else {
+        guard let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else {
+            throw CLIError.couldNotCreateBitmapContext
+        }
+        // Read again as sRGB: the picture's own colors are drawn, not mapped to C64 indices.
+        let source = try C64FullColorImage(data: Data(contentsOf: command.inputURL))
+        colorSpace = sRGB
+        print("import: full color (\(fullColorReason ?? "not C64 art")), drawn over black with square pixels")
+        print("input: \(source.width)x\(source.height) sRGB pixels")
+        let output = options.scale.squarePixelOutput
+        switch renderer {
+        case .vice:
+            rendered = try C64Renderer.vice(options.vice).render(source, output: output)
+            // The VIC-II model chooses the sixteen measured colors, which a full-color picture does not use.
+            print("renderer: VICE")
+            print("settings: \(options.configurationURL?.path ?? "default")")
+        case .crtGeomDeluxe:
+            rendered = try C64Renderer.crtGeomDeluxe(options.deluxe).render(source, output: output)
+            print("renderer: \(renderer.name)")
+        }
+    }
+    if renderer == .crtGeomDeluxe, !options.deluxe.curvature { print("curvature: off") }
+    let outputURL = try resolvedOutputURL(inputURL: command.inputURL, outputPath: command.outputPath,
+                                          defaultSuffix: options.defaultSuffix(for: renderer))
+    try writeRenderedPNG(rendered, to: outputURL, colorSpace: colorSpace)
+    print("scale: \(options.scale.label)")
+    print("output: \(rendered.width)x\(rendered.height) RGBA")
+    print("bytes: \(rendered.rgba.count)")
+    print("wrote: \(outputURL.path)")
+}
+
+private extension C64ImageImportError {
+    /// The refusals that make a picture full-color input rather than a broken C64 picture.
+    var isFullColorInput: Bool {
+        switch self {
+        case .tooManyColors, .partiallyTransparentPixel: true
+        default: false
+        }
+    }
+
+    var fullColorReason: String {
+        switch self {
+        case .tooManyColors(let count, _): "\(count) colors"
+        case .partiallyTransparentPixel: "partial transparency"
+        default: "\(self)"
+        }
+    }
 }
 
 private func runPalette(_ command: PaletteCommand) throws {
@@ -215,12 +289,14 @@ private struct PaletteCommand {
 
 private struct RenderCommand {
     let inputURL: URL
-    let outputURL: URL
+    let outputPath: String?
     let outputMode: OutputMode
 
     init(arguments: [String]) throws {
         var renderScale: RenderScale?
+        var renderer: RendererChoice?
         var configurationURL: URL?
+        var usesCurvature = true
         var usesSquarePixels = false
         var viciiModel: C64VICEModel?
         var positionalArguments: [String] = []
@@ -240,6 +316,21 @@ private struct RenderCommand {
             } else if argument.hasPrefix("--render=") {
                 let value = String(argument.dropFirst("--render=".count))
                 renderScale = try RenderScale(argument: value)
+            } else if argument == "--renderer" || argument.hasPrefix("--renderer=") {
+                let value: String
+                if argument == "--renderer" {
+                    index += 1
+                    guard index < arguments.count else { throw CLIError.missingOptionValue("renderer") }
+                    value = arguments[index]
+                } else {
+                    value = String(argument.dropFirst("--renderer=".count))
+                }
+                guard let choice = RendererChoice(rawValue: value.lowercased()) else {
+                    throw CLIError.invalidRenderer(value)
+                }
+                renderer = choice
+            } else if argument == "--no-curvature" {
+                usesCurvature = false
             } else if argument == "--config" {
                 index += 1
                 guard index < arguments.count else {
@@ -282,37 +373,74 @@ private struct RenderCommand {
 
         let resolvedOutputMode: OutputMode
         if let renderScale {
+            // A renderer's own options choose it, as --renderer does.
+            let usesVICEOptions = configurationURL != nil || viciiModel != nil
+            if usesVICEOptions && !usesCurvature {
+                throw CLIError.conflictingRendererOptions
+            }
+            if usesVICEOptions {
+                guard renderer != .crtGeomDeluxe else { throw CLIError.viceOptionsRequireVICE }
+                renderer = .vice
+            }
+            if !usesCurvature {
+                guard renderer != .vice else { throw CLIError.curvatureRequiresCRTGeomDeluxe }
+                renderer = .crtGeomDeluxe
+            }
             var settings = try configurationURL.map(loadVICESettings) ?? .default
             if let viciiModel {
                 settings.model = viciiModel
             }
-            resolvedOutputMode = .render(scale: renderScale,
-                                         output: usesSquarePixels ? renderScale.squarePixelOutput : renderScale.presentationOutput,
-                                         settings: settings,
-                                         configurationURL: configurationURL)
+            resolvedOutputMode = .render(RenderOptions(scale: renderScale,
+                                                       squarePixels: usesSquarePixels,
+                                                       renderer: renderer,
+                                                       vice: settings,
+                                                       configurationURL: configurationURL,
+                                                       deluxe: C64CRTGeomDeluxeSettings(curvature: usesCurvature)))
         } else {
             guard configurationURL == nil else {
                 throw CLIError.configurationRequiresRender
             }
-            guard !usesSquarePixels, viciiModel == nil else {
+            guard !usesSquarePixels, viciiModel == nil, renderer == nil, usesCurvature else {
                 throw CLIError.renderOptionsRequireRender
             }
             resolvedOutputMode = .indexedPNG
         }
         inputURL = resolvedURL(for: firstArgument)
+        outputPath = positionalArguments.dropFirst().first
         outputMode = resolvedOutputMode
-        outputURL = try resolvedOutputURL(inputURL: inputURL,
-                                          outputPath: positionalArguments.dropFirst().first,
-                                          mode: resolvedOutputMode)
     }
 }
 
 private enum OutputMode {
     case indexedPNG
-    case render(scale: RenderScale,
-                output: C64DisplayOutput,
-                settings: C64VICESettings,
-                configurationURL: URL?)
+    case render(RenderOptions)
+}
+
+private struct RenderOptions {
+    let scale: RenderScale
+    let squarePixels: Bool
+    /// Chosen by --renderer or by a renderer's own options. Without either, pictures render through VICE.
+    let renderer: RendererChoice?
+    let vice: C64VICESettings
+    let configurationURL: URL?
+    let deluxe: C64CRTGeomDeluxeSettings
+
+    func defaultSuffix(for renderer: RendererChoice) -> String {
+        let flat = renderer == .crtGeomDeluxe && !deluxe.curvature ? "-flat" : ""
+        return "\(renderer.rawValue)\(flat)-\(scale.label)"
+    }
+}
+
+private enum RendererChoice: String {
+    case vice
+    case crtGeomDeluxe = "crt-geom-deluxe"
+
+    var name: String {
+        switch self {
+        case .vice: "VICE"
+        case .crtGeomDeluxe: "CRT-Geom Deluxe (MAME 0.289 preset)"
+        }
+    }
 }
 
 private enum RenderScale {
@@ -340,22 +468,19 @@ private enum RenderScale {
     }
 
     var squarePixelOutput: C64DisplayOutput {
+        .squarePixels(scale: factor)
+    }
+
+    var factor: Int {
         switch self {
         case .two:
-            return .squarePixels(scale: 2)
+            return 2
         case .three:
-            return .squarePixels(scale: 3)
+            return 3
         }
     }
 
-    var label: String {
-        switch self {
-        case .two:
-            return "2x"
-        case .three:
-            return "3x"
-        }
-    }
+    var label: String { "\(factor)x" }
 }
 
 private struct RGBAImage {
@@ -390,16 +515,8 @@ private func loadVICESettings(_ configurationURL: URL) throws -> C64VICESettings
     }
 }
 
-private func resolvedOutputURL(inputURL: URL, outputPath: String?, mode: OutputMode) throws -> URL {
-    let path = outputPath ?? {
-        let basename = inputURL.deletingPathExtension().lastPathComponent
-        switch mode {
-        case .indexedPNG:
-            return "\(basename)-c64-indexed.png"
-        case .render(let scale, _, _, _):
-            return "\(basename)-vice-\(scale.label).png"
-        }
-    }()
+private func resolvedOutputURL(inputURL: URL, outputPath: String?, defaultSuffix: String) throws -> URL {
+    let path = outputPath ?? "\(inputURL.deletingPathExtension().lastPathComponent)-\(defaultSuffix).png"
 
     let outputURL: URL
     if path.hasPrefix("/") {
@@ -423,29 +540,45 @@ private func loadRGBAImage(at url: URL) throws -> RGBAImage {
 
     let width = image.width
     let height = image.height
-    var rgba = [UInt8](repeating: 0, count: width * height * 4)
+    let (pixelCount, pixelOverflow) = width.multipliedReportingOverflow(by: height)
+    let (byteCount, byteOverflow) = pixelCount.multipliedReportingOverflow(by: 4)
+    guard !pixelOverflow, !byteOverflow else {
+        throw C64ImagePreparationError.dimensionOverflow(width: width, height: height)
+    }
+    var rgba = [UInt8](repeating: 0, count: byteCount)
     let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
 
-    guard let context = CGContext(data: &rgba,
-                                  width: width,
-                                  height: height,
-                                  bitsPerComponent: 8,
-                                  bytesPerRow: width * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: bitmapInfo) else {
-        throw CLIError.couldNotCreateBitmapContext
+    try rgba.withUnsafeMutableBytes { pixels in
+        guard let context = CGContext(data: pixels.baseAddress,
+                                      width: width,
+                                      height: height,
+                                      bitsPerComponent: 8,
+                                      bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: bitmapInfo) else {
+            throw CLIError.couldNotCreateBitmapContext
+        }
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
-
-    context.interpolationQuality = .none
-    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
 
     return RGBAImage(width: width, height: height, rgba: rgba)
 }
 
-private func indexedImage(from sourceImage: RGBAImage) throws -> (image: C64IndexedImage, kind: String) {
-    switch try C64ImageImportAnalyzer.analyze(rgba: sourceImage.rgba,
-                                             width: sourceImage.width,
-                                             height: sourceImage.height) {
+private func loadC64Input(at url: URL) throws -> (image: C64IndexedImage, transparentPixels: [Bool]) {
+    let sourceImage = try loadRGBAImage(at: url)
+    let (image, importKind) = try indexedImage(from: C64ImageImportAnalyzer.analyze(rgba: sourceImage.rgba,
+                                                                                    width: sourceImage.width,
+                                                                                    height: sourceImage.height))
+    print("input file: \(url.path)")
+    print("c64displaykit")
+    print("import: \(importKind)")
+    print("input: \(image.width)x\(image.height) indexed C64 pixels")
+    return (image, transparentPixelMask(from: sourceImage))
+}
+
+private func indexedImage(from analysis: C64ImageImportAnalysis) throws -> (image: C64IndexedImage, kind: String) {
+    switch analysis {
     case .alreadyCanonical(let indexedImage):
         return (indexedImage, "already canonical")
     case .needsMapping(let proposal):
@@ -465,14 +598,15 @@ private func writePNGData(_ data: Data, to url: URL) throws {
     }
 }
 
-private func writeRenderedPNG(_ image: C64RenderedImage, to url: URL) throws {
+private func writeRenderedPNG(_ image: C64RenderedImage, to url: URL,
+                              colorSpace: CGColorSpace = CGColorSpaceCreateDeviceRGB()) throws {
     guard let provider = CGDataProvider(data: Data(image.rgba) as CFData),
           let cgImage = CGImage(width: image.width,
                                 height: image.height,
                                 bitsPerComponent: 8,
                                 bitsPerPixel: 32,
                                 bytesPerRow: image.width * 4,
-                                space: CGColorSpaceCreateDeviceRGB(),
+                                space: colorSpace,
                                 bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                                 provider: provider,
                                 decode: nil,
@@ -508,13 +642,25 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     Without --render, c64displaykit writes a canonical indexed PNG.
     If output.png is omitted, the output is <input>-c64-indexed.png.
 
-    --render writes the picture through VICE's PAL CRT emulation: 2x is VICE's
-    window at double size and 3x the same frame scaled up as VICE shows it,
-    with true aspect; --square-pixels at 2x writes the double-size frame
-    itself. Settings use VICE's resource scales from a VICE JSON configuration
-    (c64displaykit config) and --vicii-model. Images render as they are,
-    without added borders. It accepts opaque input only. If output.png is
-    omitted, the output is <input>-vice-<scale>x.png.
+    --render draws a C64 picture through a CRT renderer, VICE by default.
+    VICE reproduces VICE 3.10's PAL CRT emulation: 2x is VICE's window at
+    double size and 3x the same frame scaled up as VICE shows it, with true
+    aspect; --square-pixels writes square pixels instead. Its settings use
+    VICE's resource scales from a VICE JSON configuration (c64displaykit
+    config) and --vicii-model. --renderer crt-geom-deluxe draws the canonical
+    C64 palette through MAME 0.289's CRT-Geom Deluxe preset, which needs
+    Metal, in the same sizes. Images render as they are, without added
+    borders, and must be opaque.
+
+    A picture that is not C64 art renders its own colors over black with
+    square pixels, through either renderer: one with more than 16 colors or
+    partial transparency, or one whose colors are not C64 colors, with some
+    color more than 22 (CIEDE2000) from the C64 color it would map to.
+    Indexed export still maps the latter to C64 colors. VICE reads them as colors of the canonical
+    palette's space, so its settings move them as they move the C64's
+    colors; the VIC-II model does not apply to them. If output.png is
+    omitted, the output is <input>-<renderer>-<scale>.png, with -flat before
+    the scale when curvature is off.
 
     --preview opens the input PNG unchanged in a native DisplayKit window.
 
@@ -526,6 +672,11 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     Options:
       --render 2x|3x
           Write a 2x or 3x CRT-filtered PNG.
+      --renderer vice|crt-geom-deluxe
+          Choose the renderer (default vice). --config and --vicii-model
+          choose VICE, and --no-curvature chooses CRT-Geom Deluxe.
+      --no-curvature
+          Draw CRT-Geom Deluxe's picture flat instead of on a curved tube.
       --palette output.png
           Write the 16-color display palette as a PNG.
       --config settings.json
@@ -554,6 +705,10 @@ enum CLIError: Error, CustomStringConvertible {
     case unknownOption(String)
     case configurationRequiresRender
     case renderOptionsRequireRender
+    case invalidRenderer(String)
+    case conflictingRendererOptions
+    case curvatureRequiresCRTGeomDeluxe
+    case viceOptionsRequireVICE
     case configDoesNotAcceptArguments
     case invalidVICIIModel(String)
     case previewDoesNotAcceptOptions
@@ -588,6 +743,14 @@ enum CLIError: Error, CustomStringConvertible {
             return "--config requires --render 2x or --render 3x"
         case .renderOptionsRequireRender:
             return "render options require --render 2x or --render 3x"
+        case .invalidRenderer(let value):
+            return "invalid renderer \(value); expected vice or crt-geom-deluxe"
+        case .conflictingRendererOptions:
+            return "--no-curvature is a CRT-Geom Deluxe option; --config and --vicii-model are VICE options"
+        case .curvatureRequiresCRTGeomDeluxe:
+            return "--no-curvature requires --renderer crt-geom-deluxe"
+        case .viceOptionsRequireVICE:
+            return "--config and --vicii-model require --renderer vice"
         case .configDoesNotAcceptArguments:
             return "config does not accept arguments"
         case .invalidVICIIModel(let value):
@@ -624,6 +787,10 @@ enum CLIError: Error, CustomStringConvertible {
              .unknownOption,
              .configurationRequiresRender,
              .renderOptionsRequireRender,
+             .invalidRenderer,
+             .conflictingRendererOptions,
+             .curvatureRequiresCRTGeomDeluxe,
+             .viceOptionsRequireVICE,
              .configDoesNotAcceptArguments,
              .invalidVICIIModel,
              .previewDoesNotAcceptOptions:

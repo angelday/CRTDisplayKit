@@ -39,7 +39,7 @@ private struct UncheckedBox<Value>: @unchecked Sendable {
     init(_ value: Value) { self.value = value }
 }
 
-/// A shared buffer holding one render's indices.
+/// A shared buffer holding one render's uploaded bytes: indices, or a full-color picture's pixels.
 final class MetalIndexSlot {
     let buffer: MTLBuffer
 

@@ -23,13 +23,16 @@ DEFAULTS = {
 }
 
 
-def write_rgba(path, pixels):
+def write_rgba(path, pixels, width=None, srgb=False):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    header = struct.pack(">IIBBBBB", len(pixels), 1, 8, 6, 0, 0, 0)
-    raw = b"\0" + bytes(value for pixel in pixels for value in pixel)
-    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+    width = width if width is not None else len(pixels)
+    header = struct.pack(">IIBBBBB", width, len(pixels) // width, 8, 6, 0, 0, 0)
+    raw = b"".join(b"\0" + bytes(value for pixel in pixels[y:y + width] for value in pixel)
+                   for y in range(0, len(pixels), width))
+    profile = chunk(b"sRGB", b"\0") if srgb else b""
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + profile
                      + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
@@ -128,7 +131,8 @@ def main():
     assert defaults == DEFAULTS
     if reference:
         assert defaults == json.loads(invoke(["config"], binary=reference).stdout)
-    assert "--render" in invoke(["--help"]).stdout
+    help_text = invoke(["--help"]).stdout
+    assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--no-curvature"))
     results.extend([{"case": "version-one configuration", "passed": True}, {"case": "help", "passed": True}])
     config_path = work / "display.json"
     config_path.write_text(json.dumps(defaults))
@@ -207,6 +211,115 @@ def main():
     invoke([many, work / "many-indexed.png"], code=1)
     results.extend([{"case": "partial-alpha rejection", "passed": True}, {"case": "over-sixteen-color rejection", "passed": True}])
 
+    # CRT-Geom Deluxe draws a C64 picture's canonical colors in VICE's window sizes.
+    vice_3x = decode_png(work / "render-3x.png")[2]
+    for scale, size in ((2, (600, 400)), (3, (900, 600))):
+        invoke(["--render", f"{scale}x", "--renderer", "crt-geom-deluxe", source])
+        width, height, rgba, _ = decode_png(work / f"{source.stem}-crt-geom-deluxe-{scale}x.png")
+        assert (width, height) == size and set(rgba[3::4]) == {255}
+        assert rgba[:4] == bytes([0, 0, 0, 255]) and any(rgba[0::4])
+        if scale == 3:
+            assert rgba != vice_3x
+            curved = rgba
+    invoke(["--render", "3x", "--renderer=crt-geom-deluxe", "--square-pixels", source, work / "deluxe-square.png"])
+    assert decode_png(work / "deluxe-square.png")[:2] == (960, 600)
+    invoke(["--render", "3x", "--no-curvature", source])
+    width, height, flat, _ = decode_png(work / f"{source.stem}-crt-geom-deluxe-flat-3x.png")
+    assert (width, height) == (900, 600) and flat != curved and set(flat[3::4]) == {255}
+    assert "transparency" in invoke(["--render", "3x", "--renderer", "crt-geom-deluxe", transparent,
+                                     work / "rejected.png"], code=1).stderr
+    results.append({"case": "CRT-Geom Deluxe on a C64 picture: sizes, square pixels, flat, transparency", "passed": True})
+
+    # Halation spills past a bright stripe on the flat tube.
+    glow_input = work / "geom-glow.png"
+    row = [(255, 255, 255, 255) if 150 <= x < 160 else (0, 0, 0, 255) for x in range(320)]
+    write_rgba(glow_input, row * 32, width=320)
+    invoke(["--render", "2x", "--no-curvature", "--square-pixels", glow_input])
+    width, height, deluxe, _ = decode_png(work / "geom-glow-crt-geom-deluxe-flat-2x.png")
+    assert (width, height) == (640, 64) and set(deluxe[3::4]) == {255}
+    glow_pixel = ((height // 2) * width + 325) * 4
+    far_pixel = ((height // 2) * width + 350) * 4
+    assert deluxe[far_pixel] == 0 < deluxe[glow_pixel]
+    results.append({"case": "CRT-Geom Deluxe renders halation beyond the source edge", "passed": True})
+
+    # A picture C64 import refuses renders its own colors, through VICE unless told otherwise.
+    for scale, size in ((2, (34, 2)), (3, (51, 3))):
+        invoke(["--render", f"{scale}x", many])
+        width, height, rgba, chunks = decode_png(work / f"many-colors-vice-{scale}x.png")
+        assert (width, height) == size and set(rgba[3::4]) == {255} and any(rgba[0::4])
+        assert b"iCCP" in chunks or b"sRGB" in chunks
+    vice_many = decode_png(work / "many-colors-vice-3x.png")[2]
+    invoke(["--render", "3x", "--renderer", "vice", many, work / "many-explicit.png"])
+    assert decode_png(work / "many-explicit.png")[2] == vice_many
+    # The VIC-II model chooses the sixteen measured colors, which a full-color picture does not use.
+    invoke(["--render", "3x", "--vicii-model", "6569r1", many, work / "many-6569r1.png"])
+    assert decode_png(work / "many-6569r1.png")[2] == vice_many
+    invoke(["--render", "3x", "--config", config_path, many, work / "many-config.png"])
+    assert decode_png(work / "many-config.png")[2] == vice_many
+    invoke(["--render", "3x", "--renderer", "crt-geom-deluxe", many])
+    assert decode_png(work / "many-colors-crt-geom-deluxe-3x.png")[2] != vice_many
+    geom_input = work / "geom-gray.png"
+    # One partially transparent corner pixel makes the gray picture full-color input.
+    write_rgba(geom_input, [(160, 160, 160, 254)] + [(160, 160, 160, 255)] * (24 * 19 - 1), width=24, srgb=True)
+    for scale in (2, 3):
+        invoke(["--render", f"{scale}x", "--renderer", "crt-geom-deluxe", geom_input])
+        width, height, rgba, chunks = decode_png(work / f"geom-gray-crt-geom-deluxe-{scale}x.png")
+        assert (width, height) == (24 * scale, 19 * scale) and set(rgba[3::4]) == {255}
+        assert b"iCCP" in chunks or b"sRGB" in chunks
+        center = ((height // 2) * width + width // 2) * 4
+        red, green, blue = rgba[center:center + 3]
+        next_red, next_green, next_blue = rgba[center + 4:center + 7]
+        # The aperture mask alternates magenta and green output columns.
+        assert 0 < green < red == blue and 0 < next_red == next_blue < next_green
+        assert rgba[:3] == bytes(3)
+    invoke(["--render", "3x", "--no-curvature", geom_input])
+    flat_width, flat_height, flat, _ = decode_png(work / "geom-gray-crt-geom-deluxe-flat-3x.png")
+    assert (flat_width, flat_height) == (width, height) and flat != rgba
+    # Equal input, scanline phase, and mask phase at two points along the flat top edge.
+    left = (width // 6) * 4
+    middle = (width // 2) * 4
+    assert flat[left:left + 4] == flat[middle:middle + 4] and flat[left] > 0
+    # VICE keeps the gray picture gray: its picture rows are one gray, its scanlines a darker one.
+    invoke(["--render", "2x", geom_input])
+    width, height, rgba, _ = decode_png(work / "geom-gray-vice-2x.png")
+    assert (width, height) == (48, 38)
+    row = 20 * width * 4
+    picture = rgba[row + 24 * 4:row + 24 * 4 + 3]
+    scanline = rgba[row + width * 4 + 24 * 4:row + width * 4 + 24 * 4 + 3]
+    assert len(set(picture)) == 1 and len(set(scanline)) == 1 and 0 < scanline[0] < picture[0]
+    partial_output = work / "partial-rgb-output.png"
+    invoke(["--render", "2x", partial, partial_output])
+    _, _, rgba, _ = decode_png(partial_output)
+    assert set(rgba[3::4]) == {255} and any(rgba[0::4])
+    results.append({"case": "full-color input renders through VICE by default and through CRT-Geom Deluxe on request", "passed": True})
+
+    # Sixteen colors that are not C64 colors render as they are; four grays are C64 colors and render as C64 art.
+    ega_colors = [(0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170), (170, 85, 0),
+                  (170, 170, 170), (85, 85, 85), (85, 85, 255), (85, 255, 85), (85, 255, 255), (255, 85, 85),
+                  (255, 85, 255), (255, 255, 85), (255, 255, 255)]
+    ega = work / "ega.png"
+    write_rgba(ega, [(*color, 255) for color in ega_colors] * 2, width=16)
+    printed = invoke(["--render", "2x", ega]).stdout
+    assert "full color (not C64 colors" in printed
+    assert decode_png(work / "ega-vice-2x.png")[:2] == (32, 4)
+    invoke([ega, work / "ega-indexed.png"])
+    assert decode_png(work / "ega-indexed.png")[3][b"PLTE"][:48] == PALETTE
+    grays = work / "grays.png"
+    write_rgba(grays, [(level, level, level, 255) for level in (0, 85, 170, 255)] * 8, width=16)
+    printed = invoke(["--render", "2x", grays]).stdout
+    assert "indexed C64 pixels" in printed and "full color" not in printed
+    assert decode_png(work / "grays-vice-2x.png")[:2] == (30, 4)
+    results.append({"case": "sixteen non-C64 colors render as full color; grays render as C64 art", "passed": True})
+
+    for arguments in (["--renderer", "crt-geom-deluxe", "--config", config_path],
+                      ["--renderer", "crt-geom-deluxe", "--vicii-model", "8565"],
+                      ["--renderer", "vice", "--no-curvature"], ["--config", config_path, "--no-curvature"],
+                      ["--renderer", "colodore"], ["--renderer"], ["--rgb"], ["--crt-geom-deluxe"]):
+        invoke(["--render", "3x", *arguments, source, work / "rejected.png"], code=64)
+    for arguments in (["--renderer", "vice"], ["--no-curvature"]):
+        invoke([*arguments, source, work / "rejected.png"], code=64)
+    results.append({"case": "renderer option combinations rejected", "passed": True})
+
     for name, change in [("version", {"version": 2}), ("unknown-key", {"hanover_bars": False}),
                          ("out-of-range", {"brightness": 2001}), ("delay-value", {"delay_line": "unknown"}),
                          ("model-value", {"vicii_model": "6567"})]:
@@ -216,7 +329,7 @@ def main():
         results.append({"case": f"invalid configuration: {name}", "passed": True})
     invoke(["--config", config_path, source], code=64)
     invoke(["--vicii-model", "8565", source], code=64)
-    for arguments in (["--renderer", "vice"], ["--brightness", "55"], ["--vicii-first-revision"], ["--vicii-model", "6569x"]):
+    for arguments in (["--brightness", "55"], ["--vicii-first-revision"], ["--vicii-model", "6569x"]):
         invoke(["--render", "2x", *arguments, source], code=64)
     invoke(["config", "--renderer", "vice"], code=64)
     results.extend([{"case": "config requires rendering", "passed": True}, {"case": "rejected render options", "passed": True}])

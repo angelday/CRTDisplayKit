@@ -108,6 +108,11 @@ public struct C64PreparedImageImport: Equatable, Sendable {
     private let canonicalIndices: [UInt8]?
 
     public var sourceColorCount: Int { sourceColors.count }
+    /// Whether the picture's colors are C64 colors: canonical, a known palette's, or each within
+    /// `C64ImageImportAnalyzer.c64ColorTolerance` of the C64 color the proposal maps it to
+    /// (`C64PaletteMappingProposal.hasC64Colors`). Preparation proposes a mapping either way; a consumer can show a
+    /// picture whose colors are not in its own colors instead.
+    public var hasC64Colors: Bool { sourcePaletteRecognition.isRecognized || mappingProposal.hasC64Colors }
     public var transparentPixelMask: [Bool] { mappingProposal.transparentPixelMask }
     public var hasTransparency: Bool { mappingProposal.hasTransparency }
     public var canonicalImage: C64IndexedImage? {

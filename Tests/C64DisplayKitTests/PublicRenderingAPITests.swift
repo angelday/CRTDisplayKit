@@ -1,5 +1,6 @@
 import C64DisplayKit
 import CoreGraphics
+import ImageIO
 import Metal
 import XCTest
 
@@ -10,7 +11,15 @@ final class PublicRenderingAPITests: XCTestCase {
                                                       uOnlyDelayLine: true, model: .mos6569R1)
     private static let softVICE = C64VICESettings(saturation: 600, gamma: 1800, blur: 1000, scanlineShade: 300,
                                                   model: .mos6569)
-    private static let renderers: [C64Renderer] = [.default, .vice(adjustedVICE), .vice(softVICE)]
+    private static let viceRenderers: [C64Renderer] = [.default, .vice(adjustedVICE), .vice(softVICE)]
+    /// Every slider moved away from MAME's preset.
+    private static let tunedDeluxe = C64CRTGeomDeluxeSettings(maskStrength: 0.7, maskBrightBoost: 0.15, spotSize: 0.42,
+                                                              spotGrowth: 0.3, rasterBloom: 0.06, halation: 0.25,
+                                                              blurWidth: 5, radius: 1.5, crtGamma: 3.1)
+    private static let deluxeRenderers: [C64Renderer] = [.crtGeomDeluxe(.default),
+                                                         .crtGeomDeluxe(C64CRTGeomDeluxeSettings(curvature: false)),
+                                                         .crtGeomDeluxe(tunedDeluxe)]
+    private static let renderers = viceRenderers + deluxeRenderers
 
     private var device: MTLDevice!
     private var queue: MTLCommandQueue!
@@ -56,12 +65,137 @@ final class PublicRenderingAPITests: XCTestCase {
         }
     }
 
+    func testCRTGeomDeluxeExpandsIndicesUsingTheCanonicalPalette() throws {
+        let image = Self.pattern(width: 96, height: 64)
+        let palette = C64ImageImportAnalyzer.canonicalPalette
+        let pixels = try image.pixels(palette: palette)
+        var renders: [C64RenderedImage] = []
+        for case .crtGeomDeluxe(let settings) in Self.deluxeRenderers {
+            let renderer = C64Renderer.crtGeomDeluxe(settings)
+            XCTAssertEqual(renderer.displayPalette, palette)
+            for output in [C64DisplayOutput.presentation2x, .presentation3x, .squarePixels(scale: 2)] {
+                XCTAssertEqual(try renderer.renderedSize(for: output, of: image, deviceScale: 2),
+                               try C64Renderer.default.renderedSize(for: output, of: image, deviceScale: 2))
+            }
+
+            let picture = try C64FullColorImage(width: image.width, height: image.height, rgba: pixels.rgba)
+            let rgb = try metal.render(picture, renderer: renderer, output: .squarePixels(scale: 2))
+            let indexed = try renderer.render(image, output: .squarePixels(scale: 2))
+            XCTAssertEqual(indexed, rgb, "\(settings)")
+            XCTAssertTrue(indexed.rgba.enumerated().contains { $0.offset.isMultiple(of: 4) && $0.element > 0 })
+            XCTAssertTrue(stride(from: 3, to: indexed.rgba.count, by: 4).allSatisfy { indexed.rgba[$0] == 255 })
+            renders.append(indexed)
+        }
+        // Both keep the preset's rounded corners; only the curved one bends the picture.
+        XCTAssertEqual(renders[0].rgba[0..<4], [0, 0, 0, 255])
+        XCTAssertEqual(renders[1].rgba[0..<4], [0, 0, 0, 255])
+        XCTAssertNotEqual(renders[0], renders[1])
+        XCTAssertEqual(C64CRTGeomDeluxeSettings.default, C64CRTGeomDeluxeSettings(curvature: true))
+    }
+
+    /// A full-color picture draws its own colors over black at the renderer's sizes, through either renderer,
+    /// through a session as through the one-shot render, and keeps square pixels at `.squarePixels(scale:)`. VICE's
+    /// GPU output is its CPU output, byte for byte.
+    func testFullColorPicturesRenderThroughBothRenderers() throws {
+        let width = 40, height = 30
+        let picture = try Self.gradient(width: width, height: height)
+        let session = try metal.makeSession(width: width, height: height)
+        let renderers = Self.deluxeRenderers + [.vice(.default), .vice(C64VICESettings(saturation: 1600, tint: 1300))]
+        for renderer in renderers {
+            for (output, deviceScale) in [(C64DisplayOutput.squarePixels(scale: 3), 1), (.presentation2x, 2)] {
+                let rendered = try metal.render(picture, renderer: renderer, output: output, deviceScale: deviceScale)
+                let size = try renderer.renderedSize(for: output, width: width, height: height, deviceScale: deviceScale)
+                XCTAssertEqual(C64ImageSize(width: rendered.width, height: rendered.height), size)
+                XCTAssertEqual(try renderer.render(picture, output: output, deviceScale: deviceScale), rendered,
+                               "\(renderer) \(output)")
+                if case .crtGeomDeluxe = renderer {
+                    XCTAssertTrue(stride(from: 3, to: rendered.rgba.count, by: 4).allSatisfy { rendered.rgba[$0] == 255 })
+                }
+
+                let texture = try metal.makeTexture(renderer: renderer, output: output, width: width, height: height,
+                                                    deviceScale: deviceScale)
+                let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
+                XCTAssertEqual(try session.encodeRender(picture, renderer: renderer, output: output,
+                                                        deviceScale: deviceScale, into: texture,
+                                                        commandBuffer: commandBuffer), size)
+                let buffer = try encodeReadback(of: texture, into: commandBuffer)
+                commandBuffer.commit()
+                commandBuffer.waitUntilCompleted()
+                XCTAssertEqual(C64RenderedImage(width: size.width, height: size.height,
+                                                rgba: bytes(of: buffer, count: size.width * size.height * 4)),
+                               rendered, "\(renderer) \(output)")
+            }
+        }
+        // The same picture's VICE and CRT-Geom Deluxe renders differ.
+        XCTAssertNotEqual(try metal.render(picture, renderer: .default, output: .squarePixels(scale: 3)),
+                          try metal.render(picture, renderer: .crtGeomDeluxe(.default), output: .squarePixels(scale: 3)))
+        XCTAssertEqual(try C64Renderer.crtGeomDeluxe(.default).renderedSize(for: .squarePixels(scale: 3),
+                                                                             width: width, height: height),
+                       C64ImageSize(width: width * 3, height: height * 3))
+
+        let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
+        defer { commandBuffer.commit() }
+        let texture = try metal.makeTexture(renderer: .crtGeomDeluxe(.default), output: .squarePixels(scale: 2),
+                                            width: width, height: height)
+        let other = try Self.gradient(width: width + 1, height: height)
+        for renderer in [C64Renderer.default, .crtGeomDeluxe(.default)] {
+            XCTAssertThrowsError(try session.encodeRender(other, renderer: renderer, output: .squarePixels(scale: 2),
+                                                          into: texture, commandBuffer: commandBuffer)) { error in
+                XCTAssertEqual(error as? C64RendererError, .invalidDimensions(width: width + 1, height: height))
+            }
+            XCTAssertThrowsError(try session.encodeRender(picture, renderer: renderer, output: .squarePixels(scale: 3),
+                                                          into: texture, commandBuffer: commandBuffer)) { error in
+                XCTAssertEqual(error as? C64RendererError,
+                               .invalidDestination(expected: C64ImageSize(width: width * 3, height: height * 3)))
+            }
+            XCTAssertThrowsError(try C64MetalRenderer(device: nil).render(picture, renderer: renderer,
+                                                                          output: .squarePixels(scale: 2))) { error in
+                XCTAssertEqual(error as? C64RendererError, .backendUnavailable)
+            }
+        }
+    }
+
+    /// Decoding converts to sRGB and premultiplies, and the byte initializer checks what it is given.
+    func testFullColorPicturesDecodeToPremultipliedSRGB() throws {
+        let straight: [UInt8] = [255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 200, 100, 50, 255]
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let source = try XCTUnwrap(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8,
+                                           space: space,
+                                           bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                                           provider: try XCTUnwrap(CGDataProvider(data: Data(straight) as CFData)),
+                                           decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let picture = try C64FullColorImage(cgImage: source)
+        XCTAssertEqual(picture.width, 2)
+        XCTAssertEqual(picture.height, 2)
+        XCTAssertEqual(Array(picture.rgba[0..<4]), [255, 0, 0, 255])
+        XCTAssertEqual(picture.rgba[7], 128)
+        XCTAssertLessThanOrEqual(picture.rgba[5], 128)
+        XCTAssertEqual(Array(picture.rgba[8..<12]), [0, 0, 0, 0])
+        XCTAssertEqual(Array(picture.rgba[12..<16]), [200, 100, 50, 255])
+
+        let png = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(png, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, source, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        XCTAssertEqual(try C64FullColorImage(data: png as Data), picture)
+        XCTAssertEqual(try C64NativeImageConversion.cgImage(from: picture).width, 2)
+
+        XCTAssertThrowsError(try C64FullColorImage(data: Data([1, 2, 3])))
+        XCTAssertThrowsError(try C64FullColorImage(width: 2, height: 1, rgba: [0, 0, 0, 255])) { error in
+            XCTAssertEqual(error as? C64RendererError, .invalidIndexCount(expected: 8, actual: 4))
+        }
+        XCTAssertThrowsError(try C64FullColorImage(width: 0, height: 1, rgba: [])) { error in
+            XCTAssertEqual(error as? C64RendererError, .invalidDimensions(width: 0, height: 1))
+        }
+        XCTAssertThrowsError(try C64FullColorImage(width: 1, height: 1, rgba: [200, 0, 0, 100]))
+    }
+
     // MARK: Metal
 
     func testMetalRenderMatchesTheCPU() throws {
         let image = Self.pattern(width: 96, height: 64)
         for deviceScale in [1, 2] {
-            for renderer in Self.renderers {
+            for renderer in Self.viceRenderers {
                 for output in [C64DisplayOutput.presentation2x, .presentation3x] {
                     XCTAssertEqual(try metal.render(image, renderer: renderer, output: output, deviceScale: deviceScale),
                                    try renderer.render(image, output: output, deviceScale: deviceScale), "\(renderer)")
@@ -109,7 +243,7 @@ final class PublicRenderingAPITests: XCTestCase {
     func testSessionRendersAtTheDisplaysDeviceScale() throws {
         let image = Self.pattern(width: 96, height: 64)
         let session = try metal.makeSession(width: image.width, height: image.height)
-        for renderer in [C64Renderer.default, .vice(Self.adjustedVICE)] {
+        for renderer in Self.renderers {
             let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                                 width: image.width, height: image.height, deviceScale: 2)
             let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
@@ -130,7 +264,7 @@ final class PublicRenderingAPITests: XCTestCase {
         let session = try metal.makeSession(width: image.width, height: image.height)
         let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
         defer { commandBuffer.commit() }
-        for renderer in [C64Renderer.default, .vice(Self.adjustedVICE)] {
+        for renderer in Self.renderers {
             let expected = try renderer.renderedSize(for: .presentation2x, of: image)
             let small = try metal.makeTexture(renderer: renderer, output: .presentation2x,
                                               width: image.width / 2, height: image.height)
@@ -285,6 +419,17 @@ final class PublicRenderingAPITests: XCTestCase {
 
     private static var paletteImage: C64IndexedImage {
         C64IndexedImage(width: 17, height: 2, indices: (0..<34).map { UInt8($0 % 16) })
+    }
+
+    /// Opaque colors that are not C64 colors.
+    private static func gradient(width: Int, height: Int) throws -> C64FullColorImage {
+        var rgba: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                rgba += [UInt8(x * 255 / max(width - 1, 1)), UInt8(y * 255 / max(height - 1, 1)), UInt8((x + y) % 256), 255]
+            }
+        }
+        return try C64FullColorImage(width: width, height: height, rgba: rgba)
     }
 
     private static func pattern(width: Int, height: Int, shift: Int = 0) -> C64IndexedImage {

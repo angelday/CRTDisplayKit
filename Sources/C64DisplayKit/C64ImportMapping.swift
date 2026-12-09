@@ -73,6 +73,19 @@ public struct C64PaletteMappingProposal: Equatable, Sendable {
         return assignedPalette + unusedPalette
     }
 
+    /// The farthest the proposal moves a source color: the CIEDE2000 distance from a source color to its proposed
+    /// index's color, in the nearer of the two palettes the proposal matches against, Pepto's and the canonical one.
+    public var largestProposedColorDistance: Double {
+        C64ImageImportAnalyzer.largestColorDistance(of: proposedMappings)
+    }
+
+    /// Whether the source colors are C64 colors: each within `C64ImageImportAnalyzer.c64ColorTolerance` of the color
+    /// the proposal maps it to. A picture whose colors are not is better shown in its own colors, as a
+    /// `C64FullColorImage`, than remapped; the proposal is made either way.
+    public var hasC64Colors: Bool {
+        largestProposedColorDistance <= C64ImageImportAnalyzer.c64ColorTolerance
+    }
+
     public func acceptedImage() throws -> C64IndexedImage {
         try indexedImage(applying: proposedMappings)
     }
@@ -100,6 +113,13 @@ public enum C64ImageImportError: Error, Equatable {
 
 public enum C64ImageImportAnalyzer {
     public static let maximumSourceColors = 16
+
+    /// The CIEDE2000 distance within which every proposed color must sit for a picture's colors to count as C64
+    /// colors (`C64PaletteMappingProposal.hasC64Colors`). Every palette in the known-palette catalog stays within
+    /// 19.4 of the colors its indices map to, and black and white or four evenly spaced grays within 4, while
+    /// sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, move some color by
+    /// more than 31.
+    public static let c64ColorTolerance = 22.0
 
     /// Canonical index-order names. Consumers own capitalization and label formatting.
     public static let canonicalColorNames: [String] = [
@@ -262,6 +282,17 @@ public enum C64ImageImportAnalyzer {
         return zip(sourceColors, best?.assignment ?? []).map { sourceColor, targetIndex in
             C64SourceColorMapping(sourceColor: sourceColor, targetIndex: targetIndices[targetIndex])
         }
+    }
+
+    /// The largest CIEDE2000 distance from a source color to its target index's color, in the nearer of the two
+    /// perceptual references. An index outside the palette is infinitely far.
+    static func largestColorDistance(of mappings: [C64SourceColorMapping]) -> Double {
+        mappings.map { mapping in
+            let index = Int(mapping.targetIndex)
+            guard canonicalPalette.indices.contains(index) else { return .infinity }
+            let lab = rgbToLab(mapping.sourceColor)
+            return perceptualReferenceLabs.map { ciede2000(lab1: lab, lab2: $0[index]) }.min() ?? .infinity
+        }.max() ?? 0
     }
 
     /// The palettes an unrecognized source is matched against, in Lab, indexed

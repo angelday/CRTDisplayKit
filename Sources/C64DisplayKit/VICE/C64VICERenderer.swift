@@ -40,6 +40,30 @@ public struct C64VICERenderer {
                                            aspectMode: presentation.aspectMode)
     }
 
+    /// VICE's double-size CRT output of a full-color picture, `2 * width` by `2 * height`.
+    ///
+    /// Each pixel enters VICE's PAL filter where an index's measured color would, as luminance and color difference,
+    /// and goes through the same blur, delay line, tone curve and scanlines. A pixel is read as a color of the
+    /// canonical palette's space, VICE's CRT-off colors at its factory settings, so at those settings a canonical
+    /// color comes out close to its index's output, and the calibration moves a picture's colors as it moves the
+    /// C64's. The VIC-II model has no effect: its measured colors are the sixteen indices'. The picture is drawn over
+    /// black, its alpha ignored, on the raster lines an indexed image of its size lies on.
+    public func renderFrame(_ picture: C64FullColorImage, settings: C64VICESettings = .default) -> C64RenderedImage {
+        VICERenderEngine.render(picture, settings: settings)
+    }
+
+    /// A full-color picture as VICE shows it at an output size, presented as the indexed
+    /// `render(_:settings:output:deviceScale:)` presents its frame. `.squarePixels(scale:)` keeps the picture's
+    /// proportions; the presentation outputs apply the C64's PAL aspect.
+    public func render(_ picture: C64FullColorImage, settings: C64VICESettings = .default,
+                       output: C64DisplayOutput, deviceScale: Int = 1) throws -> C64RenderedImage {
+        let presentation = try Self.presentation(for: output, deviceScale: deviceScale)
+        let frame = renderFrame(picture, settings: settings)
+        guard presentation.presents else { return frame }
+        return C64VICEPresentation.present(frame, scale: presentation.scale, deviceScale: deviceScale,
+                                           aspectMode: presentation.aspectMode)
+    }
+
     /// The size, in pixels, that `render(_:settings:output:deviceScale:)` produces for an image of the given size:
     /// VICE's window size in points times `deviceScale`.
     public static func renderedSize(for output: C64DisplayOutput, width: Int, height: Int,

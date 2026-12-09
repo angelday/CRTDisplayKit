@@ -14,7 +14,7 @@ let package = Package(
     targets: [
         .target(
             name: "C64DisplayKit",
-            resources: [.copy("Resources/C64VICEShaders.metal")]
+            resources: [.copy("Resources/C64VICEShaders.metal"), .copy("Resources/CRTGeomDeluxe.metal")]
         ),
         .executableTarget(
             name: "C64DisplayKitCLI",

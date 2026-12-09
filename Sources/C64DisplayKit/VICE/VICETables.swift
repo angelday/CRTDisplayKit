@@ -15,7 +15,7 @@ struct VICETables: Sendable {
     let oddLineGain: Int32
     static let evenLineGain: Int32 = 32
 
-    /// Per-index tables.
+    /// Per-entry tables: the model's sixteen indices, or a full-color picture's colors.
     let luma: [Int32]
     let side: [Int32]
     let center: [Int32]
@@ -37,6 +37,20 @@ struct VICETables: Sendable {
     }
 
     init(settings: C64VICESettings, model: C64VICEModel) {
+        self.init(settings: settings, model: model, even: VICEColorModel.evenLine(model),
+                  odd: VICEColorModel.oddLine(model))
+    }
+
+    /// Tables whose entries are a full-color picture's colors (`VICEFullColor`) rather than the model's sixteen.
+    /// An entry has the same color on both line kinds, so its odd-line chroma equals its even-line chroma; the
+    /// odd-line gain still applies.
+    init(settings: C64VICESettings, fullColor colors: [VICEColorModel.LineColor]) {
+        self.init(settings: settings, model: settings.model, even: colors, odd: nil)
+    }
+
+    /// `odd` holds the odd-line colors at phase 180; nil gives the odd lines the even lines' chroma.
+    private init(settings: C64VICESettings, model: C64VICEModel, even: [VICEColorModel.LineColor],
+                 odd: [VICEColorModel.LineColor]?) {
         self.model = model
 
         let s = settings
@@ -47,8 +61,6 @@ struct VICETables: Sendable {
         centerWeight = 255 - 2 * ws
         oddLineGain = Self.truncated(((Float(s.oddLineOffset) * f32("0.00075")) + f32("0.25")) * 32)
 
-        let even = VICEColorModel.evenLine(model)
-        let odd = VICEColorModel.oddLine(model)
         let scaleS = chromaScale
         let tintF = Float(tint)
         luma = even.map { Self.truncated($0.y * 256) }
@@ -56,8 +68,13 @@ struct VICETables: Sendable {
         center = luma.map { $0 &* (255 - 2 * ws) }
         evenU = even.map { Self.truncated($0.p * scaleS) }
         evenV = even.map { Self.truncated(($0.q + tintF) * scaleS) }
-        oddU = odd.map { 0 &- Self.truncated($0.p * scaleS) }
-        oddV = odd.map { 0 &- Self.truncated(($0.q - tintF) * scaleS) }
+        if let odd {
+            oddU = odd.map { 0 &- Self.truncated($0.p * scaleS) }
+            oddV = odd.map { 0 &- Self.truncated(($0.q - tintF) * scaleS) }
+        } else {
+            oddU = evenU
+            oddV = evenV
+        }
 
         let curve = ToneCurve(settings: settings)
         picture = Self.pictureRange.map { k in

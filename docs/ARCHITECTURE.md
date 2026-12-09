@@ -10,7 +10,7 @@ The JavaScript package exposes only the web component; its renderer, controller,
 
 ## Consumer Boundary
 
-The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names the renderer with its settings and answers output sizes, display palettes, and CPU renders. `C64MetalRenderer` and its sessions render the same on the GPU. Export writes indexed PNGs with a chosen palette and sRGB-tagged rendered images. The renderer's engine, its Metal implementation, and their resources are internal, so they can change inside without changing consumers.
+The native public surface follows the pipeline. Import produces accepted indices and a transparency mask. `C64Renderer` names the renderer with its settings and answers output sizes, display palettes, and renders to RGBA bytes. VICE supports CPU and Metal rendering, and CRT-Geom Deluxe requires Metal. Both renderers also draw a `C64FullColorImage`, a picture in its own colors. `C64MetalRenderer` and its sessions can draw either renderer, and either kind of image, into textures. Export writes indexed PNGs with a chosen palette and sRGB-tagged rendered images. The renderer implementations and resources are internal.
 
 Rendering stops at pixels and textures. The library creates no views, windows, or layers, schedules no draws, keeps no caches across images, composites no layers, and presents no review. A native host owns:
 
@@ -22,6 +22,12 @@ Rendering stops at pixels and textures. The library creates no views, windows, o
 - Interface: settings controls and their mapping to renderer settings, import review, and error wording.
 
 Renderer outputs and palettes are sRGB-encoded RGBA8, and the renderer applies no color management. `C64NativeImageConversion.cgImage(from:)` tags rendered output sRGB; Metal hosts tag their layers. The web component is the exception to the boundary: it owns its canvas, playback, and lifecycle.
+
+## CRT-Geom Deluxe
+
+The native renderer adapts MAME 0.289's CRT-Geom Deluxe preset. `C64CRTGeomDeluxeSettings` exposes its curvature, a function constant that selects the curved or flat final pipeline, and nine of the preset's sliders, which reach the passes as clamped parameters copied into the command stream at encoding: the blur width sets the halation Gaussian's taps, the CRT gamma reaches the phosphor and blur passes, and the rest reach the final pass. The other sliders keep the preset's values as shader constants. The renderer expands indices to RGB through the canonical C64 palette on the GPU and uses the same window and square-pixel geometry as VICE. `C64FullColorImage` supplies a premultiplied sRGB raster instead, copied as it is into the same source-sized input texture, so a full-color picture takes the same passes and geometry. The CLI draws a picture that C64 import refuses through it on request, with square pixels at the chosen integer scale. [MAME Deluxe preset](https://github.com/mamedev/mame/blob/mame0289/bgfx/chains/crt-geom-deluxe.json)
+
+The shared Metal passes prepare source-sized textures with the low-pass response, steady-state phosphor color, and a separable Gaussian blur for halation. An 8x8 reduction estimates image brightness for raster bloom. The final pass warps the sample coordinates for the curved tube, combines three scanlines with the glow, and applies the two-pixel aperture mask and sRGB transfer.
 
 ## Browser Display
 
@@ -64,6 +70,7 @@ indices → per-line luma and chroma tables (VIC-II model, settings) → 3-tap l
 ```
 
 - Images render at their own size with nothing added or removed. Odd and even raster lines use different chroma tables and gains, so the first row's raster line follows from the size: 384x272 starts on line 16 (normal borders), 408x293 on line 8 (full borders), and anything else on line 51 (the display window, border mode none).
+- A full-color picture enters at the per-entry tables: each distinct color becomes an entry whose luma and chroma invert VICE's CRT-off conversion at its factory contrast and saturation, so the pixel is read as a color of the canonical palette's space. The entries then scale with the settings as the measured colors do, and everything after the tables is shared. Odd lines get the same chroma as even lines, the VIC-II model is not used, and black equals index 0's signal. The CPU deduplicates the picture's colors into tables; Metal computes each pixel's signal in the channel kernel from coefficients in float arithmetic with contraction off, and matches the CPU byte for byte.
 - The CRT filter reads neighbors from VICE's draw buffer, which holds the displayed raster lines back to back: pixels beyond a row's ends are the adjacent rows' pixels from the other end, and the lines around the frame hold index 0, whatever the border color. A frame starting on raster line 0 takes row 0's own sums as the line above.
 - The row after the last repeats the last row with the next raster line's tables and gain, using the last row's own sums as its previous-row sums.
 - Numerics follow VICE's: `f32` and `f64` where VICE uses them, decimal constants parsed with one correct rounding, 32-bit wrapping integers, channels wrapped to 16 bits, and floor means for interpolated columns.
@@ -93,9 +100,9 @@ VICE's reference frames, the large test images, and `renderer-vectors.json`, whi
 
 ## Metal Sessions
 
-`C64MetalRenderer` compiles its pipelines once. A `C64MetalSession` serves one image size and builds its resources the first time it draws. The renderer computes into buffers and copies the result into the destination texture with a blit, so drawables need `framebufferOnly` off. The destination's format and size are checked before anything is encoded.
+`C64MetalRenderer` compiles its pipelines once. A `C64MetalSession` serves one image size and builds each renderer's working resources the first time it draws with that renderer. The session copies the result from VICE's buffer or CRT-Geom Deluxe's render target into the destination texture with a blit, so drawables need `framebufferOnly` off. Each renderer checks the destination's format and size before drawing.
 
-The indices the CPU writes for a render live in a pool of slots. Each encode takes a free slot, or makes one when all are in flight, and the command buffer's completed handler returns it, so encoding never waits for the GPU and never rewrites a buffer an earlier frame still reads. Buffers only the GPU writes, such as the channel rows, the double-size frame, and output buffers, are shared by a session's renders; Metal's hazard tracking orders their use across command buffers on one queue. The settings' tables are copied into the command stream as bytes at encoding.
+The indices or full-color pixels the CPU writes for a render live in a pool of slots. Each encode takes a free slot, or makes one when all are in flight, and the command buffer's completed handler returns it, so encoding never waits for the GPU and never rewrites a buffer an earlier frame still reads. Buffers only the GPU writes, such as the channel rows, the double-size frame, and output buffers, are shared by a session's renders; Metal's hazard tracking orders their use across command buffers on one queue. The settings' tables are copied into the command stream as bytes at encoding.
 
 ## Resources And Distribution
 
