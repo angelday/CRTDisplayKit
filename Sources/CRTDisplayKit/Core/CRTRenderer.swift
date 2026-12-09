@@ -42,7 +42,8 @@ public enum CRTRenderer: Equatable, Hashable, Sendable {
     public var displayPalette: [C64RGBColor] {
         switch self {
         case .vice(let settings): settings.displayPalette()
-        case .crtGeomDeluxe: C64ImageImportAnalyzer.canonicalPalette
+        case .crtGeomDeluxe(let settings):
+            C64ImageImportAnalyzer.canonicalPalette.map(CRTGeomDeluxeColorAdjustment(settings).callAsFunction)
         }
     }
 

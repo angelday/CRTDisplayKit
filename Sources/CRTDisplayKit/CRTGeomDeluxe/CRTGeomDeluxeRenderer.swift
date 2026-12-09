@@ -10,7 +10,7 @@ struct CRTGeomDeluxeRenderer {
                                                                         deviceScale: deviceScale)
         let parameters = CRTGeomDeluxeParameters(settings)
         let gamma = parameters.tubeGamma
-        let input = CRTGeomDeluxePlane(picture)
+        let input = CRTGeomDeluxePlane(picture, adjustment: CRTGeomDeluxeColorAdjustment(settings))
         let signal = CRTGeomDeluxeParameters.lowpassTaps(width: input.width).map(input.lowpass) ?? input
         let taps = CRTGeomDeluxeParameters.gaussianTaps(width: input.width, height: input.height,
                                                         blurWidth: parameters.blurWidth)
@@ -25,7 +25,7 @@ struct CRTGeomDeluxeRenderer {
 
 /// A working image as one of the shaders' `.rgba8Unorm` textures holds it, without the alpha the passes ignore.
 private struct CRTGeomDeluxePlane {
-    static let unit: [Float] = (0...255).map { Float($0) / 255 }
+    static let unit = CRTGeomDeluxeTexel.unit
     private static let palette = C64ImageImportAnalyzer.canonicalPalette
 
     let width: Int
@@ -39,15 +39,16 @@ private struct CRTGeomDeluxePlane {
         self.rgb = rgb
     }
 
-    /// Indices through the canonical palette, or a full-color picture's premultiplied bytes as they are.
-    init(_ picture: CRTPicture) {
+    /// Indices through the canonical palette, or a full-color picture's premultiplied bytes, through `adjustment`.
+    init(_ picture: CRTPicture, adjustment: CRTGeomDeluxeColorAdjustment) {
         width = picture.width
         height = picture.height
         var rgb = [UInt8](repeating: 0, count: picture.width * picture.height * 3)
         switch picture {
         case .c64(let image):
+            let palette = Self.palette.map { adjustment($0) }
             for (offset, index) in image.indices.enumerated() {
-                let color = Self.palette[Int(index)]
+                let color = palette[Int(index)]
                 rgb[offset * 3] = color.r
                 rgb[offset * 3 + 1] = color.g
                 rgb[offset * 3 + 2] = color.b
@@ -58,15 +59,13 @@ private struct CRTGeomDeluxePlane {
                 rgb[offset * 3 + 1] = image.rgba[offset * 4 + 1]
                 rgb[offset * 3 + 2] = image.rgba[offset * 4 + 2]
             }
+            adjustment.apply(to: &rgb, stride: 3)
         }
         self.rgb = rgb
     }
 
-    /// A unit value written to an eight-bit texture: clamped, rounded to the nearest byte, and 0 for not a number.
     @inline(__always) static func byte(_ value: Float) -> UInt8 {
-        guard value > 0 else { return 0 }
-        guard value < 1 else { return 255 }
-        return UInt8((value * 255).rounded(.toNearestOrEven))
+        CRTGeomDeluxeTexel.byte(value)
     }
 
     /// A plane of the same size whose rows `rows` writes concurrently, each into its own part of the bytes.

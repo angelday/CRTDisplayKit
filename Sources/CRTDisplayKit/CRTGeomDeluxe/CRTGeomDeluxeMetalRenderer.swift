@@ -54,9 +54,10 @@ final class CRTGeomDeluxeMetalRenderer: @unchecked Sendable {
 /// One size's working textures. All GPU passes are encoded on the caller's queue.
 ///
 /// Either input fills the source-sized texture the passes read: indices through the canonical palette, or a
-/// full-color picture's premultiplied bytes, copied as they are.
+/// full-color picture's premultiplied bytes, each through the settings' color adjustment on the CPU, as the CPU
+/// renderer does, so both start from the same bytes.
 final class CRTGeomDeluxeMetalSession {
-    private static let palette = C64ImageImportAnalyzer.canonicalPalette.map { SIMD4($0.r, $0.g, $0.b, 255) }
+    private static let palette = C64ImageImportAnalyzer.canonicalPalette
 
     private let pipelines: CRTGeomDeluxePipelines
     private let input: MTLTexture
@@ -93,7 +94,12 @@ final class CRTGeomDeluxeMetalSession {
         slot.write(indices)
         indexPool.release(slot, after: commands)
         encoder.setBuffer(slot.buffer, offset: 0, index: 0)
-        Self.palette.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 1) }
+        let adjustment = CRTGeomDeluxeColorAdjustment(settings)
+        let palette = Self.palette.map { color in
+            let color = adjustment(color)
+            return SIMD4(color.r, color.g, color.b, 255)
+        }
+        palette.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 1) }
         encoder.setTexture(input, index: 0)
         CRTGeomDeluxePipelines.dispatch(pipelines.indexed, encoder: encoder, output: input)
         encoder.endEncoding()
@@ -110,6 +116,8 @@ final class CRTGeomDeluxeMetalSession {
             pixelPool.release(slot)
             throw CRTRendererError.renderFailed
         }
+        var rgba = rgba
+        CRTGeomDeluxeColorAdjustment(settings).apply(to: &rgba, stride: 4)
         slot.write(rgba)
         pixelPool.release(slot, after: commands)
         let rowBytes = input.width * 4
