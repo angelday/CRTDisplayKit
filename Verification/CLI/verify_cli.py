@@ -117,9 +117,9 @@ def main():
     executable = options.executable.resolve()
     reference = options.reference_executable.resolve() if options.reference_executable else None
     root = Path(__file__).resolve().parents[2]
-    work = options.output_directory.resolve() if options.output_directory else Path(tempfile.mkdtemp(prefix="c64displaykit-cli-"))
+    work = options.output_directory.resolve() if options.output_directory else Path(tempfile.mkdtemp(prefix="crtdisplaykit-cli-"))
     work.mkdir(parents=True, exist_ok=True)
-    source = root / "Tests/C64DisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png"
+    source = root / "Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png"
     results = []
 
     def invoke(arguments, code=0, binary=executable):
@@ -132,7 +132,8 @@ def main():
     if reference:
         assert defaults == json.loads(invoke(["config"], binary=reference).stdout)
     help_text = invoke(["--help"]).stdout
-    assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--no-curvature"))
+    assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--no-curvature",
+                                                  "--pixel-aspect"))
     results.extend([{"case": "version-one configuration", "passed": True}, {"case": "help", "passed": True}])
     config_path = work / "display.json"
     config_path.write_text(json.dumps(defaults))
@@ -242,22 +243,23 @@ def main():
     assert deluxe[far_pixel] == 0 < deluxe[glow_pixel]
     results.append({"case": "CRT-Geom Deluxe renders halation beyond the source edge", "passed": True})
 
-    # A picture C64 import refuses renders its own colors, through VICE unless told otherwise.
+    # A picture C64 import refuses renders its own colors, through CRT-Geom Deluxe unless told otherwise.
     for scale, size in ((2, (34, 2)), (3, (51, 3))):
         invoke(["--render", f"{scale}x", many])
-        width, height, rgba, chunks = decode_png(work / f"many-colors-vice-{scale}x.png")
+        width, height, rgba, chunks = decode_png(work / f"many-colors-crt-geom-deluxe-{scale}x.png")
         assert (width, height) == size and set(rgba[3::4]) == {255} and any(rgba[0::4])
         assert b"iCCP" in chunks or b"sRGB" in chunks
+    deluxe_many = decode_png(work / "many-colors-crt-geom-deluxe-3x.png")[2]
+    invoke(["--render", "3x", "--renderer", "crt-geom-deluxe", many, work / "many-deluxe.png"])
+    assert decode_png(work / "many-deluxe.png")[2] == deluxe_many
+    invoke(["--render", "3x", "--renderer", "vice", many])
     vice_many = decode_png(work / "many-colors-vice-3x.png")[2]
-    invoke(["--render", "3x", "--renderer", "vice", many, work / "many-explicit.png"])
-    assert decode_png(work / "many-explicit.png")[2] == vice_many
+    assert vice_many != deluxe_many
     # The VIC-II model chooses the sixteen measured colors, which a full-color picture does not use.
     invoke(["--render", "3x", "--vicii-model", "6569r1", many, work / "many-6569r1.png"])
     assert decode_png(work / "many-6569r1.png")[2] == vice_many
     invoke(["--render", "3x", "--config", config_path, many, work / "many-config.png"])
     assert decode_png(work / "many-config.png")[2] == vice_many
-    invoke(["--render", "3x", "--renderer", "crt-geom-deluxe", many])
-    assert decode_png(work / "many-colors-crt-geom-deluxe-3x.png")[2] != vice_many
     geom_input = work / "geom-gray.png"
     # One partially transparent corner pixel makes the gray picture full-color input.
     write_rgba(geom_input, [(160, 160, 160, 254)] + [(160, 160, 160, 255)] * (24 * 19 - 1), width=24, srgb=True)
@@ -280,7 +282,7 @@ def main():
     middle = (width // 2) * 4
     assert flat[left:left + 4] == flat[middle:middle + 4] and flat[left] > 0
     # VICE keeps the gray picture gray: its picture rows are one gray, its scanlines a darker one.
-    invoke(["--render", "2x", geom_input])
+    invoke(["--render", "2x", "--renderer", "vice", geom_input])
     width, height, rgba, _ = decode_png(work / "geom-gray-vice-2x.png")
     assert (width, height) == (48, 38)
     row = 20 * width * 4
@@ -291,7 +293,28 @@ def main():
     invoke(["--render", "2x", partial, partial_output])
     _, _, rgba, _ = decode_png(partial_output)
     assert set(rgba[3::4]) == {255} and any(rgba[0::4])
-    results.append({"case": "full-color input renders through VICE by default and through CRT-Geom Deluxe on request", "passed": True})
+    results.append({"case": "full-color input renders through CRT-Geom Deluxe by default and through VICE on request", "passed": True})
+
+    # A picture in its own colors keeps its pixel aspect at 2x and 3x, through either renderer: the width is the
+    # frame's times the aspect, rounded up. C64 art keeps the C64's aspect and rejects the option.
+    for renderer in ("vice", "crt-geom-deluxe"):
+        for aspect, sizes in (("snes", ((39, 2), (59, 3))), ("c64", ((32, 2), (48, 3))), ("0.5", ((17, 2), (26, 3))),
+                              ("square", ((34, 2), (51, 3)))):
+            for scale, size in zip((2, 3), sizes):
+                output = work / f"many-{renderer}-{aspect}-{scale}x.png"
+                printed = invoke(["--render", f"{scale}x", "--renderer", renderer, "--pixel-aspect", aspect, many,
+                                  output]).stdout
+                assert decode_png(output)[:2] == size, (renderer, aspect, scale, decode_png(output)[:2])
+                assert "pixel aspect" in printed
+        invoke(["--render", "3x", "--renderer", renderer, "--pixel-aspect=snes", "--square-pixels", many,
+                work / "many-aspect-square.png"])
+        assert decode_png(work / "many-aspect-square.png")[:2] == (51, 3)
+    for arguments in (["--pixel-aspect", "5"], ["--pixel-aspect", "0"], ["--pixel-aspect", "amiga"], ["--pixel-aspect"]):
+        invoke(["--render", "2x", *arguments, many, work / "rejected.png"], code=64)
+    invoke(["--pixel-aspect", "snes", many, work / "rejected.png"], code=64)
+    assert "C64's PAL aspect" in invoke(["--render", "2x", "--pixel-aspect", "snes", source, work / "rejected.png"],
+                                        code=1).stderr
+    results.append({"case": "pixel aspect of full-color pictures, rejected for C64 art", "passed": True})
 
     # Sixteen colors that are not C64 colors render as they are; four grays are C64 colors and render as C64 art.
     ega_colors = [(0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170), (170, 85, 0),
@@ -301,7 +324,7 @@ def main():
     write_rgba(ega, [(*color, 255) for color in ega_colors] * 2, width=16)
     printed = invoke(["--render", "2x", ega]).stdout
     assert "full color (not C64 colors" in printed
-    assert decode_png(work / "ega-vice-2x.png")[:2] == (32, 4)
+    assert decode_png(work / "ega-crt-geom-deluxe-2x.png")[:2] == (32, 4)
     invoke([ega, work / "ega-indexed.png"])
     assert decode_png(work / "ega-indexed.png")[3][b"PLTE"][:48] == PALETTE
     grays = work / "grays.png"
@@ -333,7 +356,7 @@ def main():
         invoke(["--render", "2x", *arguments, source], code=64)
     invoke(["config", "--renderer", "vice"], code=64)
     results.extend([{"case": "config requires rendering", "passed": True}, {"case": "rejected render options", "passed": True}])
-    fixture = root / "Tests/C64DisplayKitTests/Resources/PaletteMappings/129117.png"
+    fixture = root / "Tests/CRTDisplayKitTests/Resources/PaletteMappings/129117.png"
     image_case(f"import-{fixture.stem}", [fixture], (320, 200), indexed=True)
 
     report = {"casesPassed": len(results), "referenceCompared": reference is not None,

@@ -123,7 +123,7 @@ test("indexed declaration recognition bounds decoder drift and rejects ambiguity
 
 test("indexed preparation reuses exact declared identities without altering decoded pixels", () => {
   const record = paletteFixture("armalyte");
-  const png = readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + record.source, root));
+  const png = readFileSync(new URL("Tests/CRTDisplayKitTests/Resources/PaletteMappings/" + record.source, root));
   const metadata = readPNGMetadata(png);
   const source = record.mappings.map(row => ({r: Math.min(255, row.sourceColor.r + 1), g: Math.min(255, row.sourceColor.g + 1), b: Math.min(255, row.sourceColor.b + 1)}));
   const rgba = Uint8Array.from(source.flatMap(c => [c.r, c.g, c.b, 255]));
@@ -135,7 +135,7 @@ test("indexed preparation reuses exact declared identities without altering deco
 
 
 test("catalog generation rejects redundant profiles, undeclared collisions, and alias reuse", () => {
-  const directory = mkdtempSync(join(tmpdir(), "c64displaykit-palette-duplicate-"));
+  const directory = mkdtempSync(join(tmpdir(), "crtdisplaykit-palette-duplicate-"));
   try {
     mkdirSync(join(directory, "Scripts"));
     mkdirSync(join(directory, "Palettes"));
@@ -210,7 +210,7 @@ test("recognition describes the actual proposal and survives editable accepted s
 
 test("indexed decoder association reports a verified profile without trusting arbitrary declarations", () => {
   const record = paletteFixture("armalyte");
-  const metadata = readPNGMetadata(readFileSync(new URL("Tests/C64DisplayKitTests/Resources/PaletteMappings/" + record.source, root)));
+  const metadata = readPNGMetadata(readFileSync(new URL("Tests/CRTDisplayKitTests/Resources/PaletteMappings/" + record.source, root)));
   const rgba = Uint8Array.from(record.mappings.flatMap(row => [Math.min(255, row.sourceColor.r + 1), Math.min(255, row.sourceColor.g + 1), Math.min(255, row.sourceColor.b + 1), 255]));
   const prepared = prepareImageImport({width: record.mappings.length, height: 1, rgba}, {metadata});
   assert.deepEqual(prepared.sourcePaletteRecognition, {kind: "known", isRecognized: true, paletteIDs: ["armalyte"]});
@@ -222,7 +222,7 @@ test("indexed decoder association reports a verified profile without trusting ar
 test("Pepto indexed PNG remains recognized and exports the new canonical palette", async () => {
   const {readPNGPixels} = await import("./png-pixels.js");
   const {encodeIndexedPNGBytes} = await import("../src/internal/png.js");
-  const image = readPNGPixels(new URL("../../Tests/C64DisplayKitTests/Resources/PaletteMappings/pepto-default.png", import.meta.url));
+  const image = readPNGPixels(new URL("../../Tests/CRTDisplayKitTests/Resources/PaletteMappings/pepto-default.png", import.meta.url));
   const prepared = prepareImageImport(image);
   assert.equal(prepared.sourcePaletteRecognition.kind, "known");
   assert.ok(prepared.sourcePaletteRecognition.paletteIDs.includes("pepto-default"));

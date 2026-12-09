@@ -1,6 +1,6 @@
 /*
 Validates Palettes/known-palettes.json and generates the embedded runtime tables:
-  Sources/C64DisplayKit/Import/C64KnownPaletteData.swift
+  Sources/CRTDisplayKit/C64/C64KnownPaletteData.swift
   JavaScript/src/internal/import/known-palette-data.js
 
 Run from the repository root to overwrite both outputs:
@@ -109,7 +109,7 @@ async function generateKnownPalettes() {
   ).join("\n") + "\n    ]\n}\n";
   for (const [path, content] of [
     ["JavaScript/src/internal/import/known-palette-data.js", js],
-    ["Sources/C64DisplayKit/Import/C64KnownPaletteData.swift", swift]
+    ["Sources/CRTDisplayKit/C64/C64KnownPaletteData.swift", swift]
   ]) {
     const url = new URL(path, root);
     if (process.argv.includes("--check")) assert.equal(await readFile(url, "utf8"), content, path + " is stale");

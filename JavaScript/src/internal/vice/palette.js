@@ -1,4 +1,4 @@
-// VICE's palette with its CRT filter off, as C64VICESettings.displayPalette()
+// VICE's palette with its CRT filter off, as VICESettings.displayPalette()
 // computes it: the sixteen colors VICE draws without the CRT emulation.
 import { evenLineColors, toneCurve, truncated } from "./engine.js";
 

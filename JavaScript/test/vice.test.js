@@ -10,7 +10,7 @@ import { DEFAULT_VICE_SETTINGS, normalizeVICESettings, viceResourceSettings } fr
 import { renderVICE, renderVICEDisplay, viceOutputDimensions } from "../src/internal/vice/renderer.js";
 import { readPNGPixels } from "./png-pixels.js";
 
-const resources = new URL("../../Tests/C64DisplayKitTests/Resources/", import.meta.url);
+const resources = new URL("../../Tests/CRTDisplayKitTests/Resources/", import.meta.url);
 const vectors = JSON.parse(readFileSync(new URL("VICE/renderer-vectors.json", resources), "utf8"));
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const hex = (rgb) => [...rgb].map((v) => v.toString(16).padStart(2, "0")).join("");
@@ -23,7 +23,7 @@ const images = Object.fromEntries(
   ]),
 );
 
-// VICE 3.10's hashes from Tests/C64DisplayKitTests/VICE/VICEConformanceSupport.swift. For the random frame they are
+// VICE 3.10's hashes from Tests/CRTDisplayKitTests/VICE/VICEConformanceSupport.swift. For the random frame they are
 // the renderer's own recorded hashes: VICE's reference frames for it read index 0 beyond each row's ends.
 const SETTINGS = {
   poc: { brightness: 1006, contrast: 1032, saturation: 1011, tint: 908, gamma: 1000, blur: 500, scanlineShade: 750, oddLineOffset: 750 },

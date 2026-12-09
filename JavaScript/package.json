@@ -1,13 +1,13 @@
 {
-  "name": "@c64displaykit/canvas",
+  "name": "@crtdisplaykit/canvas",
   "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Commodore 64 image display web component",
   "license": "GPL-2.0-or-later",
-  "exports": "./dist/c64-display.js",
+  "exports": "./dist/crt-display.js",
   "files": [
-    "dist/c64-display.js",
+    "dist/crt-display.js",
     "LICENSE"
   ],
   "scripts": {

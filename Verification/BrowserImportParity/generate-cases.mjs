@@ -1,6 +1,6 @@
 import {readFile, writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
-const baseline = new URL("../../Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/", import.meta.url);
+const baseline = new URL("../../Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1/", import.meta.url);
 const read = async name => JSON.parse(await readFile(new URL(name, baseline), "utf8"));
 const inputs = await read("cases.json"), frozen = await read("expected.json");
 const decoded = JSON.parse(await readFile(process.argv[2], "utf8"));

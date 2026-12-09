@@ -1,5 +1,5 @@
 import Foundation
-import C64DisplayKit
+import CRTDisplayKit
 
 @main struct Probe {
     static func main() async throws {
@@ -19,7 +19,7 @@ import C64DisplayKit
         check(accepted.phaseB.indexedImage.indices == [1, 1, 1])
         let png = try accepted.phaseA.indexedPNGData()
         check(try C64PNGMetadata.read(from: png).declaresCanonicalC64Palette)
-        let rendered = try C64Renderer.default.render(accepted.phaseA.indexedImage, output: .squarePixels(scale: 2))
+        let rendered = try CRTRenderer.vice(.default).render(.c64(accepted.phaseA.indexedImage), output: .squarePixels(scale: 2))
         check(rendered.width == 6 && rendered.height == 2 && rendered.rgba.count == 48)
         let swapped = try C64RelatedPhasePreparation.prepare(phaseA: b, phaseB: a, evenColumnPhase: .phaseA).accept(using: state)
         check(swapped.intent == accepted.intent && swapped.phaseB == accepted.phaseA)

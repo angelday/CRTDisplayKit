@@ -1,6 +1,6 @@
 // Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 
-// The same model as Sources/C64DisplayKit/VICE: VICEColorModel, VICETables,
+// The same model as Sources/CRTDisplayKit/VICE: VICEColorModel, VICETables,
 // VICEFrame, and VICERenderEngine. Float32 steps go through Math.fround and
 // Int32 steps through |0 and Math.imul, so the output matches the Swift
 // renderer, and VICE's own frames, byte for byte.

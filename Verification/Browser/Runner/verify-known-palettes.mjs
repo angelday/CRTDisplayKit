@@ -8,7 +8,7 @@ import {resolve} from "node:path";
 import {spawnSync} from "node:child_process";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const output = resolve(process.argv[2] ?? "/tmp/c64displaykit-known-palettes");
+const output = resolve(process.argv[2] ?? "/tmp/crtdisplaykit-known-palettes");
 await mkdir(output, {recursive: true});
 const command = (name, args, cwd) => {
   const result = spawnSync(name, args, {cwd, encoding: "utf8"});
@@ -20,8 +20,8 @@ const consumer = resolve(output, "consumer-" + archive.shasum.slice(0, 12));
 await mkdir(consumer, {recursive: true});
 await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true, type: "module"}));
 command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", resolve(output, archive.filename)], consumer);
-const packed = resolve(consumer, "node_modules/@c64displaykit/canvas");
-const fixtureRoot = resolve(root, "Tests/C64DisplayKitTests/Resources/PaletteMappings");
+const packed = resolve(consumer, "node_modules/@crtdisplaykit/canvas");
+const fixtureRoot = resolve(root, "Tests/CRTDisplayKitTests/Resources/PaletteMappings");
 const fixtures = await Promise.all(paletteFixtures.map(async record => ({
   name: record.name, record, bytes: Array.from(await readFile(resolve(fixtureRoot, record.source)))
 })));
@@ -34,7 +34,7 @@ try {
         if (path === "/") { res.setHeader("Content-Type", "text/html"); res.end("<!doctype html><title>Known palette verification</title>"); return; }
         if (!(path.startsWith("/src/internal/") || path === "/test/api.js" || path === "/src/component.js") || path.includes("..")) { res.writeHead(404); res.end(); return; }
         res.setHeader("Content-Type", "text/javascript");
-        const file = path === "/src/component.js" ? resolve(runtime, variant === "checkout" ? "src/component.js" : "dist/c64-display.js") : resolve(root, "JavaScript", "." + path);
+        const file = path === "/src/component.js" ? resolve(runtime, variant === "checkout" ? "src/component.js" : "dist/crt-display.js") : resolve(root, "JavaScript", "." + path);
         res.end(await readFile(file));
       } catch (error) { res.writeHead(500); res.end(String(error)); }
     });
@@ -78,7 +78,7 @@ try {
               require(equal(decoded.image.rgba, accepted.canonicalPreview().rgba), name + " indexed PNG round trip");
               const frame = api.renderVICE({width: prepared.sourceImage.width, height: prepared.sourceImage.height, indices},
                 {settings: api.DEFAULT_VICE_SETTINGS, chipRevision: "vicii-normal", output: "3x", aspectCorrection: true});
-              const element = document.createElement("c64-display");
+              const element = document.createElement("crt-display");
               element.image = Uint8Array.from(bytes);
               document.body.append(element);
               try { await element.ready; require(equal(element.readback().rgba, frame.rgba), name + " component exact rendered frame"); }

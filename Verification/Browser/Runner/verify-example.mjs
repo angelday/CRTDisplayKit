@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const output = resolve(process.argv[2] ?? "/tmp/c64displaykit-example");
+const output = resolve(process.argv[2] ?? "/tmp/crtdisplaykit-example");
 const stillImages = ["129117.png", "129117.png"];
 const phaseImages = ["vice-screen-2026080314334376.png", "vice-screen-2026080314331378.png"];
 const paletteImages = [
@@ -27,7 +27,7 @@ function command(name, args, cwd) {
   return result.stdout;
 }
 const archive = JSON.parse(command("npm", ["pack", "--json", "--pack-destination", output], resolve(root, "JavaScript")))[0];
-assert.ok(archive.files.every(file => file.path === "dist/c64-display.js" || ["LICENSE", "README.md", "package.json"].includes(file.path)));
+assert.ok(archive.files.every(file => file.path === "dist/crt-display.js" || ["LICENSE", "README.md", "package.json"].includes(file.path)));
 const consumer = resolve(output, "consumer-" + archive.shasum.slice(0, 12));
 await mkdir(resolve(consumer, "Examples/palettes"), {recursive: true});
 await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true, type: "module"}));
@@ -37,12 +37,12 @@ for (const file of ["index.html", ...assets]) {
 }
 command(process.execPath, ["--input-type=module", "-e", `
   import assert from 'node:assert/strict';
-  import * as component from '@c64displaykit/canvas';
+  import * as component from '@crtdisplaykit/canvas';
   assert.equal(typeof document, 'undefined');
-  assert.deepEqual(Object.keys(component), ['C64DisplayElement', 'registerC64Display']);
-  assert.equal(component.C64DisplayElement, null);
+  assert.deepEqual(Object.keys(component), ['CRTDisplayElement', 'registerCRTDisplay']);
+  assert.equal(component.CRTDisplayElement, null);
   for (const entry of ['component', 'contract', 'import', 'png', 'pixels', 'controller', 'src/component.js']) {
-    await assert.rejects(import('@c64displaykit/canvas/' + entry), {code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'});
+    await assert.rejects(import('@crtdisplaykit/canvas/' + entry), {code: 'ERR_PACKAGE_PATH_NOT_EXPORTED'});
   }
 `], consumer);
 
@@ -52,7 +52,7 @@ function serve(library, examples) {
       const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
       if (request.method !== "GET" || path.includes("..")) throw Error("invalid path");
       let file;
-      if (path === "/JavaScript/dist/c64-display.js") file = resolve(library, "dist/c64-display.js");
+      if (path === "/JavaScript/dist/crt-display.js") file = resolve(library, "dist/crt-display.js");
       else if (path.startsWith("/JavaScript/src/internal/") || path === "/JavaScript/test/api.js") file = resolve(root, path.slice(1));
       else if (path === "/Examples/" || path === "/Examples/index.html") file = resolve(examples, "index.html");
       else if (assets.some(name => path === "/Examples/" + name)) file = resolve(examples, path.slice("/Examples/".length));
@@ -65,7 +65,7 @@ function serve(library, examples) {
 }
 const servers = [
   serve(resolve(root, "JavaScript"), resolve(root, "Examples")),
-  serve(resolve(consumer, "node_modules/@c64displaykit/canvas"), resolve(consumer, "Examples"))
+  serve(resolve(consumer, "node_modules/@crtdisplaykit/canvas"), resolve(consumer, "Examples"))
 ];
 const report = {status: "running", runs: []};
 try {
@@ -89,13 +89,13 @@ try {
             page.on("response", response => { if (response.status() >= 400) errors.push(response.status() + " " + response.url()); });
             await page.route("**/*", route => route.request().url().startsWith(origin + "/") || route.request().url().startsWith("blob:") ? route.continue() : route.abort());
             await page.goto(origin + "/Examples/");
-            await page.waitForFunction(() => [...document.querySelectorAll("c64-display")].every(element => element.state.status === "ready"));
-            assert.deepEqual(runtimeRequests, ["/JavaScript/dist/c64-display.js"], "Examples must load only the self-contained bundle before test oracles");
+            await page.waitForFunction(() => [...document.querySelectorAll("crt-display")].every(element => element.state.status === "ready"));
+            assert.deepEqual(runtimeRequests, ["/JavaScript/dist/crt-display.js"], "Examples must load only the self-contained bundle before test oracles");
             const inputs = await page.evaluate(() => [...document.querySelectorAll("body > section:not(#palette-comparison)")].map(example => {
               const [input, output] = example.querySelectorAll(":scope > section");
               const layout = output.querySelector(".example-layout");
               if (input?.querySelector("h3")?.textContent !== "Input RGB" || output?.querySelector("h3")?.textContent !== "Output") throw Error("Expected Input RGB then Output sections");
-              if (!layout.querySelector(":scope > .example-code pre code") || input.querySelector("pre") || !output.querySelector("c64-display")) throw Error("Code must use its own column beside the images");
+              if (!layout.querySelector(":scope > .example-code pre code") || input.querySelector("pre") || !output.querySelector("crt-display")) throw Error("Code must use its own column beside the images");
               return [...input.querySelectorAll("img")].map(image => {
                 if (!image.complete || image.naturalWidth !== Number(image.getAttribute("width")) || image.naturalHeight !== Number(image.getAttribute("height"))) throw Error("Input PNG failed to load");
                 return image.getAttribute("src");
@@ -112,7 +112,7 @@ try {
               if (rows.length !== images.length) throw Error("Expected one row per palette image");
               const frames = [];
               for (const [index, image] of images.entries()) {
-                const row = rows[index], input = row.children[1].querySelector("img"), normalized = row.children[2].querySelector("c64-display");
+                const row = rows[index], input = row.children[1].querySelector("img"), normalized = row.children[2].querySelector("crt-display");
                 if (row.querySelector("th").textContent !== image.title || input.getAttribute("src") !== image.name || normalized.getAttribute("src") !== image.name) throw Error("Palette row source/title mismatch");
                 if (!input.complete || input.naturalWidth !== image.width || input.naturalHeight !== image.height) throw Error("Palette input failed to load");
                 const bounds = input.getBoundingClientRect();
@@ -325,7 +325,7 @@ try {
             assert.ok(await page.locator("#laced").getAttribute("src-a"));
             assert.ok(await page.locator("#laced").getAttribute("src-b"));
             assert.ok(await page.locator(".example-layout").evaluateAll(layouts => layouts.length === 5 && layouts.every(layout => {
-              const images = layout.querySelector("c64-display").canvas.getBoundingClientRect();
+              const images = layout.querySelector("crt-display").canvas.getBoundingClientRect();
               const code = layout.querySelector("pre").getBoundingClientRect();
               return code.left > images.right && Math.abs(code.top - images.top) < 1;
             })), "Each code example must align with the top of its output image on desktop");
@@ -341,7 +341,7 @@ try {
             assert.ok(await page.locator("#palette-comparison").evaluate(section => {
               const scroller = section.querySelector(".table-scroll");
               const images = [...section.querySelectorAll("img")];
-              return scroller.scrollWidth > scroller.clientWidth && images.every(image => image.getBoundingClientRect().width === image.naturalWidth * 2) && [...section.querySelectorAll("c64-display")].every(display => display.canvas.getBoundingClientRect().width === display.readback().width);
+              return scroller.scrollWidth > scroller.clientWidth && images.every(image => image.getBoundingClientRect().width === image.naturalWidth * 2) && [...section.querySelectorAll("crt-display")].every(display => display.canvas.getBoundingClientRect().width === display.readback().width);
             }), "Palette table must scroll on mobile while retaining 2x input, CRT rendering, and swatches");
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Mobile page overflows horizontally");
             assert.ok(await page.evaluate(() => {

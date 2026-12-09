@@ -1,22 +1,22 @@
-# C64DisplayKit JavaScript Module
+# CRTDisplayKit JavaScript Module
 
-Display Commodore 64 PNG artwork on a webpage with `<c64-display>`. The component maps input colors to the C64's sixteen color indices and renders them with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. It supports still images, laced playback, reconstructed pixels, picture controls, and PNG export.
+Display Commodore 64 PNG artwork on a webpage with `<crt-display>`, CRTDisplayKit's CRT component. For now it renders C64 art: it maps input colors to the C64's sixteen color indices and renders them with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. It supports still images, laced playback, reconstructed pixels, picture controls, and PNG export. RGB pictures with a pixel aspect and the CRT-Geom Deluxe renderer, which the Swift library already offers, are planned for the component.
 
-`c64-display.js` is a minified, self-contained ES module. Rendering, palette data, image loading, and playback are included; there are no additional runtime libraries or palette files to load. Your artwork stays separate.
+`crt-display.js` is a minified, self-contained ES module. Rendering, palette data, image loading, and playback are included; there are no additional runtime libraries or palette files to load. Your artwork stays separate.
 
 ## Quick Start
 
-Place `c64-display.js` beside your page and serve both over HTTP:
+Place `crt-display.js` beside your page and serve both over HTTP:
 
 ```html
-<c64-display src="./artwork.png" output="2x"></c64-display>
+<crt-display src="./artwork.png" output="2x"></crt-display>
 
 <script type="module">
-  import "./c64-display.js";
+  import "./crt-display.js";
 </script>
 ```
 
-Importing the module registers `<c64-display>` automatically. With the package installed, the equivalent import is `import "@c64displaykit/canvas"`. The package is not yet published to a registry.
+Importing the module registers `<crt-display>` automatically. With the package installed, the equivalent import is `import "@crtdisplaykit/canvas"`. The package is not yet published to a registry.
 
 Relative image URLs resolve against the page's base URL. Images on another origin must allow access through CORS. The browser needs ES modules, custom elements, and Canvas 2D.
 
@@ -24,22 +24,22 @@ Relative image URLs resolve against the page's base URL. Images on another origi
 
 | Export | Description |
 |---|---|
-| `C64DisplayElement` | The registered custom element class. It is `null` when imported without a browser DOM, such as during server rendering. |
-| `registerC64Display()` | Registers the component and returns its class. Repeated calls reuse a compatible registration. Requires a browser. |
+| `CRTDisplayElement` | The registered custom element class. It is `null` when imported without a browser DOM, such as during server rendering. |
+| `registerCRTDisplay()` | Registers the component and returns its class. Repeated calls reuse a compatible registration. Requires a browser. |
 
 There is no default export. A side-effect import, as in the quick start, is sufficient. Rendering, mapping, PNG, and playback helpers are implementation details and are not separately exported.
 
 ## Version And Builds
 
-The element class reports the C64DisplayKit version it was built from as a static property, so a page can read it without importing the module itself:
+The element class reports the CRTDisplayKit version it was built from as a static property, so a page can read it without importing the module itself:
 
 ```js
-customElements.get("c64-display").version; // "0.3.0"
+customElements.get("crt-display").version; // "0.3.0"
 ```
 
 The package has a single version shared with the Swift library; see [Versioning](../README.md#versioning). Unbundled source, which only the package's own tests load, reports `"source"`.
 
-`npm run build` writes the ES module to `dist/c64-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<c64-display>` when it runs, for contexts that cannot load modules. Both formats begin with a banner naming the version and the commit they were built from, as in `// C64DisplayKit 0.3.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the VICE credit.
+`npm run build` writes the ES module to `dist/crt-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<crt-display>` when it runs, for contexts that cannot load modules, such as [CRT View](../SafariExtension/README.md)'s content scripts. `Scripts/crt-display-component.sh` builds such copies and checks their stamps against the checkout. Both formats begin with a banner naming the version and the commit they were built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the VICE credit.
 
 ## Images And Color Mapping
 
@@ -47,10 +47,10 @@ Use `src` for a PNG URL, or assign a local `File`, `Blob`, `Uint8Array`, or `Arr
 
 ```html
 <input id="file" type="file" accept="image/png">
-<c64-display id="picture" output="2x"></c64-display>
+<crt-display id="picture" output="2x"></crt-display>
 
 <script type="module">
-  import "./c64-display.js";
+  import "./crt-display.js";
 
   const picture = document.querySelector("#picture");
   document.querySelector("#file").addEventListener("change", async event => {
@@ -74,26 +74,26 @@ Input and output are limited to 16,384 pixels per side and 16,777,216 pixels in 
 
 ## Rendering
 
-The component shows artwork as VICE 3.10 does: its PAL CRT filter at double size, presented with the bicubic filter of VICE's GTK3 window. Its output equals the native `C64VICERenderer`'s byte for byte, in every browser.
+The component shows artwork as VICE 3.10 does: its PAL CRT filter at double size, presented with the bicubic filter of VICE's GTK3 window. Its output equals the native `VICERenderer`'s byte for byte, in every browser.
 
 The VICE settings carry a `vice-` prefix. They use the units VICE's settings dialog shows, so values can be copied from VICE, and they default to VICE's own. `chip-revision` selects VICE's 8565 for `vicii-normal` and its 6569R1 for `vicii-first`.
 
 VICE renders its CRT only at double size. `2x` is VICE's window at double size and `3x` the same frame enlarged with VICE's bicubic filter: for a 320x200 image, 600x400 and 900x600 with aspect correction, or 640x400 and 960x600 without. A 384x272 or 408x293 image is drawn as VICE's normal-border or full-border screen, which decides which rows fall on odd raster lines; any other size starts on the display window's first line.
 
-VICE draws Display mode with WebGL 2 where the browser has it, so a slider can change its settings at the display's frame rate, and in JavaScript on the CPU otherwise. Both draw the same bytes. The first time VICE draws, the component draws a small test image with WebGL and compares it with the CPU's output, and draws on the CPU if any byte differs, as it does when WebGL 2 is missing, its context is lost, or a frame is larger than the GPU's textures. `readback()` and rendered export always come from the CPU, which renders them when first requested, so they never depend on a graphics driver. `state.display.accelerated` reports whether the visible frame was drawn with WebGL. One WebGL context serves every `<c64-display>` in the page, and `canvas` stays a 2D canvas. Pixels mode draws on the CPU. On the CPU, a still image renders once per change, and a laced pair once per phase.
+VICE draws Display mode with WebGL 2 where the browser has it, so a slider can change its settings at the display's frame rate, and in JavaScript on the CPU otherwise. Both draw the same bytes. The first time VICE draws, the component draws a small test image with WebGL and compares it with the CPU's output, and draws on the CPU if any byte differs, as it does when WebGL 2 is missing, its context is lost, or a frame is larger than the GPU's textures. `readback()` and rendered export always come from the CPU, which renders them when first requested, so they never depend on a graphics driver. `state.display.accelerated` reports whether the visible frame was drawn with WebGL. One WebGL context serves every `<crt-display>` in the page, and `canvas` stays a 2D canvas. Pixels mode draws on the CPU. On the CPU, a still image renders once per change, and a laced pair once per phase.
 
-On a high-density display, VICE draws Display mode at the device pixel ratio, rounded to a whole number: VICE filters its frame directly into the display's pixels, so its window on a Retina display is not the standard-density window enlarged. The canvas then holds that many pixels per CSS pixel, 1200x800 for a 320x200 image at `2x` on a ratio-2 display, while the element keeps the 600x400 CSS size. The component redraws when the ratio changes, for example when the window moves to another display or the page is zoomed, with a `render` event whose reason is `devicePixelRatio`. Readback and rendered export keep one pixel per CSS pixel, so they do not depend on the display. Pixels mode always draws one pixel per CSS pixel. VICE's window can be up to a CSS pixel wider than the image; at `2x` on a high-density display, the canvas's outermost device-pixel columns can fall outside the image, where VICE shows its gray window background, and the component leaves them transparent so `--c64-display-background` or the page shows there.
+On a high-density display, VICE draws Display mode at the device pixel ratio, rounded to a whole number: VICE filters its frame directly into the display's pixels, so its window on a Retina display is not the standard-density window enlarged. The canvas then holds that many pixels per CSS pixel, 1200x800 for a 320x200 image at `2x` on a ratio-2 display, while the element keeps the 600x400 CSS size. The component redraws when the ratio changes, for example when the window moves to another display or the page is zoomed, with a `render` event whose reason is `devicePixelRatio`. Readback and rendered export keep one pixel per CSS pixel, so they do not depend on the display. Pixels mode always draws one pixel per CSS pixel. VICE's window can be up to a CSS pixel wider than the image; at `2x` on a high-density display, the canvas's outermost device-pixel columns can fall outside the image, where VICE shows its gray window background, and the component leaves them transparent so `--crt-display-background` or the page shows there.
 
 ## Laced Artwork And Pixel View
 
 Supply two related phase images instead of `src`:
 
 ```html
-<c64-display
+<crt-display
   src-a="./phase-a.png"
   src-b="./phase-b.png"
   output="2x">
-</c64-display>
+</crt-display>
 ```
 
 Both phases must have matching dimensions, valid image data, and at most sixteen distinct visible colors across the pair. The component shares one color mapping between them, detects which phase supplies the even columns, and alternates the images automatically. Inconclusive alignment requires `even-column-phase="phaseA"` or `"phaseB"`.
@@ -103,12 +103,12 @@ The default phase duration is 20 ms: a nominal 50 phase slots per second, or 40 
 Set `mode="pixels"` to show sharp pixels with the same scale and aspect correction as Display mode. For a laced pair, this shows the static reconstructed intent. Pixels mode uses VICE's palette with the CRT off, adjusted by brightness, contrast, saturation, tint, gamma, and the chip revision. Spatial CRT effects apply only to `mode="display"`.
 
 ```html
-<c64-display
+<crt-display
   src-a="./phase-a.png"
   src-b="./phase-b.png"
   mode="pixels"
   output="2x">
-</c64-display>
+</crt-display>
 ```
 
 `output` selects the scale in both modes and defaults to `3x`. Pixel view uses nearest-neighbor sampling without blending colors. Its colors are VICE's palette, adjusted by the picture controls. In this example, a 384x272 reconstruction produces a 720x544 canvas with the default aspect correction. Set `aspect-correction="false"` for square pixels at 768x544.
@@ -156,7 +156,7 @@ Set `aspect-correction="false"` or `picture.aspectCorrection = false` for square
 Aspect correction belongs to presentation, independently of how the image is drawn. Keeping the same scale and proportions when switching modes lets you compare laced playback with reconstructed intent without the artwork changing size. Pixels mode still bypasses spatial CRT effects and retains the palette settings. Indexed PNG export always retains the original raster and canonical palette.
 
 ```js
-const picture = document.querySelector("c64-display");
+const picture = document.querySelector("crt-display");
 picture.mode = "pixels";          // Keep the current scale, proportions, and palette controls.
 picture.aspectCorrection = false; // Optionally switch to square pixels in either mode.
 ```
@@ -179,7 +179,7 @@ The attribute table above also defines settable properties. Additional propertie
 Change one property to preserve other settings, or assign `settings` to replace them:
 
 ```js
-const picture = document.querySelector("c64-display");
+const picture = document.querySelector("crt-display");
 await picture.ready;
 picture.viceSaturation = 100;
 picture.viceBrightness = 110;
@@ -217,7 +217,7 @@ Readback and rendered export include the selected scale, aspect correction, and 
 Both export methods accept `{signal, limits}`. `signal` is an `AbortSignal`; `limits` may set positive integer `maximumPixelCount` and `maximumDimension` values. Indexed export also accepts `transparentPixels`, a row-major `Uint8Array` or array with one 0/1 value per source pixel, where 1 marks a transparent pixel; omitting it preserves the image's mask.
 
 ```js
-const picture = document.querySelector("c64-display");
+const picture = document.querySelector("crt-display");
 await picture.ready;
 const png = await picture.exportRenderedPNG();
 const url = URL.createObjectURL(png);
@@ -244,7 +244,7 @@ Switching to Pixels mode pauses animation while retaining the play preference. R
 All events bubble across shadow boundaries. The `state` in ready/render events is the display snapshot described above. A `render` event can occur while loading; use `ready` or the `ready` event to detect successful source completion.
 
 ```js
-const picture = document.querySelector("c64-display");
+const picture = document.querySelector("crt-display");
 picture.addEventListener("error", event => {
   const {domain, code, details} = event.detail.error;
   console.error(domain, code, details);
@@ -258,16 +258,16 @@ Errors expose `domain`, `code`, and `details`, with an optional `cause`. Check t
 The component fits its container and maintains its intrinsic proportions. Set a CSS width to resize it, or style the exposed shadow parts:
 
 ```css
-c64-display {
+crt-display {
   width: 720px;
   max-width: 100%;
 }
-c64-display::part(status) {
+crt-display::part(status) {
   color: #666;
 }
 ```
 
-Exposed parts are `canvas` and `status`. CSS variables are `--c64-display-background`, `--c64-display-status-color`, and `--c64-display-image-rendering`. Pixel view defaults to pixelated sampling. A child with `slot="fallback"` replaces the default status content.
+Exposed parts are `canvas` and `status`. CSS variables are `--crt-display-background`, `--crt-display-status-color`, and `--crt-display-image-rendering`. Pixel view defaults to pixelated sampling. A child with `slot="fallback"` replaces the default status content.
 
 The canvas has an image role and uses `alt` as its accessible label. An omitted label defaults to "C64 artwork"; `alt=""` marks it decorative. Loading sets `aria-busy`, and the status region uses polite announcements.
 
@@ -276,7 +276,7 @@ The canvas has an image role and uses `alt` as its accessible label. An omitted 
 Add the `inspector` attribute to make the artwork a button once its first source is ready.
 
 ```html
-<c64-display src="artwork.png" alt="C64 artwork" output="2x" inspector></c64-display>
+<crt-display src="artwork.png" alt="C64 artwork" output="2x" inspector></crt-display>
 ```
 
 The panel starts closed. Click the artwork or activate it with the keyboard to open or close it. Escape and the floating panel's close button also dismiss it. The panel floats beside the artwork at 48rem by 32rem or larger. The floating panel fades out when less than 50% of the artwork is visible and returns once at least 50% is visible. Drag it by its background or use arrow keys on the filename row. Double-click the filename or press Home there to restore its position. In a smaller window it opens below the artwork, after any content supplied with `slot="caption"`. Opening the inspector on another display closes the previous one in that document. Each display retains its own settings.

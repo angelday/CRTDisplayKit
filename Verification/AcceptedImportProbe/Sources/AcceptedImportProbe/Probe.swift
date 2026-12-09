@@ -1,5 +1,5 @@
 import Foundation
-import C64DisplayKit
+import CRTDisplayKit
 
 private enum ProbeError: Error { case failed(String) }
 private func require(_ condition: Bool, _ message: String) throws {
@@ -30,7 +30,7 @@ struct AcceptedImportProbe {
         do { try state.assign(red, to: 16); throw ProbeError.failed("invalid assignment accepted") }
         catch C64ImageImportError.invalidTargetIndex(16) {}
         try require(state == before, "invalid edit changed state")
-        let frame = try C64Renderer.default.render(accepted.indexedImage, output: .squarePixels(scale: 2))
+        let frame = try CRTRenderer.vice(.default).render(.c64(accepted.indexedImage), output: .squarePixels(scale: 2))
         try require(frame.width == 8 && frame.height == 2 && frame.rgba.count == 64, "accepted display input failed")
         let transferred = await Task.detached { accepted }.value
         try require(transferred == accepted, "accepted value changed across tasks")

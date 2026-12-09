@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import C64DisplayKit
+import CRTDisplayKit
 
 struct ContentView: View {
     @Bindable var model: ViewerModel
@@ -138,7 +138,7 @@ private struct VICEPresentationView: View {
         GeometryReader { geometry in
             let available = (width: Int(geometry.size.width.rounded(.down)), height: Int(geometry.size.height.rounded(.down)))
             let window = windowSize(available: available)
-            let view = C64VICEView(width: window.width, height: window.height, scale: max(1, Int(displayScale.rounded())))
+            let view = VICEView(width: window.width, height: window.height, scale: max(1, Int(displayScale.rounded())))
             let canvas = CGSize(width: CGFloat(view.width), height: CGFloat(view.height))
             ZStack(alignment: .topLeading) {
                 Color(nsColor: .underPageBackgroundColor)
@@ -152,7 +152,7 @@ private struct VICEPresentationView: View {
                             .clipped()
                     }
                     if let viewport = model.viewport, let frame = model.image,
-                       let layout = C64VICEPresentationGeometry(textureWidth: 2 * viewport.width,
+                       let layout = VICEPresentationGeometry(textureWidth: 2 * viewport.width,
                                                                 textureHeight: 2 * viewport.height, view: view,
                                                                 aspectMode: model.aspectMode) {
                         // Points per frame pixel in the presented image.
@@ -176,7 +176,7 @@ private struct VICEPresentationView: View {
     /// space.
     private func windowSize(available: (width: Int, height: Int)) -> (width: Int, height: Int) {
         guard let scale = model.viceViewSize.scale, let texture = model.textureSize else { return available }
-        let window = C64VICEPresentation.windowSize(textureWidth: texture.width, textureHeight: texture.height,
+        let window = VICEPresentation.windowSize(textureWidth: texture.width, textureHeight: texture.height,
                                                     scale: scale, aspectMode: model.aspectMode)
         return (min(window.width, available.width), min(window.height, available.height))
     }
@@ -218,9 +218,9 @@ private struct StatusBar: View {
         HStack(spacing: 16) {
             if let url = model.fileURL, let image = model.image {
                 Text(url.lastPathComponent).fontWeight(.medium)
-                let fitsScreen = C64VICERenderer.fitsVICEScreen(width: image.width, height: image.height)
+                let fitsScreen = VICERenderer.fitsVICEScreen(width: image.width, height: image.height)
                 Text("Image \(image.width)x\(image.height)\(fitsScreen ? "" : ", multi-screen"), row 0 on raster line "
-                    + "\(C64VICERenderer.firstRasterLine(width: image.width, height: image.height))")
+                    + "\(VICERenderer.firstRasterLine(width: image.width, height: image.height))")
                 if let frame = model.frame {
                     Text("Rendered \(frame.image.width)x\(frame.image.height)")
                     Text("Render \(ViewerModel.milliseconds(frame.duration))")

@@ -1,5 +1,5 @@
 import Foundation
-import C64DisplayKit
+import CRTDisplayKit
 
 private enum ProbeError: Error { case failed(String) }
 private func require(_ condition: Bool, _ message: String) throws {

@@ -1,13 +1,13 @@
 import AppKit
-import C64DisplayKit
+import CRTDisplayKit
 import MetalKit
 import SwiftUI
 
 /// What the view shows: an image, the renderer that draws it, and the output.
 struct C64DisplayContent: Equatable {
     var image: C64IndexedImage
-    var renderer: C64Renderer
-    var output: C64DisplayOutput
+    var renderer: CRTRenderer
+    var output: CRTDisplayOutput
 }
 
 /// Rendered C64 output for SwiftUI. Frame it at `renderer.renderedSize(for: output, of: image)` in points; it
@@ -24,10 +24,10 @@ struct C64DisplayView: NSViewRepresentable {
     }
 }
 
-/// A Metal view that renders through one `C64MetalSession` whenever its content or its display changes.
+/// A Metal view that renders through one `CRTMetalSession` whenever its content or its display changes.
 final class C64MetalView: MTKView {
     /// One renderer for the whole app: creating it compiles the shaders.
-    static let renderer = C64MetalRenderer()
+    static let renderer = CRTMetalRenderer()
 
     var content: C64DisplayContent? {
         didSet {
@@ -36,7 +36,7 @@ final class C64MetalView: MTKView {
     }
 
     private let queue: MTLCommandQueue?
-    private var session: C64MetalSession?
+    private var session: CRTMetalSession?
     private var deviceScale = 1
 
     init() {
@@ -67,7 +67,7 @@ final class C64MetalView: MTKView {
     private func invalidate() {
         deviceScale = max(1, Int((window?.backingScaleFactor ?? 1).rounded()))
         guard let content,
-              let size = try? content.renderer.renderedSize(for: content.output, of: content.image,
+              let size = try? content.renderer.renderedSize(for: content.output, of: .c64(content.image),
                                                             deviceScale: deviceScale) else { return }
         drawableSize = CGSize(width: size.width, height: size.height)
         needsDisplay = true
@@ -80,7 +80,7 @@ final class C64MetalView: MTKView {
             if session?.width != content.image.width || session?.height != content.image.height {
                 session = try Self.renderer.makeSession(width: content.image.width, height: content.image.height)
             }
-            try session?.encodeRender(content.image, renderer: content.renderer, output: content.output,
+            try session?.encodeRender(.c64(content.image), renderer: content.renderer, output: content.output,
                                       deviceScale: deviceScale, into: drawable.texture, commandBuffer: commandBuffer)
             commandBuffer.present(drawable)
         } catch {

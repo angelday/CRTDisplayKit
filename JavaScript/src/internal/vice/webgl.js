@@ -1,8 +1,8 @@
 // VICE's PAL CRT filter and window presentation in WebGL 2: the three passes of
-// the Metal renderer (C64VICEShaders.metal) as fragment shaders. The channel
+// the Metal renderer (VICEShaders.metal) as fragment shaders. The channel
 // rows and the double-size frame reproduce the CPU's integer arithmetic; the
 // presentation filters each device pixel with the CPU's bicubic taps, in the
-// CPU's order. One context serves every <c64-display> in the page, since
+// CPU's order. One context serves every <crt-display> in the page, since
 // browsers allow only a few live WebGL contexts, and each frame is copied into
 // the element's own 2D canvas, so the component's canvas stays a 2D canvas.
 //

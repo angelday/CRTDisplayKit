@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 
-export const paletteFixtureRoot = new URL("../Tests/C64DisplayKitTests/Resources/PaletteMappings/", import.meta.url);
+export const paletteFixtureRoot = new URL("../Tests/CRTDisplayKitTests/Resources/PaletteMappings/", import.meta.url);
 const cases = JSON.parse(readFileSync(new URL("cases.json", paletteFixtureRoot), "utf8"));
 export const paletteFixtures = Object.entries(cases).map(([name, record]) => ({name, ...record,
   mappings: record.mappings.map(([rgb, expectedTargetIndex]) => ({

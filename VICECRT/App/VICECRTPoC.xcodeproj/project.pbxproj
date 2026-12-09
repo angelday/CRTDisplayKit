@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		7C0E0000000000000000000A /* C64DisplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7C0E0000000000000000000C /* C64DisplayKit */; };
+		7C0E0000000000000000000A /* CRTDisplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7C0E0000000000000000000C /* CRTDisplayKit */; };
 		7C0E000000000000000000B1 /* x-marks-the-spot-end-screen.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A1 /* x-marks-the-spot-end-screen.png */; };
 		7C0E000000000000000000B2 /* bigflower.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A2 /* bigflower.png */; };
 		7C0E000000000000000000B3 /* ad-astra.png in Resources */ = {isa = PBXBuildFile; fileRef = 7C0E000000000000000000A3 /* ad-astra.png */; };
@@ -16,9 +16,9 @@
 
 /* Begin PBXFileReference section */
 		7C0E00000000000000000004 /* VICECRTPoC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VICECRTPoC.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		7C0E000000000000000000A1 /* x-marks-the-spot-end-screen.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "x-marks-the-spot-end-screen.png"; path = "../../Tests/C64DisplayKitTests/Resources/VICE/TestImages/x-marks-the-spot-end-screen.png"; sourceTree = SOURCE_ROOT; };
-		7C0E000000000000000000A2 /* bigflower.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = bigflower.png; path = ../../Tests/C64DisplayKitTests/Resources/VICE/TestImages/bigflower.png; sourceTree = SOURCE_ROOT; };
-		7C0E000000000000000000A3 /* ad-astra.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "ad-astra.png"; path = "../../Tests/C64DisplayKitTests/Resources/VICE/TestImages/ad-astra.png"; sourceTree = SOURCE_ROOT; };
+		7C0E000000000000000000A1 /* x-marks-the-spot-end-screen.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "x-marks-the-spot-end-screen.png"; path = "../../Tests/CRTDisplayKitTests/Resources/VICE/TestImages/x-marks-the-spot-end-screen.png"; sourceTree = SOURCE_ROOT; };
+		7C0E000000000000000000A2 /* bigflower.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = bigflower.png; path = ../../Tests/CRTDisplayKitTests/Resources/VICE/TestImages/bigflower.png; sourceTree = SOURCE_ROOT; };
+		7C0E000000000000000000A3 /* ad-astra.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "ad-astra.png"; path = "../../Tests/CRTDisplayKitTests/Resources/VICE/TestImages/ad-astra.png"; sourceTree = SOURCE_ROOT; };
 		7C0E000000000000000000A4 /* 129117.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = 129117.png; path = ../../Examples/129117.png; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -35,7 +35,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7C0E0000000000000000000A /* C64DisplayKit in Frameworks */,
+				7C0E0000000000000000000A /* CRTDisplayKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -90,7 +90,7 @@
 			);
 			name = VICECRTPoC;
 			packageProductDependencies = (
-				7C0E0000000000000000000C /* C64DisplayKit */,
+				7C0E0000000000000000000C /* CRTDisplayKit */,
 			);
 			productName = VICECRTPoC;
 			productReference = 7C0E00000000000000000004 /* VICECRTPoC.app */;
@@ -211,7 +211,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = local.c64displaykit.VICECRTPoC;
+				PRODUCT_BUNDLE_IDENTIFIER = local.crtdisplaykit.VICECRTPoC;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -234,7 +234,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = local.c64displaykit.VICECRTPoC;
+				PRODUCT_BUNDLE_IDENTIFIER = local.crtdisplaykit.VICECRTPoC;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
@@ -272,9 +272,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		7C0E0000000000000000000C /* C64DisplayKit */ = {
+		7C0E0000000000000000000C /* CRTDisplayKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = C64DisplayKit;
+			productName = CRTDisplayKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

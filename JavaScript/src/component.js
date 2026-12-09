@@ -1,4 +1,4 @@
-// Declarative sources, reflected controls, and connection lifecycle for <c64-display>.
+// Declarative sources, reflected controls, and connection lifecycle for <crt-display>.
 import { createDisplayController, displayPalette } from "./internal/controller.js";
 import {
   createDecodedRGBAImage,
@@ -23,13 +23,13 @@ import {
   componentError,
 } from "./internal/component/attributes.js";
 
-const TAG = "c64-display",
-  REGISTRATION = Symbol.for("C64DisplayKit.c64-display.contract");
+const TAG = "crt-display",
+  REGISTRATION = Symbol.for("CRTDisplayKit.crt-display.contract");
 
 // scripts/build.mjs replaces the identifier with the package version. Unbundled
 // source, which only the package's own tests load, reports "source".
 const VERSION =
-  typeof __C64_DISPLAYKIT_VERSION__ === "string" ? __C64_DISPLAYKIT_VERSION__ : "source";
+  typeof __CRT_DISPLAYKIT_VERSION__ === "string" ? __CRT_DISPLAYKIT_VERSION__ : "source";
 
 function createReadinessPromise() {
   let resolve, reject;
@@ -76,7 +76,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
   // The element's contract: another build registers over it only with the same number. 2 removed the renderer
   // choice and Colodore's settings.
   static [REGISTRATION] = 2;
-  /** The C64DisplayKit version this component was built from. */
+  /** The CRTDisplayKit version this component was built from. */
   static version = VERSION;
   static observedAttributes = [
     "src",
@@ -115,10 +115,10 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
     shadow.innerHTML = `<style>
       :host { display:inline-block; max-width:100%; vertical-align:top; }
       :host([hidden]) { display:none; }
-      canvas { display:block; width:100%; height:auto; background:var(--c64-display-background,transparent); image-rendering:var(--c64-display-image-rendering,auto); }
-      :host([mode="pixels"]) canvas { image-rendering:var(--c64-display-image-rendering,pixelated); }
+      canvas { display:block; width:100%; height:auto; background:var(--crt-display-background,transparent); image-rendering:var(--crt-display-image-rendering,auto); }
+      :host([mode="pixels"]) canvas { image-rendering:var(--crt-display-image-rendering,pixelated); }
       [hidden] { display:none; }
-      .status { color:var(--c64-display-status-color,inherit); font:inherit; padding:0.5em 0; }
+      .status { color:var(--crt-display-status-color,inherit); font:inherit; padding:0.5em 0; }
     </style><style></style><canvas part="canvas" hidden role="img"></canvas>
     <div class="status" part="status" role="status" aria-live="polite"><slot name="fallback"><span></span></slot></div>`;
     this.#canvas = shadow.querySelector("canvas");
@@ -859,7 +859,7 @@ class DisplayElement extends (globalThis.HTMLElement ?? class {}) {
 }
 
 /** Register the element once in this window and return its class. */
-export function registerC64Display() {
+export function registerCRTDisplay() {
   if (!globalThis.customElements || !globalThis.HTMLElement) {
     throw componentError("browserUnavailable");
   }
@@ -875,5 +875,5 @@ export function registerC64Display() {
 }
 
 /** The registered class, or null when imported without a browser DOM. */
-export const C64DisplayElement =
-  globalThis.customElements && globalThis.HTMLElement ? registerC64Display() : null;
+export const CRTDisplayElement =
+  globalThis.customElements && globalThis.HTMLElement ? registerCRTDisplay() : null;

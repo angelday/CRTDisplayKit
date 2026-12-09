@@ -1,4 +1,4 @@
-// VICE's GTK3 window presentation of a double-size frame, as C64VICEPresentation
+// VICE's GTK3 window presentation of a double-size frame, as VICEPresentation
 // computes it: aspect mode, centered image with its texture inset, and the
 // Mitchell-Netravali bicubic filter applied separably in float32.
 

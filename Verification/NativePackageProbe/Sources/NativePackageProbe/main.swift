@@ -1,4 +1,4 @@
-import C64DisplayKit
+import CRTDisplayKit
 import CoreGraphics
 import Foundation
 import Metal
@@ -13,8 +13,8 @@ func require(_ condition: Bool, _ message: String) throws {
     guard condition else { throw ProbeFailure(description: message) }
 }
 
-func compare(_ candidate: C64RenderedImage,
-             against reference: C64RenderedImage,
+func compare(_ candidate: CRTRenderedImage,
+             against reference: CRTRenderedImage,
              label: String,
              maximum: Int,
              meanLimit: Double) throws {
@@ -62,8 +62,8 @@ func pixels(from texture: MTLTexture, queue: MTLCommandQueue) throws -> [UInt8] 
     return Array(UnsafeBufferPointer(start: pointer, count: byteCount))
 }
 
-func readback(_ texture: MTLTexture, size: C64ImageSize, queue: MTLCommandQueue) throws -> C64RenderedImage {
-    C64RenderedImage(width: size.width, height: size.height, rgba: try pixels(from: texture, queue: queue))
+func readback(_ texture: MTLTexture, size: CRTImageSize, queue: MTLCommandQueue) throws -> CRTRenderedImage {
+    CRTRenderedImage(width: size.width, height: size.height, rgba: try pixels(from: texture, queue: queue))
 }
 
 func runProbe() throws {
@@ -72,7 +72,7 @@ func runProbe() throws {
         throw ProbeFailure(description: "Metal is required for this packaging probe")
     }
     print("Metal device: \(device.name)")
-    let metal = C64MetalRenderer(device: device)
+    let metal = CRTMetalRenderer(device: device)
     let width = 320
     let height = 200
     let indices = (0..<(width * height)).map { offset in
@@ -81,47 +81,46 @@ func runProbe() throws {
     let image = C64IndexedImage(width: width, height: height, indices: indices)
     try image.validate()
 
-    let standard = C64Renderer.default
-    let presentation = try metal.render(image, renderer: standard, output: .presentation3x)
+    let standard = CRTRenderer.vice(.default)
+    let presentation = try metal.render(.c64(image), renderer: standard, output: .presentation3x)
     try require(presentation.width == 900 && presentation.height == 600,
                 "Standard presentation 3x dimensions changed")
-    try compare(presentation, against: standard.render(image, output: .presentation3x),
+    try compare(presentation, against: standard.render(.c64(image), output: .presentation3x),
                 label: "Presentation 3x", maximum: 0, meanLimit: 0)
-    let frame = try metal.render(image, renderer: standard, output: .squarePixels(scale: 2))
+    let frame = try metal.render(.c64(image), renderer: standard, output: .squarePixels(scale: 2))
     try require(frame.width == 640 && frame.height == 400, "Double-size frame dimensions changed")
-    try compare(frame, against: standard.render(image, output: .squarePixels(scale: 2)),
+    try compare(frame, against: standard.render(.c64(image), output: .squarePixels(scale: 2)),
                 label: "Double-size frame", maximum: 0, meanLimit: 0)
 
-    let viceSettings = C64VICESettings(brightness: 1100, contrast: 1000, saturation: 1300, tint: 900,
+    let viceSettings = VICESettings(brightness: 1100, contrast: 1000, saturation: 1300, tint: 900,
                                        uOnlyDelayLine: true, model: .mos6569R1)
-    let vice = C64Renderer.vice(viceSettings)
-    let vicePresentation = try metal.render(image, renderer: vice, output: .presentation3x)
+    let vice = CRTRenderer.vice(viceSettings)
+    let vicePresentation = try metal.render(.c64(image), renderer: vice, output: .presentation3x)
     try require(vicePresentation.width == 900 && vicePresentation.height == 600,
                 "Adjusted presentation 3x dimensions changed")
-    try compare(vicePresentation, against: vice.render(image, output: .presentation3x),
+    try compare(vicePresentation, against: vice.render(.c64(image), output: .presentation3x),
                 label: "Adjusted presentation 3x", maximum: 0, meanLimit: 0)
-    let viceRetina = try metal.render(image, renderer: vice, output: .presentation2x, deviceScale: 2)
+    let viceRetina = try metal.render(.c64(image), renderer: vice, output: .presentation2x, deviceScale: 2)
     try require(viceRetina.width == 1200 && viceRetina.height == 800, "Device-scale dimensions changed")
     // VICE leaves the outermost device columns transparent where its window is wider than its picture.
-    try require(viceRetina == vice.render(image, output: .presentation2x, deviceScale: 2),
+    try require(viceRetina == vice.render(.c64(image), output: .presentation2x, deviceScale: 2),
                 "Presentation 2x at device scale 2 differs from CPU rendering")
     print("Presentation 2x at device scale 2: 1200x800, exact byte match")
 
     // One session, different images and settings, encoded without waiting between frames.
     let session = try metal.makeSession(width: width, height: height)
     let updated = C64IndexedImage(width: width, height: height, indices: indices.map { ($0 + 1) % 16 })
-    let calibrated = C64Renderer.vice(C64VICESettings(brightness: 900, contrast: 1100, saturation: 800,
+    let calibrated = CRTRenderer.vice(VICESettings(brightness: 900, contrast: 1100, saturation: 800,
                                                       gamma: 1500, model: .mos6569))
-    let frames: [(C64IndexedImage, C64Renderer)] = [(image, standard), (updated, calibrated), (image, vice),
+    let frames: [(C64IndexedImage, CRTRenderer)] = [(image, standard), (updated, calibrated), (image, vice),
                                                      (updated, standard), (image, calibrated)]
-    var pending: [(MTLTexture, C64ImageSize, C64IndexedImage, C64Renderer, MTLCommandBuffer)] = []
+    var pending: [(MTLTexture, CRTImageSize, C64IndexedImage, CRTRenderer, MTLCommandBuffer)] = []
     for (frame, renderer) in frames {
-        let texture = try metal.makeTexture(renderer: renderer, output: .presentation2x,
-                                            width: width, height: height)
+        let texture = try metal.makeTexture(for: .c64(frame), renderer: renderer, output: .presentation2x)
         guard let commands = queue.makeCommandBuffer() else {
             throw ProbeFailure(description: "Could not create session command buffer")
         }
-        let size = try session.encodeRender(frame, renderer: renderer, output: .presentation2x,
+        let size = try session.encodeRender(.c64(frame), renderer: renderer, output: .presentation2x,
                                             into: texture, commandBuffer: commands)
         commands.commit()
         pending.append((texture, size, frame, renderer, commands))
@@ -129,7 +128,7 @@ func runProbe() throws {
     for (number, frame) in pending.enumerated() {
         frame.4.waitUntilCompleted()
         if let error = frame.4.error { throw error }
-        let expected = try frame.3.render(frame.2, output: .presentation2x)
+        let expected = try frame.3.render(.c64(frame.2), output: .presentation2x)
         try require(try readback(frame.0, size: frame.1, queue: queue) == expected,
                     "Session frame \(number + 1) differs from CPU rendering")
     }
@@ -146,9 +145,9 @@ func runProbe() throws {
     let calibratedPNG = try C64IndexedPNGEncoder.encode(image, palette: calibrated.displayPalette)
     try require(try C64PNGMetadata.read(from: calibratedPNG).palette == calibrated.displayPalette,
                 "Indexed PNG palette was not written")
-    try require(C64Renderer.default.displayPalette.count == 16, "Display palette is unavailable")
-    let pixelsImage = try image.pixels(palette: C64Renderer.default.displayPalette)
-    let cgImage = try C64NativeImageConversion.cgImage(from: pixelsImage)
+    try require(CRTRenderer.vice(.default).displayPalette.count == 16, "Display palette is unavailable")
+    let pixelsImage = try image.pixels(palette: CRTRenderer.vice(.default).displayPalette)
+    let cgImage = try pixelsImage.cgImage()
     try require(cgImage.width == width && cgImage.colorSpace?.name == CGColorSpace.sRGB,
                 "Pixels image is not an sRGB image of the source size")
     print("Public import, indexed PNG, palette, Pixels, and CGImage APIs: available")

@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 import CoreImage
 import CryptoKit
-import C64DisplayKit
+import CRTDisplayKit
 
 func sha256(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 func colorsJSON(_ colors: [C64RGBColor]) -> [[Int]] { colors.map { [Int($0.r), Int($0.g), Int($0.b)] } }

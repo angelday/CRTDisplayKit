@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 
-export const defaultRoot = fileURLToPath(new URL("../../Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/", import.meta.url));
+export const defaultRoot = fileURLToPath(new URL("../../Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1/", import.meta.url));
 export function expandPixels(value) {
   assert.ok(Array.isArray(value.colors) && Array.isArray(value.runs));
   value.colors.forEach((color) => {

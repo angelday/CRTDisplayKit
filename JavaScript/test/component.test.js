@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DEFAULT_COMPONENT_SETTINGS,normalizeComponentSettings,controllerSettings} from "../src/internal/component/settings.js";
 import {ATTRIBUTE_PROPERTIES,SETTING_ATTRIBUTES,parseAttribute} from "../src/internal/component/attributes.js";
-import {C64DisplayElement,registerC64Display} from "../src/component.js";
+import {CRTDisplayElement,registerCRTDisplay} from "../src/component.js";
 
 test("component import is SSR-safe; actual registration requires a browser",()=>{
-  assert.equal(typeof document,"undefined");assert.equal(C64DisplayElement,null);
-  assert.throws(registerC64Display,e=>e.domain==="component"&&e.code==="browserUnavailable");
+  assert.equal(typeof document,"undefined");assert.equal(CRTDisplayElement,null);
+  assert.throws(registerCRTDisplay,e=>e.domain==="component"&&e.code==="browserUnavailable");
 });
 test("missing display attributes restore the public defaults",()=>{
   for(const [name,property] of Object.entries(SETTING_ATTRIBUTES))assert.equal(parseAttribute(name,null),DEFAULT_COMPONENT_SETTINGS[property]);

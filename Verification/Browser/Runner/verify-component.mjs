@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
 
 const root=fileURLToPath(new URL("../../../",import.meta.url));
-const output=resolve(process.argv[2] ?? "/tmp/c64displaykit-component");
+const output=resolve(process.argv[2] ?? "/tmp/crtdisplaykit-component");
 await mkdir(output,{recursive:true});
 function command(name,args,cwd) {
   const result=spawnSync(name,args,{cwd,encoding:"utf8"});
@@ -15,25 +15,25 @@ function command(name,args,cwd) {
   return result.stdout;
 }
 const archive=JSON.parse(command("npm",["pack","--json","--pack-destination",output],resolve(root,"JavaScript")))[0];
-assert.deepEqual(archive.files.map(file=>file.path).sort(),["LICENSE","README.md","dist/c64-display.js","package.json"]);
+assert.deepEqual(archive.files.map(file=>file.path).sort(),["LICENSE","README.md","dist/crt-display.js","package.json"]);
 const consumer=resolve(output,"consumer-"+archive.shasum.slice(0,12));
 await mkdir(consumer,{recursive:true});
 await writeFile(resolve(consumer,"package.json"),JSON.stringify({name:"component-consumer",private:true,type:"module",
-  dependencies:{"@c64displaykit/canvas":"file:"+resolve(output,archive.filename)}}));
+  dependencies:{"@crtdisplaykit/canvas":"file:"+resolve(output,archive.filename)}}));
 command("npm",["install","--offline","--ignore-scripts","--no-audit","--no-fund"],consumer);
-const packed=resolve(consumer,"node_modules/@c64displaykit/canvas");
+const packed=resolve(consumer,"node_modules/@crtdisplaykit/canvas");
 const nodeImport=command(process.execPath,["--input-type=module","-e",`
   import assert from 'node:assert/strict';
-  import * as component from '@c64displaykit/canvas';
-  assert.equal(typeof document,'undefined');assert.equal(component.C64DisplayElement,null);
-  assert.deepEqual(Object.keys(component),['C64DisplayElement','registerC64Display']);
-  assert.throws(component.registerC64Display,e=>e.domain==='component'&&e.code==='browserUnavailable');
+  import * as component from '@crtdisplaykit/canvas';
+  assert.equal(typeof document,'undefined');assert.equal(component.CRTDisplayElement,null);
+  assert.deepEqual(Object.keys(component),['CRTDisplayElement','registerCRTDisplay']);
+  assert.throws(component.registerCRTDisplay,e=>e.domain==='component'&&e.code==='browserUnavailable');
   for (const entry of ['component','contract','import','png','pixels','controller','src/internal/controller.js']) {
-    await assert.rejects(import('@c64displaykit/canvas/'+entry),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
+    await assert.rejects(import('@crtdisplaykit/canvas/'+entry),{code:'ERR_PACKAGE_PATH_NOT_EXPORTED'});
   }
   console.log('Installed component imports without DOM; internal package paths are closed');
 `],consumer).trim();
-const base=resolve(root,"Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1");
+const base=resolve(root,"Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1");
 const cases=JSON.parse(await readFile(resolve(base,"cases.json")));
 const fixtures=await Promise.all(cases.pngCases.map(async item=>({id:item.id,bytes:Array.from(await readFile(resolve(base,item.path)))})));
 function serverFor(library) {
@@ -50,12 +50,12 @@ function serverFor(library) {
         if(response.destroyed)return;
         body=Uint8Array.from(fixture.bytes);type="image/png";
       } else if(path === "/JavaScript/src/component.js") {
-        body=await readFile(resolve(library,library===resolve(root,"JavaScript")?"src/component.js":"dist/c64-display.js"));type="text/javascript";
+        body=await readFile(resolve(library,library===resolve(root,"JavaScript")?"src/component.js":"dist/crt-display.js"));type="text/javascript";
       } else if(path.startsWith("/JavaScript/src/internal/") || path === "/JavaScript/test/api.js") {
         body=await readFile(resolve(root,path.slice(1)));type="text/javascript";
       } else if(["/Verification/Browser/component.html","/Verification/Browser/component-checks.js",
-        "/Tests/C64DisplayKitTests/Resources/VICE/renderer-vectors.json","/Tests/C64DisplayKitTests/Resources/VICE/TestImages/strikeforce.png",
-        "/Tests/C64DisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png"].includes(path)) {
+        "/Tests/CRTDisplayKitTests/Resources/VICE/renderer-vectors.json","/Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce.png",
+        "/Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png"].includes(path)) {
         body=await readFile(resolve(root,path.slice(1)));type=path.endsWith(".html")?"text/html":path.endsWith(".json")?"application/json":path.endsWith(".png")?"image/png":"text/javascript";
       } else throw Error("unavailable");
       response.writeHead(200,{"Content-Type":type,"Cache-Control":"no-store"});response.end(body);
@@ -86,8 +86,8 @@ try {
             await page.goto(origin+"/Verification/Browser/component.html");
             const result=await page.evaluate(async({fixtures,origin,corsOrigin})=>{
               const api=await import("/JavaScript/test/api.js");
-              if(customElements.get("c64-display"))throw Error("Default entry registered component");
-              const preUpgrade=document.createElement("c64-display");
+              if(customElements.get("crt-display"))throw Error("Default entry registered component");
+              const preUpgrade=document.createElement("crt-display");
               preUpgrade.image={width:7,height:5,rgba:Uint8Array.from(Array.from({length:35},(_,i)=>{
                 const c=api.CANONICAL_PALETTE[(i*7)%16];return[c.r,c.g,c.b,255];
               }).flat())};
@@ -114,7 +114,7 @@ try {
       try {
         await conflict.goto(origins[0]+"/Verification/Browser/component.html");
         const code=await conflict.evaluate(async()=>{
-          customElements.define("c64-display",class extends HTMLElement {});
+          customElements.define("crt-display",class extends HTMLElement {});
           try {await import("/JavaScript/src/component.js");}catch(error){return error.domain+"/"+error.code;}
         });
         assert.equal(code,"component/registrationConflict");run.registrationConflict="passed";

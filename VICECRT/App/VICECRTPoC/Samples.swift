@@ -1,4 +1,4 @@
-import C64DisplayKit
+import CRTDisplayKit
 import Foundation
 
 /// Images bundled with the app: a normal-screen picture and multi-screen images that are rendered whole.
@@ -20,14 +20,14 @@ struct Sample: Identifiable {
     ]
 }
 
-extension C64VICESettings {
+extension VICESettings {
     /// The proof of concept's preset: VICE's defaults with contrast and saturation at 100%, for a VIC-II model.
-    static func proofOfConcept(model: C64VICEModel = .default) -> C64VICESettings {
-        C64VICESettings(contrast: 1000, saturation: 1000, model: model)
+    static func proofOfConcept(model: VICIIModel = .default) -> VICESettings {
+        VICESettings(contrast: 1000, saturation: 1000, model: model)
     }
 
     /// VICE's defaults for a VIC-II model.
-    static func viceDefaults(model: C64VICEModel = .default) -> C64VICESettings {
-        C64VICESettings(contrast: 1250, saturation: 1250, model: model)
+    static func viceDefaults(model: VICIIModel = .default) -> VICESettings {
+        VICESettings(contrast: 1250, saturation: 1250, model: model)
     }
 }

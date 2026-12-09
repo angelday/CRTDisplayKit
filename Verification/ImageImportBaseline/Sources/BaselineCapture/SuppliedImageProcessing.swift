@@ -12,7 +12,7 @@ import CoreImage
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
-import C64DisplayKit
+import CRTDisplayKit
 
 // MARK: - Canonical Indexed PNG Detection
 

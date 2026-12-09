@@ -1,6 +1,6 @@
 # Import Baselines And Frozen Data
 
-`Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1` stores project-owned synthetic inputs and reviewed observations from the original native analyzer and verification-only helper snapshot. It is test data, excluded from runtime packages.
+`Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1` stores project-owned synthetic inputs and reviewed observations from the original native analyzer and verification-only helper snapshot. It is test data, excluded from runtime packages.
 
 ## Files And Independence
 
@@ -41,7 +41,7 @@ Historical empty-image shortcuts, partial-alpha behavior, and phase collisions d
 Use [Testing](TESTING.md#import-baselines-and-cross-language-parity) for checks. The structural checker covers this format, not arbitrary JSON Schema. New observations require review and an updated fixture inventory. Capture candidates only outside the fixture tree:
 
 ```sh
-swift run --package-path Verification/ImageImportBaseline --scratch-path /tmp/c64displaykit-image-import-baseline image-import-baseline capture Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1 /tmp/c64displaykit-image-import-candidate.json
+swift run --package-path Verification/ImageImportBaseline --scratch-path /tmp/crtdisplaykit-image-import-baseline image-import-baseline capture Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1 /tmp/crtdisplaykit-image-import-candidate.json
 ```
 
 The current parity corpus compares public APIs, includes native-decoded pixels, and preserves solver ties/operation order. Replacing its inputs or `native-output.json` likewise requires an intentional reviewed baseline update.

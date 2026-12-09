@@ -1,8 +1,8 @@
-// Bundle and minify the component and its dependencies into dist/c64-display.js.
+// Bundle and minify the component and its dependencies into dist/crt-display.js.
 // Run with npm run build. Options:
 //   --outfile=/absolute/path.js  keeps build output elsewhere
 //   --format=esm|iife            esm (default) is the ES module; iife is a classic
-//                                script that registers <c64-display> when it runs
+//                                script that registers <crt-display> when it runs
 //
 // Every bundle starts with a banner. Its first line names the package version
 // and the commit it was built from, marked "modified" when the bundled sources
@@ -15,7 +15,7 @@ import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const options = {outfile: resolve(root, "dist/c64-display.js"), format: "esm"};
+const options = {outfile: resolve(root, "dist/crt-display.js"), format: "esm"};
 for (const argument of process.argv.slice(2)) {
   const [name, value] = argument.split(/=(.*)/s, 2);
   if (name === "--outfile" && value) {
@@ -42,8 +42,8 @@ await build({
   platform: "browser",
   target: "es2022",
   legalComments: "inline",
-  define: {__C64_DISPLAYKIT_VERSION__: JSON.stringify(version)},
-  banner: {js: `// C64DisplayKit ${version}${revisionNote()}\n${credits}`}
+  define: {__CRT_DISPLAYKIT_VERSION__: JSON.stringify(version)},
+  banner: {js: `// CRTDisplayKit ${version}${revisionNote()}\n${credits}`}
 });
 
 // " (abc1234)", " (abc1234, modified)", or nothing outside a git checkout.

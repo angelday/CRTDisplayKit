@@ -3,27 +3,27 @@
 import PackageDescription
 
 let package = Package(
-    name: "C64DisplayKit",
+    name: "CRTDisplayKit",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .library(name: "C64DisplayKit", targets: ["C64DisplayKit"]),
-        .executable(name: "c64displaykit", targets: ["C64DisplayKitCLI"])
+        .library(name: "CRTDisplayKit", targets: ["CRTDisplayKit"]),
+        .executable(name: "crtdisplaykit", targets: ["CRTDisplayKitCLI"])
     ],
     targets: [
         .target(
-            name: "C64DisplayKit",
-            resources: [.copy("Resources/C64VICEShaders.metal"), .copy("Resources/CRTGeomDeluxe.metal")]
+            name: "CRTDisplayKit",
+            resources: [.copy("Resources/VICEShaders.metal"), .copy("Resources/CRTGeomDeluxe.metal")]
         ),
         .executableTarget(
-            name: "C64DisplayKitCLI",
-            dependencies: ["C64DisplayKit"],
-            path: "Sources/C64DisplayKitCLI"
+            name: "CRTDisplayKitCLI",
+            dependencies: ["CRTDisplayKit"],
+            path: "Sources/CRTDisplayKitCLI"
         ),
         .testTarget(
-            name: "C64DisplayKitTests",
-            dependencies: ["C64DisplayKit"],
+            name: "CRTDisplayKitTests",
+            dependencies: ["CRTDisplayKit"],
             resources: [.copy("Resources")]
         )
     ],

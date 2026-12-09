@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="color-scheme" content="light dark">
+    <title>CRT View</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="settings.js" defer></script>
+    <script src="popup.js" defer></script>
+</head>
+<body>
+    <header>
+        <img src="icon-128.png" width="32" height="32" alt="">
+        <h1>CRT View</h1>
+    </header>
+    <p>Shows C64GFX artwork and C64 screenshots on CSDb, MobyGames, and Lemon64 on an emulated PAL CRT.</p>
+    <p id="page-status" role="status">Checking the current page…</p>
+
+    <div class="settings">
+        <label class="setting">
+            <span>Enable CRT filtering</span>
+            <input id="crt-filtering" type="checkbox" switch disabled>
+        </label>
+    </div>
+
+    <section class="try">
+        <h2>Try it on</h2>
+        <dl class="examples">
+            <dt>C64GFX</dt>
+            <dd><a href="https://c64gfx.com/image/9988419">Deus Ex Machina</a> by DeeKay, interlaced</dd>
+            <dd><a href="https://c64gfx.com/image/220094">The Mighty Hunter</a> by Talent</dd>
+            <dt>CSDb</dt>
+            <dd><a href="https://csdb.dk/release/?id=266297">Electrified</a> by The Sarge</dd>
+            <dt>MobyGames</dt>
+            <dd><a href="https://www.mobygames.com/game/12239/rod-land/screenshots/c64/157963/">Rod-land</a> loading screen</dd>
+            <dd><a href="https://www.mobygames.com/game/1618/commando/screenshots/c64/">Commando</a> screenshot gallery</dd>
+            <dt>Lemon64</dt>
+            <dd><a href="https://www.lemon64.com/game/skramble-anirog-software">Skramble</a> screenshot gallery</dd>
+        </dl>
+    </section>
+
+    <p class="footer">Part of CRTDisplayKit</p>
+</body>
+</html>

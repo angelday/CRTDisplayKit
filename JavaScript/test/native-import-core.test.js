@@ -65,8 +65,8 @@ test("geometry, layout, tags, and budgets fail before import work",()=>{
 });
 test("canonical constants and native strict assignment ties remain stable",()=>{
   assert.equal(api.CANONICAL_PALETTE.length,16);assert.equal(api.CANONICAL_COLOR_NAMES[15],"light gray");
-  const baseline=JSON.parse(readFileSync(new URL("../../Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/cases.json",import.meta.url)));
-  const frozen=JSON.parse(readFileSync(new URL("../../Tests/C64DisplayKitTests/Resources/ImageImportBaseline/v1/expected.json",import.meta.url)));
+  const baseline=JSON.parse(readFileSync(new URL("../../Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1/cases.json",import.meta.url)));
+  const frozen=JSON.parse(readFileSync(new URL("../../Tests/CRTDisplayKitTests/Resources/ImageImportBaseline/v1/expected.json",import.meta.url)));
   for(const c of baseline.assignmentTieCases)assert.deepEqual(hungarianAssignment(c.costs),frozen.assignmentTieCases.find(x=>x.id===c.id).assignment);
 });
 test("PNG declarations never replace decoded alpha validation",()=>{

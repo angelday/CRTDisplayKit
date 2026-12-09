@@ -1,6 +1,6 @@
 import AppKit
 import Observation
-import C64DisplayKit
+import CRTDisplayKit
 
 enum ViewMode: String, CaseIterable, Identifiable {
     case exact = "Exact frame"
@@ -11,12 +11,12 @@ enum ViewMode: String, CaseIterable, Identifiable {
 
 struct RenderKey: Equatable, Sendable {
     let sourceID: Int
-    let settings: C64VICESettings
+    let settings: VICESettings
 }
 
 struct RenderedFrame {
     let key: RenderKey
-    let image: C64RenderedImage
+    let image: CRTRenderedImage
     let cgImage: CGImage
     let duration: Duration
 }
@@ -52,16 +52,16 @@ struct PixelRect: Equatable, Sendable {
 
 struct PresentationKey: Equatable {
     let render: RenderKey
-    let view: C64VICEView
-    let aspectMode: C64VICEAspectMode
+    let view: VICEView
+    let aspectMode: VICEAspectMode
     let background: UInt8
     let viewport: PixelRect?
 }
 
 struct PresentedImage {
     let key: PresentationKey
-    let geometry: C64VICEPresentationGeometry
-    let image: C64RenderedImage
+    let geometry: VICEPresentationGeometry
+    let image: CRTRenderedImage
     let cgImage: CGImage
     let duration: Duration
 }
@@ -72,14 +72,14 @@ struct PresentedImage {
 @MainActor
 @Observable
 final class ViewerModel {
-    var settings = C64VICESettings.default { didSet { reconcile() } }
+    var settings = VICESettings.default { didSet { reconcile() } }
     /// The VIC-II model, a machine setting that the CRT presets keep.
-    var vicIIModel: C64VICEModel {
+    var vicIIModel: VICIIModel {
         get { settings.model }
         set { settings.model = newValue }
     }
     /// VICE's aspect mode, used in VICE view mode.
-    var aspectMode = C64VICEAspectMode.trueAspect { didSet { reconcile() } }
+    var aspectMode = VICEAspectMode.trueAspect { didSet { reconcile() } }
     var viceViewSize = VICEViewSize.double
     var viewMode = ViewMode.exact { didSet { reconcile() } }
     /// Device pixels per frame pixel in exact frame mode.
@@ -106,12 +106,12 @@ final class ViewerModel {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var stepsRunning = false
     @ObservationIgnored private var reportedFirstRender = false
-    @ObservationIgnored private var presentationView: C64VICEView?
+    @ObservationIgnored private var presentationView: VICEView?
     @ObservationIgnored private var resizeTask: Task<Void, Never>?
 
     /// The gray level around the image in VICE view mode.
     var background: UInt8 {
-        isFullScreen ? C64VICEPresentation.fullScreenBackground : C64VICEPresentation.windowBackground
+        isFullScreen ? VICEPresentation.fullScreenBackground : VICEPresentation.windowBackground
     }
 
     /// Loads the image named on the command line, once the window exists.
@@ -133,16 +133,16 @@ final class ViewerModel {
                 sourceID += 1
                 self.image = image
                 errorMessage = nil
-                let fitsScreen = C64VICERenderer.fitsVICEScreen(width: image.width, height: image.height)
+                let fitsScreen = VICERenderer.fitsVICEScreen(width: image.width, height: image.height)
                 if fitsScreen {
                     viewport = nil
                 } else {
-                    let screen = C64VICERenderer.normalScreenSize
+                    let screen = VICERenderer.normalScreenSize
                     viewport = PixelRect(x: 0, y: 0, width: min(screen.width, image.width),
                                          height: min(screen.height, image.height))
                 }
                 ProgressLog.write("loaded \(url.path) (\(image.width)x\(image.height), first row on raster line "
-                    + "\(C64VICERenderer.firstRasterLine(width: image.width, height: image.height))"
+                    + "\(VICERenderer.firstRasterLine(width: image.width, height: image.height))"
                     + "\(fitsScreen ? "" : ", multi-screen"))")
                 reconcile()
             } catch {
@@ -176,7 +176,7 @@ final class ViewerModel {
     }
 
     /// Records the VICE view's size. The first size applies at once; later ones are debounced.
-    func viewSizeChanged(_ view: C64VICEView) {
+    func viewSizeChanged(_ view: VICEView) {
         resizeTask?.cancel()
         guard presentationView != nil else {
             presentationView = view
@@ -217,7 +217,7 @@ final class ViewerModel {
 
     private enum Step {
         case render(RenderKey, C64IndexedImage)
-        case present(PresentationKey, C64RenderedImage)
+        case present(PresentationKey, CRTRenderedImage)
     }
 
     private func nextStep() -> Step? {
@@ -242,10 +242,10 @@ final class ViewerModel {
             switch step {
             case let .render(key, source):
                 let (image, duration) = await Task.detached(priority: .userInitiated) {
-                    var image: C64RenderedImage?
+                    var image: CRTRenderedImage?
                     let duration = ContinuousClock().measure {
                         // Imported images always have valid indices.
-                        image = try! C64VICERenderer().renderFrame(source, settings: key.settings)
+                        image = try! VICERenderer().renderFrame(.c64(source), settings: key.settings)
                     }
                     return (image!, duration)
                 }.value
@@ -257,16 +257,16 @@ final class ViewerModel {
                 }
             case let .present(key, frame):
                 let (image, texture, duration) = await Task.detached(priority: .userInitiated) {
-                    var image: C64RenderedImage?
+                    var image: CRTRenderedImage?
                     var texture = frame
                     let duration = ContinuousClock().measure {
                         if let viewport = key.viewport { texture = Self.crop(frame, viewport) }
-                        image = C64VICEPresentation.present(texture, in: key.view, aspectMode: key.aspectMode,
+                        image = VICEPresentation.present(texture, in: key.view, aspectMode: key.aspectMode,
                                                             background: key.background)
                     }
                     return (image!, (width: texture.width, height: texture.height), duration)
                 }.value
-                let geometry = C64VICEPresentationGeometry(textureWidth: texture.width, textureHeight: texture.height,
+                let geometry = VICEPresentationGeometry(textureWidth: texture.width, textureHeight: texture.height,
                                                            view: key.view, aspectMode: key.aspectMode)!
                 presentation = PresentedImage(key: key, geometry: geometry, image: image,
                                               cgImage: Self.cgImage(image, colorSpace), duration: duration)
@@ -277,7 +277,7 @@ final class ViewerModel {
     // MARK: Images
 
     /// The rendered output of a rectangle of frame pixels, two output pixels per frame pixel each way.
-    nonisolated private static func crop(_ image: C64RenderedImage, _ rect: PixelRect) -> C64RenderedImage {
+    nonisolated private static func crop(_ image: CRTRenderedImage, _ rect: PixelRect) -> CRTRenderedImage {
         let width = 2 * rect.width
         let height = 2 * rect.height
         var rgba = [UInt8]()
@@ -286,7 +286,7 @@ final class ViewerModel {
             let start = (y * image.width + 2 * rect.x) * 4
             rgba += image.rgba[start..<(start + width * 4)]
         }
-        return C64RenderedImage(width: width, height: height, rgba: rgba)
+        return CRTRenderedImage(width: width, height: height, rgba: rgba)
     }
 
     private static func colorSpace(of screen: NSScreen?) -> CGColorSpace {
@@ -294,7 +294,7 @@ final class ViewerModel {
         return CGColorSpaceCreateDeviceRGB()
     }
 
-    private static func cgImage(_ image: C64RenderedImage, _ space: CGColorSpace) -> CGImage {
+    private static func cgImage(_ image: CRTRenderedImage, _ space: CGColorSpace) -> CGImage {
         let provider = CGDataProvider(data: Data(image.rgba) as CFData)!
         return CGImage(width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 32,
                        bytesPerRow: image.width * 4, space: space,

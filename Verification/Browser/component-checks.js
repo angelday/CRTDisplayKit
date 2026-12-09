@@ -40,7 +40,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     return error;
   }
   function create(attributes={}) {
-    const element=document.createElement("c64-display");elements.push(element);
+    const element=document.createElement("crt-display");elements.push(element);
     for(const [name,value] of Object.entries(attributes))element.setAttribute(name,value);
     document.body.append(element);return element;
   }
@@ -50,10 +50,10 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
   URL.createObjectURL=blob=>{const url=makeURL(blob);activeURLs.add(url);return url;};
   URL.revokeObjectURL=url=>{activeURLs.delete(url);revokeURL(url);};
   try {
-    check(customElements.get("c64-display")===component.C64DisplayElement,"explicit component registration");
-    check(component.registerC64Display()===component.C64DisplayElement,"repeat registration returns same constructor");
+    check(customElements.get("crt-display")===component.CRTDisplayElement,"explicit component registration");
+    check(component.registerCRTDisplay()===component.CRTDisplayElement,"repeat registration returns same constructor");
     const second=await import("/JavaScript/src/component.js?second-copy");
-    check(second.C64DisplayElement===component.C64DisplayElement,"duplicate module copy reuses registered implementation");
+    check(second.CRTDisplayElement===component.CRTDisplayElement,"duplicate module copy reuses registered implementation");
     await preUpgrade.ready;elements.push(preUpgrade);
     expectFrame(preUpgrade,expected(accepted(raw()),{viceBrightness:61}),"pre-registration image/settings properties upgrade");
     check(!preUpgrade.shadowRoot.querySelector('[part="artwork"]'),"plain displays have no inspector trigger");
@@ -373,7 +373,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     check(decodes===decodedOnce&&detachable.canvas===stableCanvas,"reconnect reuses prepared PNG with same output element");
     expectFrame(detachable,expected(nativePNG.accept()),"reconnected output parity");
     // Source ownership works even if bytes are assigned while disconnected.
-    const owned=document.createElement("c64-display");elements.push(owned);const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
+    const owned=document.createElement("crt-display");elements.push(owned);const ownedBytes=bytes("canonical-indexed");owned.image=ownedBytes;ownedBytes.fill(0);
     const getterBytes=owned.image;getterBytes.fill(0);document.body.append(owned);await owned.ready;
     expectFrame(owned,expected(nativePNG.accept()),"disconnected assignment snapshots source and getter bytes");
     const phaseRaw=shift=>({width:8,height:4,rgba:Uint8Array.from(Array.from({length:32},(_,i)=>{
@@ -470,7 +470,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       check(adopted.canvas instanceof HTMLCanvasElement,"readoption restores parent realm");
     } finally {iframe.remove();}
     // The component's frames must equal the Swift renderer's pinned outputs, through URL loading and import.
-    const resources="/Tests/C64DisplayKitTests/Resources/";
+    const resources="/Tests/CRTDisplayKitTests/Resources/";
     const vectors=await (await fetch(resources+"VICE/renderer-vectors.json")).json();
     const vector=(image,output,model="8565",scale)=>vectors.outputs.find(v=>v.image===image&&v.output===output&&v.settings.model===model&&v.deviceScale===scale);
     const sha=async rgba=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",rgba))).map(value=>value.toString(16).padStart(2,"0")).join("");
@@ -494,7 +494,7 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
     }
     const strikeforceURL=resources+"VICE/TestImages/strikeforce.png";
     const strikeforce=(await api.preparePNG(await (await fetch(strikeforceURL)).blob())).accept();
-    const unrendered=document.createElement("c64-display");
+    const unrendered=document.createElement("crt-display");
     check(unrendered.frameSize===null&&unrendered.sourcePalette===null,"frameSize and sourcePalette are null before a frame is drawn");
     const vice=create({src:strikeforceURL});await vice.ready;
     check(vice.viceContrast===125&&vice.viceOddLineOffset===-12.5,"markup uses VICE's factory defaults");

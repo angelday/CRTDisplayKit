@@ -3,7 +3,7 @@ import {chromium,webkit} from "playwright";
 import {createVerificationServer} from "../serve.mjs";
 import {mkdir,writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
-const output=resolve(process.argv[2]??"/tmp/c64displaykit-browser-import-core");
+const output=resolve(process.argv[2]??"/tmp/crtdisplaykit-browser-import-core");
 await mkdir(output,{recursive:true});
 const server=createVerificationServer({onReport(){}});await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin=`http://127.0.0.1:${server.address().port}`, report={status:"running",engines:[]};

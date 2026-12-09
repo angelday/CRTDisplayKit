@@ -1,5 +1,5 @@
 import AppKit
-import C64DisplayKit
+import CRTDisplayKit
 import SwiftUI
 
 // metal-viewer [picture.png]: shows a C64 picture through VICE's PAL CRT, or as sharp pixels, and adjusts VICE's
@@ -49,15 +49,15 @@ struct ViewerView: View {
     let image: C64IndexedImage
 
     @State private var showsPixels = false
-    @State private var vice = C64VICESettings.default
-    @State private var output = C64DisplayOutput.presentation2x
+    @State private var vice = VICESettings.default
+    @State private var output = CRTDisplayOutput.presentation2x
 
-    private var renderer: C64Renderer { .vice(vice) }
+    private var renderer: CRTRenderer { .vice(vice) }
 
     var body: some View {
         // The view's size in points is the output size at one device pixel per point.
-        let size = (try? renderer.renderedSize(for: output, of: image))
-            ?? C64ImageSize(width: image.width, height: image.height)
+        let size = (try? renderer.renderedSize(for: output, of: .c64(image)))
+            ?? CRTImageSize(width: image.width, height: image.height)
         HStack(alignment: .top, spacing: 20) {
             Group {
                 if showsPixels {
@@ -77,7 +77,7 @@ struct ViewerView: View {
     /// The indices through the renderer's display palette, enlarged without smoothing.
     @ViewBuilder private var pixels: some View {
         if let pixels = try? image.pixels(palette: renderer.displayPalette),
-           let picture = try? C64NativeImageConversion.cgImage(from: pixels) {
+           let picture = try? pixels.cgImage() {
             Image(decorative: picture, scale: 1)
                 .resizable()
                 .interpolation(.none)
@@ -91,13 +91,13 @@ struct ViewerView: View {
                 Text("Pixels").tag(true)
             }
             Picker("Output", selection: $output) {
-                Text("2x").tag(C64DisplayOutput.presentation2x)
-                Text("3x").tag(C64DisplayOutput.presentation3x)
+                Text("2x").tag(CRTDisplayOutput.presentation2x)
+                Text("3x").tag(CRTDisplayOutput.presentation3x)
             }
             Picker("VIC-II", selection: $vice.model) {
-                ForEach(C64VICEModel.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(VICIIModel.allCases) { Text($0.rawValue).tag($0) }
             }
-            ForEach([C64VICESettings.Setting.brightness, .contrast, .saturation, .tint, .gamma, .blur,
+            ForEach([VICESettings.Setting.brightness, .contrast, .saturation, .tint, .gamma, .blur,
                      .scanlineShade]) { setting in
                 LabeledContent(setting.title) {
                     Slider(value: Binding(get: { Double(vice[setting]) },

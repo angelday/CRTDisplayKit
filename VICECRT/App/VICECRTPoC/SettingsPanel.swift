@@ -1,5 +1,5 @@
 import SwiftUI
-import C64DisplayKit
+import CRTDisplayKit
 
 /// VICE's VIC-II, CRT, and display settings with VICE's display format, presets, and the raw values.
 struct SettingsPanel: View {
@@ -11,14 +11,14 @@ struct SettingsPanel: View {
                 Text("CRT settings (VICII)").font(.headline)
                 VStack(alignment: .leading, spacing: 4) {
                     Picker("VIC-II model", selection: $model.vicIIModel) {
-                        ForEach(C64VICEModel.allCases) { Text($0.rawValue).tag($0) }
+                        ForEach(VICIIModel.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     Text(model.vicIIModel == .default ? "x64sc's default model." : "x64sc's default is the 8565.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(C64VICESettings.Setting.allCases) { setting in
+                ForEach(VICESettings.Setting.allCases) { setting in
                     SettingSlider(setting: setting, value: $model.settings[setting])
                     if setting == .oddLinePhase {
                         Text("No effect for this color model.")
@@ -53,7 +53,7 @@ struct SettingsPanel: View {
     private var rawValues: String {
         let settings = model.settings
         var lines = ["model".padding(toLength: 15, withPad: " ", startingAt: 0) + model.vicIIModel.rawValue]
-        lines += C64VICESettings.Setting.allCases.map { setting in
+        lines += VICESettings.Setting.allCases.map { setting in
             setting.rawValue.padding(toLength: 15, withPad: " ", startingAt: 0) + String(settings[setting])
         }
         lines.append("uOnlyDelayLine".padding(toLength: 15, withPad: " ", startingAt: 0)
@@ -68,13 +68,13 @@ struct SettingsPanel: View {
 /// VICE's display settings for VICE view mode. Only VICE's default filter, bicubic, and the off and true aspect
 /// modes are supported.
 private struct VICEViewSettings: View {
-    @Binding var aspectMode: C64VICEAspectMode
+    @Binding var aspectMode: VICEAspectMode
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("VICE view").font(.headline)
             Picker("Aspect", selection: $aspectMode) {
-                ForEach(C64VICEAspectMode.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(VICEAspectMode.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
             Text("Applies in VICE view mode, with VICE's bicubic filter. VICE's default aspect is true.")
@@ -86,7 +86,7 @@ private struct VICEViewSettings: View {
 }
 
 private struct SettingSlider: View {
-    let setting: C64VICESettings.Setting
+    let setting: VICESettings.Setting
     @Binding var value: Int
 
     var body: some View {

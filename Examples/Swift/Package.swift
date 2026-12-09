@@ -3,17 +3,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "C64DisplayKitExamples",
+    name: "CRTDisplayKitExamples",
     platforms: [.macOS(.v15)],
-    dependencies: [.package(path: "../..")],
+    dependencies: [.package(name: "CRTDisplayKit", path: "../..")],
     targets: [
         .executableTarget(
             name: "render-png",
-            dependencies: [.product(name: "C64DisplayKit", package: "c64displaykit")]
+            dependencies: [.product(name: "CRTDisplayKit", package: "CRTDisplayKit")]
         ),
         .executableTarget(
             name: "metal-viewer",
-            dependencies: [.product(name: "C64DisplayKit", package: "c64displaykit")]
+            dependencies: [.product(name: "CRTDisplayKit", package: "CRTDisplayKit")]
         )
     ],
     swiftLanguageModes: [.v5]

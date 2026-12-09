@@ -6,11 +6,11 @@ let package = Package(
     name: "NativePackageProbe",
     platforms: [.macOS(.v15)],
     products: [.executable(name: "native-package-probe", targets: ["NativePackageProbe"])],
-    dependencies: [.package(path: "../..")],
+    dependencies: [.package(name: "CRTDisplayKit", path: "../..")],
     targets: [
         .executableTarget(
             name: "NativePackageProbe",
-            dependencies: [.product(name: "C64DisplayKit", package: "c64displaykit")]
+            dependencies: [.product(name: "CRTDisplayKit", package: "CRTDisplayKit")]
         )
     ],
     swiftLanguageModes: [.v5]

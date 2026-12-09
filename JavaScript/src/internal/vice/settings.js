@@ -1,5 +1,5 @@
 // VICE settings in the units VICE's settings dialog shows, and their conversion
-// to VICE's resource integers (C64VICESettings, vicerc), which the renderer uses.
+// to VICE's resource integers (VICESettings, vicerc), which the renderer uses.
 
 // Each setting: its range in dialog units and the resource integer it maps to, raw = round(offset + value * scale).
 const RANGES = Object.freeze({

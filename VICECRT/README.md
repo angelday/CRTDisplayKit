@@ -1,18 +1,18 @@
 # VICE Renderer Proof Of Concept
 
-A SwiftUI macOS app that shows C64DisplayKit's [VICE renderer](../USAGE.md#vice-renderer) with VICE's CRT settings, for comparing it with VICE side by side. It builds against the root package's `C64DisplayKit` library.
+A SwiftUI macOS app that shows CRTDisplayKit's [VICE renderer](../USAGE.md#vice-renderer) with VICE's CRT settings, for comparing it with VICE side by side. It builds against the root package's `CRTDisplayKit` library.
 
 Open `App/VICECRTPoC.xcodeproj` in Xcode and run the `VICECRTPoC` scheme. The scheme builds the Release configuration so the sliders stay live, and it passes `Examples/129117.png` as the image to open; edit the scheme's arguments to start with another image. The app signs to run locally, needs no team, and is not sandboxed.
 
 To build without Xcode's window and start the app from Terminal in the repository root, so a relative path and the progress lines work there:
 
 ```sh
-xcodebuild -project VICECRT/App/VICECRTPoC.xcodeproj -scheme VICECRTPoC -configuration Release -derivedDataPath /tmp/c64displaykit-vicecrt-build/xcode build
-/tmp/c64displaykit-vicecrt-build/xcode/Build/Products/Release/VICECRTPoC.app/Contents/MacOS/VICECRTPoC Examples/129117.png
+xcodebuild -project VICECRT/App/VICECRTPoC.xcodeproj -scheme VICECRTPoC -configuration Release -derivedDataPath /tmp/crtdisplaykit-vicecrt-build/xcode build
+/tmp/crtdisplaykit-vicecrt-build/xcode/Build/Products/Release/VICECRTPoC.app/Contents/MacOS/VICECRTPoC Examples/129117.png
 ```
 
 - The Open PNG... toolbar button and Cmd-O open an image. A path argument is resolved against the current directory; arguments starting with `-` are ignored. Images render as they are, with no border added or removed.
-- The Samples toolbar menu opens a bundled image: the 320x200 Strikeforce example, which has no border, and the three multi-screen [test images](../Tests/C64DisplayKitTests/Resources/VICE/TestImages/README.md). The app bundles them from their files in the repository.
+- The Samples toolbar menu opens a bundled image: the 320x200 Strikeforce example, which has no border, and the three multi-screen [test images](../Tests/CRTDisplayKitTests/Resources/VICE/TestImages/README.md). The app bundles them from their files in the repository.
 - Exact frame shows the renderer's double-size output, 640x400 for a 320x200 image, at 1, 2, or 3 device pixels per frame pixel with nearest-neighbor sampling, in a scroll view.
 - VICE view shows the rendered frame as VICE's window does, with gray around the image, or black when the app window is in full screen. Its Size picker draws VICE's window centered at 2x, the size VICE's window opens with at double size, or at 3x, the soft output of a window enlarged to 3x, either smaller only when the space is smaller, or Fill, which uses all the space. For a multi-screen image, it presents a viewport the size of VICE's normal screen, cut from the whole render, that the trackpad, mouse wheel, or scroll bars move, starting at the top left; exact frame mode scrolls over the whole render. Window resizes apply after 150 ms; until then the previous presentation stays centered at its own size.
 - The settings panel has a VIC-II model picker with the 6569R1, 6569, and 8565, starting at the 8565.

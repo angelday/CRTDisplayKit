@@ -1,5 +1,5 @@
 import Foundation
-import C64DisplayKit
+import CRTDisplayKit
 
 func color(_ value: [String: Any]) -> C64RGBColor { .init(r: UInt8(value["r"] as! Int), g: UInt8(value["g"] as! Int), b: UInt8(value["b"] as! Int)) }
 func colors(_ input: [C64RGBColor]) -> [[String: Int]] { input.map { ["r": Int($0.r), "g": Int($0.g), "b": Int($0.b)] } }
@@ -9,7 +9,7 @@ func raster(_ value: [String: Any]) throws -> C64DecodedRGBAImage {
         rgba: (value["rgba"] as! [Int]).map(UInt8.init), colorSpace: value["colorSpace"] as? String == "deviceRGB" ? .deviceRGB : .sRGB,
         alphaMode: value["alphaMode"] as? String == "premultiplied" ? .premultiplied : .straight)
 }
-func limits(_ value: [String: Any]?) -> C64ImagePreparationLimits {
+func limits(_ value: [String: Any]?) -> CRTImageLimits {
     .init(maximumPixelCount: value?["maximumPixelCount"] as? Int ?? 16_777_216, maximumDimension: value?["maximumDimension"] as? Int ?? 16_384)
 }
 func metadata(_ bytes: [Int]?) throws -> C64PNGMetadata? { try bytes.map { try C64PNGMetadata.read(from: Data($0.map(UInt8.init))) } }

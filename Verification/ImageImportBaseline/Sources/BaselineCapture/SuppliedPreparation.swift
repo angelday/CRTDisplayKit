@@ -3,7 +3,7 @@
 import Foundation
 import AppKit
 import CoreImage
-import C64DisplayKit
+import CRTDisplayKit
 nonisolated private func c64Tuple(_ color: C64RGBColor) -> (r: UInt8, g: UInt8, b: UInt8) {
     (r: color.r, g: color.g, b: color.b)
 }

@@ -1,4 +1,4 @@
-// Renders indexed images the way VICE shows them, as C64VICERenderer does:
+// Renders indexed images the way VICE shows them, as VICERenderer does:
 // VICE's double-size CRT frame, presented in VICE's window at 2x or 3x, at
 // one or more device pixels per point.
 import { validateOutput } from "../contract.js";
