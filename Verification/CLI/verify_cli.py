@@ -298,8 +298,8 @@ def main():
     # A picture in its own colors keeps its pixel aspect at 2x and 3x, through either renderer: the width is the
     # frame's times the aspect, rounded up. C64 art keeps the C64's aspect and rejects the option.
     for renderer in ("vice", "crt-geom-deluxe"):
-        for aspect, sizes in (("snes", ((39, 2), (59, 3))), ("c64", ((32, 2), (48, 3))), ("0.5", ((17, 2), (26, 3))),
-                              ("square", ((34, 2), (51, 3)))):
+        for aspect, sizes in (("snes", ((39, 2), (59, 3))), ("neo-geo", ((35, 2), (53, 3))), ("c64", ((32, 2), (48, 3))),
+                              ("0.5", ((17, 2), (26, 3))), ("square", ((34, 2), (51, 3)))):
             for scale, size in zip((2, 3), sizes):
                 output = work / f"many-{renderer}-{aspect}-{scale}x.png"
                 printed = invoke(["--render", f"{scale}x", "--renderer", renderer, "--pixel-aspect", aspect, many,

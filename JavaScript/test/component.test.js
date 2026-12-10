@@ -54,7 +54,7 @@ test("the renderer attribute chooses VICE, CRT-Geom Deluxe, or the picture's def
 });
 test("the pixel aspect attribute takes a preset's name or a number from 0.25 through 4",()=>{
   assert.equal(parseAttribute("pixel-aspect",null),"square");
-  for(const value of ["square","c64","amiga-pal","amiga-ntsc","snes","mega-drive","vga"])assert.equal(parseAttribute("pixel-aspect",value),value);
+  for(const value of ["square","c64","amiga-pal","amiga-ntsc","snes","mega-drive","neo-geo","vga"])assert.equal(parseAttribute("pixel-aspect",value),value);
   assert.equal(parseAttribute("pixel-aspect"," 1.25 "),1.25);assert.equal(parseAttribute("pixel-aspect","0.25"),0.25);assert.equal(parseAttribute("pixel-aspect","4"),4);
   for(const value of ["","pal","SNES","0.2","4.5","Infinity","-1","8/7"]){
     assert.throws(()=>parseAttribute("pixel-aspect",value),e=>e.code==="invalidAttribute"&&e.details.attribute==="pixel-aspect");

@@ -15,6 +15,7 @@ final class PictureInputTests: XCTestCase {
         XCTAssertEqual(CRTPixelAspect.snes.value, Float(8.0 / 7.0))
         XCTAssertEqual(CRTPixelAspect.amigaNTSC.value, Float(6.0 / 7.0))
         XCTAssertEqual(CRTPixelAspect.megaDrive.value, Float(32.0 / 35.0))
+        XCTAssertEqual(CRTPixelAspect.neoGeo.value, Float(45.0 / 44.0))
         XCTAssertEqual(CRTPixelAspect.vga.value, Float(5.0 / 6.0))
         XCTAssertEqual(CRTPixelAspect.amigaPAL.value, Float(7.375 / 7.09379))
         XCTAssertEqual(Set(CRTPixelAspect.presets.map(\.name)).count, CRTPixelAspect.presets.count)

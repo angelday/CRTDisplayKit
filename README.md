@@ -86,7 +86,20 @@ The web component, unlike the native library, owns its presentation, playback, a
 
 ## Input And Output
 
-`CRTPicture` is either C64 art, as C64 color indices, or RGB pixels with a pixel aspect. C64 art has at most sixteen visible colors, binary transparency, and C64 colors, each within CIEDE2000 22 of the C64 color it maps to; anything else, or anything given as RGB, is RGB. RGB pixels carry the aspect of the machine that drew them: square by default, presets for the C64, Amiga, SNES, Mega Drive, and VGA, or any width-over-height ratio from 0.25 to 4. C64 art always uses VICE's PAL aspect.
+`CRTPicture` is either C64 art, as C64 color indices, or RGB pixels with a pixel aspect. C64 art has at most sixteen visible colors, binary transparency, and C64 colors, each within CIEDE2000 22 of the C64 color it maps to; anything else, or anything given as RGB, is RGB. RGB pixels carry the aspect of the machine that drew them, as a pixel's width over its height: square by default, a preset, or any ratio from 0.25 to 4. C64 art always uses VICE's PAL aspect.
+
+| Preset | Machine and mode | Pixel aspect | A typical picture at 2x |
+|---|---|---|---|
+| `square` | Square pixels, the default | 1 | 320x200 → 640x400 |
+| `c64` | Commodore 64 on PAL, which C64 art always uses | 0.9365 | 320x200 → 600x400 |
+| `amiga-pal` | Amiga low resolution on PAL | 1.0396 | 320x256 → 666x512 |
+| `amiga-ntsc` | Amiga low resolution on NTSC | 6/7, 0.8571 | 320x200 → 549x400 |
+| `snes` | Super NES, and the Mega Drive's 256-pixel mode | 8/7, 1.1429 | 256x224 → 586x448 |
+| `mega-drive` | Mega Drive's 320-pixel mode | 32/35, 0.9143 | 320x224 → 586x448 |
+| `neo-geo` | Neo Geo | 45/44, 1.0227 | 320x224 → 655x448 |
+| `vga` | VGA's 320x200 mode on a 4:3 monitor | 5/6, 0.8333 | 320x200 → 534x400 |
+
+The command-line tool takes these names with `--pixel-aspect`, the web component with `pixel-aspect`, and Swift as `CRTPixelAspect` presets. A machine's preset is BT.601's square-pixel rate, 7.375 MHz for PAL and 6 3/22 MHz for NTSC, divided by its pixel clock. A mode with twice as many pixels per line, such as Amiga high resolution, has half the low-resolution aspect; give it as a number.
 
 C64 import keeps the source dimensions and accepts at most sixteen visible colors with binary transparency. Partial alpha and fully clear images fail. Import performs no quantization or resizing. Canonical RGB identities take priority, followed by exact [verified palette recognition](docs/KNOWN_PALETTES.md), then a perceptual one-to-one proposal. Callers can edit the mapping before acceptance.
 
@@ -125,6 +138,6 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/CRTDisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its artwork and links to the original CSDB releases. CRT View displays artwork from the sites it supports and does not redistribute it; its own notices are in [its NOTICE](SafariExtension/NOTICE.md).
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/CRTDisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its game screenshots to their copyright holders, and the project license does not cover the page's artwork. CRT View displays artwork from the sites it supports and does not redistribute it; its own notices are in [its NOTICE](SafariExtension/NOTICE.md).
 
 The CRT-Geom Deluxe renderer, in Metal and on the CPU, adapts the GPL-2.0-or-later shaders by cgwg, Themaister, and DOLLS from MAME 0.289 and reproduces the two-pixel pattern of MAME's CC0 default aperture mask. [Upstream CRT-Geom shaders](https://github.com/mamedev/mame/tree/mame0289/src/osd/modules/render/bgfx/shaders/chains/crt-geom) · [MAME artwork license](https://github.com/mamedev/mame/blob/mame0289/artwork/LICENSE)

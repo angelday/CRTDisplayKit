@@ -15,6 +15,7 @@ export const PIXEL_ASPECT_PRESETS = Object.freeze({
   "amiga-ntsc": f(6 / 7),
   snes: f(8 / 7),
   "mega-drive": f(32 / 35),
+  "neo-geo": f(45 / 44),
   vga: f(5 / 6),
 });
 

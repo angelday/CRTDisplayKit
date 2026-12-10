@@ -33,6 +33,11 @@
       box-shadow: 0 0 0 2px #e8f1fa;
     }
 
+    p,
+    li {
+      max-width: 50rem;
+    }
+
     .example-layout {
       display: grid;
       grid-template-columns: minmax(0, 900px) minmax(0, 1fr);
@@ -42,6 +47,15 @@
 
     .example-layout>div {
       min-width: 0;
+    }
+
+    .example-images crt-display {
+      display: block;
+      width: fit-content;
+    }
+
+    .example-images crt-display+crt-display {
+      margin-top: 1rem;
     }
 
     .example-code pre:first-child {
@@ -63,19 +77,29 @@
 
     img {
       image-rendering: pixelated;
+      vertical-align: top;
     }
 
-    #display-controls label {
+    .controls label {
       display: grid;
-      grid-template-columns: 1rem 6rem minmax(0, 12rem);
+      grid-template-columns: 1rem 7rem minmax(0, 12rem);
       align-items: center;
       gap: 0.5rem;
       margin: 0.75rem 0;
     }
 
-    #display-controls input {
+    #deluxe-controls label {
+      grid-template-columns: 8.5rem minmax(0, 12rem);
+    }
+
+    .controls input[type="range"] {
       width: 100%;
       min-width: 0;
+      margin: 0;
+    }
+
+    .controls input[type="checkbox"] {
+      justify-self: start;
       margin: 0;
     }
 
@@ -95,8 +119,9 @@
       max-width: none;
     }
 
-    #palette-comparison img {
-      vertical-align: top;
+    footer {
+      margin-top: 3rem;
+      color: #555;
     }
   </style>
 </head>
@@ -104,18 +129,19 @@
 <body>
   <h1>CRTDisplayKit</h1>
 
-  <p>CRTDisplayKit solves two problems:</p>
-  <ol>
-    <li>It normalizes C64 screenshots and artwork by mapping their RGB colors to the C64's 16 color indices.
-      This gives each color its C64 identity: index 2 is red, index 3 is cyan, and so on.
-      The RGB image itself does not record these identities.</li>
-    <li>It renders still images and laced artwork using the PAL CRT emulation of <a href="https://vice-emu.sourceforge.io/">VICE</a>
-      to approximate the look of C64 graphics on a CRT monitor, with corrected pixel proportions.
-      It also handles laced playback automatically.</li>
-  </ol>
-  <p>This page shows its web component, <code>&lt;crt-display&gt;</code>: one self-contained JavaScript module with no
-    runtime dependencies. The same renderer is available to Mac apps as a Swift package with Metal rendering, and as a
-    command-line tool.</p>
+  <p>CRTDisplayKit puts pixel art on an emulated CRT. It has two renderers, and picks one for each picture:</p>
+  <ul>
+    <li><strong>VICE</strong>, the PAL CRT emulation of <a href="https://vice-emu.sourceforge.io/">VICE</a> 3.10, for C64
+      art. A picture in the C64's sixteen colors is mapped to the C64's color indices, so each color gets its C64 identity:
+      index 2 is red, index 3 is cyan, and so on. VICE then shows the indices as a PAL C64 sends them to a CRT, with the
+      C64's pixel proportions, and plays laced artwork.</li>
+    <li><strong>CRT-Geom Deluxe</strong>, the shader preset of <a href="https://www.mamedev.org/">MAME</a> 0.289, for any
+      other picture. A screenshot of an arcade game or another console keeps its own colors and is drawn on a curved
+      shadow-mask tube, with the pixel shape of the machine it came from.</li>
+  </ul>
+  <p>Either renderer can draw both kinds of picture. This page shows CRTDisplayKit's web component,
+    <code>&lt;crt-display&gt;</code>: one self-contained JavaScript module with no runtime dependencies. The same renderers
+    are available to Mac apps as a Swift package with Metal rendering, and as a command-line tool.</p>
 
   <h2>How to use</h2>
   <p>Place <code>crt-display.js</code> beside your page, import it, and add a <code>&lt;crt-display&gt;</code> element.
@@ -123,10 +149,12 @@
     property, and event.</p>
 
   <section>
-    <h2>1. Single image</h2>
+    <h2>1. C64 art</h2>
+    <p>A C64 picture renders through VICE. <code>2x</code> is VICE's window at double size, and <code>3x</code>, the
+      default, enlarges it with VICE's bicubic filter.</p>
     <section>
       <h3>Input RGB</h3>
-      <img src="129117.png" width="320" height="200">
+      <img src="129117.png" width="320" height="200" alt="C64 artwork">
     </section>
     <section>
       <h3>Output</h3>
@@ -161,14 +189,15 @@
   </section>
 
   <section>
-    <h2>2. Laced playback</h2>
-    <p>The component runs its own display loop, alternating the two phases on a 20 ms schedule by default. This matches
-      the nominal 50 Hz refresh rate of a PAL C64: a complete A/B cycle takes 40 ms (25 Hz). Actual visible timing depends on
-      the browser and your display's refresh rate.</p>
+    <h2>2. Laced C64 art</h2>
+    <p>Laced artwork alternates two images to show colors the C64 cannot draw in one. The component runs its own display
+      loop, alternating the two phases on a 20 ms schedule by default. This matches the nominal 50 Hz refresh rate of a PAL
+      C64: a complete A/B cycle takes 40 ms (25 Hz). Actual visible timing depends on the browser and your display's
+      refresh rate.</p>
     <section>
       <h3>Input RGB</h3>
-      <img src="vice-screen-2026080314334376.png" width="384" height="272">
-      <img src="vice-screen-2026080314331378.png" width="384" height="272">
+      <img src="vice-screen-2026080314334376.png" width="384" height="272" alt="Laced C64 artwork, phase A">
+      <img src="vice-screen-2026080314331378.png" width="384" height="272" alt="Laced C64 artwork, phase B">
     </section>
     <section>
       <h3>Output</h3>
@@ -220,14 +249,16 @@
   </section>
 
   <section>
-    <h2>3. Picture controls</h2>
+    <h2>3. VICE picture controls</h2>
+    <p>VICE's settings are attributes and properties with a <code>vice-</code> prefix, in the units of VICE's settings
+      dialog, so you can copy values from VICE.</p>
     <section>
       <h3>Input RGB</h3>
-      <img src="129117.png" width="320" height="200">
+      <img src="129117.png" width="320" height="200" alt="C64 artwork">
     </section>
     <section id="controls-demo">
       <h3>Output</h3>
-      <form id="display-controls">
+      <form id="display-controls" class="controls">
         <label>
           <svg width="16" height="16" aria-hidden="true">
             <use href="monitor-controls.svg#color"></use>
@@ -274,11 +305,152 @@
     </section>
   </section>
 
+  <section>
+    <h2>4. Arcade screenshots</h2>
+    <p>A picture with more than sixteen colors, or with colors a C64 cannot show, keeps its own colors and renders through
+      CRT-Geom Deluxe. <code>pixel-aspect</code> names the machine, so the picture keeps the shape of its pixels: the Neo
+      Geo's are 45/44 as wide as they are tall. These use <code>2x</code> to fit the page.</p>
+    <section>
+      <h3>Input RGB</h3>
+      <img src="metal-slug-title.png" width="320" height="224" alt="Metal Slug title screen">
+      <img src="metal-slug-tank.png" width="320" height="224" alt="Metal Slug, the player beside the Metal Slug tank">
+      <img src="metal-slug-boat.png" width="320" height="224" alt="Metal Slug, the player fighting on a boat">
+    </section>
+    <section>
+      <h3>Output</h3>
+      <div class="example-layout">
+        <div class="example-images">
+          <crt-display id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" output="2x"></crt-display>
+          <crt-display id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" output="2x"></crt-display>
+          <crt-display id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" output="2x"></crt-display>
+        </div>
+        <div class="example-code">
+          <pre><code>&lt;crt-display
+  src="metal-slug-title.png"
+  <mark>pixel-aspect="neo-geo"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;crt-display
+  src="metal-slug-tank.png"
+  <mark>pixel-aspect="neo-geo"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;crt-display
+  src="metal-slug-boat.png"
+  <mark>pixel-aspect="neo-geo"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;script type="module"&gt;
+  import "./crt-display.js";
+&lt;/script&gt;</code></pre>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section>
+    <h2>5. Console screenshots</h2>
+    <p>The SNES draws its 256 columns with a 5.37 MHz pixel clock, which makes its pixels 8/7 as wide as they are tall.
+      The presets are <code>snes</code>, <code>mega-drive</code>, <code>neo-geo</code>, <code>amiga-pal</code>,
+      <code>amiga-ntsc</code>, <code>vga</code>, <code>c64</code>, and <code>square</code>, the default; a number from
+      0.25 to 4 gives any other shape, as width over height.</p>
+    <section>
+      <h3>Input RGB</h3>
+      <img src="zelda-title.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past title screen">
+      <img src="zelda-dungeon.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link in the castle dungeon">
+    </section>
+    <section>
+      <h3>Output</h3>
+      <div class="example-layout">
+        <div class="example-images">
+          <crt-display id="zelda-title" src="zelda-title.png" pixel-aspect="snes"></crt-display>
+          <crt-display id="zelda-dungeon" src="zelda-dungeon.png" pixel-aspect="snes"></crt-display>
+        </div>
+        <div class="example-code">
+          <pre><code>&lt;crt-display
+  src="zelda-title.png"
+  <mark>pixel-aspect="snes"</mark>&gt;
+&lt;/crt-display&gt;
+&lt;crt-display
+  src="zelda-dungeon.png"
+  <mark>pixel-aspect="snes"</mark>&gt;
+&lt;/crt-display&gt;
+&lt;script type="module"&gt;
+  import "./crt-display.js";
+&lt;/script&gt;</code></pre>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section>
+    <h2>6. CRT-Geom Deluxe controls</h2>
+    <p>Each of the preset's MAME sliders is an attribute and a property with a <code>crt-geom-deluxe-</code> prefix, in
+      MAME's units. Turn off curvature for a flat tube. Either renderer draws any picture: choose VICE to see the screenshot
+      as VICE's PAL CRT shows it. CRT-Geom Deluxe's settings apply while it draws.</p>
+    <section>
+      <h3>Input RGB</h3>
+      <img src="zelda-bridge.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link fighting on a bridge">
+    </section>
+    <section id="deluxe-demo">
+      <h3>Output</h3>
+      <form id="deluxe-controls" class="controls">
+        <label>
+          <span>Curvature</span>
+          <input name="crtGeomDeluxeCurvature" type="checkbox" checked>
+        </label>
+        <label>
+          <span>Shadow mask</span>
+          <input name="crtGeomDeluxeMaskStrength" type="range" min="0" max="1" step="0.05" value="0.4">
+        </label>
+        <label>
+          <span>Spot size</span>
+          <input name="crtGeomDeluxeSpotSize" type="range" min="0.1" max="0.5" step="0.01" value="0.3">
+        </label>
+        <label>
+          <span>Halation</span>
+          <input name="crtGeomDeluxeHalation" type="range" min="0" max="0.3" step="0.01" value="0.1">
+        </label>
+        <label>
+          <span>Renderer</span>
+          <select name="renderer">
+            <option value="crt-geom-deluxe" selected>CRT-Geom Deluxe</option>
+            <option value="vice">VICE</option>
+          </select>
+        </label>
+        <button type="reset">Reset</button>
+      </form>
+      <div class="example-layout">
+        <div class="example-images">
+          <crt-display id="deluxe" src="zelda-bridge.png" pixel-aspect="snes"></crt-display>
+        </div>
+        <div class="example-code">
+          <pre><code id="deluxe-code"></code></pre>
+        </div>
+      </div>
+      <script type="module" id="deluxe-script">
+        import "../JavaScript/dist/crt-display.js";
+
+        const form = document.querySelector("#deluxe-controls");
+        const image = document.querySelector("#deluxe");
+        form.addEventListener("input", ({target}) => {
+          image[target.name] = target.type === "checkbox" ? target.checked
+            : target.type === "range" ? target.valueAsNumber : target.value;
+        });
+        form.addEventListener("reset", () => {
+          image.renderer = "auto";
+          image.settings = {};
+        });
+      </script>
+    </section>
+  </section>
+
   <section id="palette-comparison">
-    <h2>Palette normalization</h2>
-    <p>CRTDisplayKit recognizes known palettes exactly and maps other palettes automatically by color similarity.
-      The output column shows the normalized images at 2x with CRT effects and corrected pixel proportions.
-      The swatches beneath the images show the input and normalized palettes.</p>
+    <h2>C64 palette normalization</h2>
+    <p>C64 screenshots come in many palettes, depending on the emulator that took them. CRTDisplayKit recognizes known
+      palettes exactly and maps other palettes automatically by color similarity. The output column shows the normalized
+      images at 2x through VICE, with corrected pixel proportions. The swatches beneath the images show the input and
+      normalized palettes.</p>
     <div class="table-scroll">
       <table>
         <thead>
@@ -292,56 +464,56 @@
           <tr>
             <th scope="row">Myth: History in the Making</th>
             <td>
-              <img src="myth.png" width="640" height="400">
-              <p><img src="palettes/myth-input.png" width="480" height="40"></p>
+              <img src="myth.png" width="640" height="400" alt="Myth: History in the Making, input">
+              <p><img src="palettes/myth-input.png" width="480" height="40" alt="Input palette"></p>
             </td>
             <td>
               <crt-display src="myth.png" output="2x"></crt-display>
-              <p><img src="palettes/myth-normalized.png" width="480" height="40"></p>
+              <p><img src="palettes/myth-normalized.png" width="480" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
           <tr>
             <th scope="row">Mayhem in Monsterland</th>
             <td>
-              <img src="mayhem-in-monsterland.png" width="640" height="400">
-              <p><img src="palettes/mayhem-in-monsterland-input.png" width="520" height="40"></p>
+              <img src="mayhem-in-monsterland.png" width="640" height="400" alt="Mayhem in Monsterland, input">
+              <p><img src="palettes/mayhem-in-monsterland-input.png" width="520" height="40" alt="Input palette"></p>
             </td>
             <td>
               <crt-display src="mayhem-in-monsterland.png" output="2x"></crt-display>
-              <p><img src="palettes/mayhem-in-monsterland-normalized.png" width="520" height="40"></p>
+              <p><img src="palettes/mayhem-in-monsterland-normalized.png" width="520" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
           <tr>
             <th scope="row">Iron Lord</th>
             <td>
-              <img src="iron-lord.png" width="640" height="400">
-              <p><img src="palettes/iron-lord-input.png" width="640" height="40"></p>
+              <img src="iron-lord.png" width="640" height="400" alt="Iron Lord, input">
+              <p><img src="palettes/iron-lord-input.png" width="640" height="40" alt="Input palette"></p>
             </td>
             <td>
               <crt-display src="iron-lord.png" output="2x"></crt-display>
-              <p><img src="palettes/iron-lord-normalized.png" width="640" height="40"></p>
+              <p><img src="palettes/iron-lord-normalized.png" width="640" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
           <tr>
             <th scope="row">Hawkeye</th>
             <td>
-              <img src="hawkeye.png" width="640" height="400">
-              <p><img src="palettes/hawkeye-input.png" width="600" height="40"></p>
+              <img src="hawkeye.png" width="640" height="400" alt="Hawkeye, input">
+              <p><img src="palettes/hawkeye-input.png" width="600" height="40" alt="Input palette"></p>
             </td>
             <td>
               <crt-display src="hawkeye.png" output="2x"></crt-display>
-              <p><img src="palettes/hawkeye-normalized.png" width="600" height="40"></p>
+              <p><img src="palettes/hawkeye-normalized.png" width="600" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
           <tr>
             <th scope="row">Deadlock</th>
             <td>
-              <img src="deadlock.png" width="640" height="400">
-              <p><img src="palettes/deadlock-input.png" width="640" height="40"></p>
+              <img src="deadlock.png" width="640" height="400" alt="Deadlock, input">
+              <p><img src="palettes/deadlock-input.png" width="640" height="40" alt="Input palette"></p>
             </td>
             <td>
               <crt-display src="deadlock.png" output="2x"></crt-display>
-              <p><img src="palettes/deadlock-normalized.png" width="640" height="40"></p>
+              <p><img src="palettes/deadlock-normalized.png" width="640" height="40" alt="Normalized palette"></p>
             </td>
           </tr>
         </tbody>
@@ -353,20 +525,30 @@
   </section>
 
   <script>
+    // Shows each interactive example's form, element, and script as code beside it.
     const trimIndent = text => {
       const indent = text.match(/\n([ \t]*)\S/)?.[1] ?? "";
       return text.replaceAll("\n" + indent, "\n").trim();
     };
-    document.querySelector("#controls-code").textContent =
-      '<form id="display-controls">\n' +
-      trimIndent(document.querySelector("#display-controls").innerHTML).split("\n").map(line => "  " + line).join("\n") +
-      '\n</form>\n' + document.querySelector("#adjustable").outerHTML +
-      '\n<script type="module">\n' +
-      trimIndent(document.querySelector("#controls-script").textContent).replace("../JavaScript/dist/crt-display.js", "./crt-display.js") + '\n<\/script>';
+    for (const [code, form, element, script] of [
+      ["#controls-code", "#display-controls", "#adjustable", "#controls-script"],
+      ["#deluxe-code", "#deluxe-controls", "#deluxe", "#deluxe-script"]
+    ]) {
+      const controls = document.querySelector(form);
+      document.querySelector(code).textContent =
+        `<form id="${controls.id}">\n` +
+        trimIndent(controls.innerHTML).split("\n").map(line => "  " + line).join("\n") +
+        "\n</form>\n" + document.querySelector(element).outerHTML +
+        '\n<script type="module">\n' +
+        trimIndent(document.querySelector(script).textContent).replace("../JavaScript/dist/crt-display.js", "./crt-display.js") + "\n<\/script>";
+    }
   </script>
   <footer>
-    <p>CRTDisplayKit by <a href="https://jozsefschaffer.com">József Schaffer</a></p>
-    <p>CRT emulation reproduces <a href="https://vice-emu.sourceforge.io/">VICE</a> 3.10</p>
+    <p>CRTDisplayKit by <a href="https://jozsefschaffer.com">József Schaffer</a>. Its renderers reproduce the PAL CRT
+      emulation of <a href="https://vice-emu.sourceforge.io/">VICE</a> 3.10 and adapt the CRT-Geom Deluxe shaders by cgwg,
+      Themaister, and DOLLS from <a href="https://www.mamedev.org/">MAME</a> 0.289.</p>
+    <p>Metal Slug: Super Vehicle-001 © 1996 Nazca Corporation. The Legend of Zelda: A Link to the Past © 1991, 1992
+      Nintendo. Screenshots from <a href="https://www.mobygames.com/">MobyGames</a>.</p>
   </footer>
 </body>
 

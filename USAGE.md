@@ -23,17 +23,18 @@ A `CRTPicture` is what the renderers draw: `.c64(C64IndexedImage)`, C64 art as c
 
 `CRTPixelAspect` is a picture's pixel width over its height, from 0.25 to 4; `CRTPixelAspect(_:)` returns nil outside that range. C64 art always uses `.c64PAL`, VICE's 0.93650794. RGB pictures default to `.square`, and the presets give the shape of other machines' pixels in their usual modes, from the machine's pixel clock and BT.601's square-pixel rates of 7.375 MHz for PAL and 6 3/22 MHz for NTSC:
 
-| Preset | CLI name | Aspect |
-|---|---|---|
-| `.square` | `square` | 1 |
-| `.c64PAL` | `c64` | 0.93650794 |
-| `.amigaPAL` | `amiga-pal` | 7.375 / 7.09379, about 1.0396 |
-| `.amigaNTSC` | `amiga-ntsc` | 6/7 |
-| `.snes` | `snes` | 8/7 |
-| `.megaDrive` | `mega-drive` | 32/35 |
-| `.vga` | `vga` | 5/6, 320x200 on a 4:3 screen |
+| Preset | CLI and web name | Machine and mode | Aspect |
+|---|---|---|---|
+| `.square` | `square` | Square pixels, the default | 1 |
+| `.c64PAL` | `c64` | Commodore 64 on PAL, which C64 art always uses | 0.93650794, VICE's |
+| `.amigaPAL` | `amiga-pal` | Amiga low resolution, 320 pixels wide, on PAL | 7.375 / 7.09379, about 1.0396 |
+| `.amigaNTSC` | `amiga-ntsc` | Amiga low resolution, 320 pixels wide, on NTSC | 6/7, against the 7.15909 MHz pixel clock |
+| `.snes` | `snes` | Super NES, 256 pixels wide, and the Mega Drive's 256-pixel mode | 8/7, against the 5.36932 MHz pixel clock |
+| `.megaDrive` | `mega-drive` | Mega Drive, 320 pixels wide | 32/35, against the 6.71165 MHz pixel clock |
+| `.neoGeo` | `neo-geo` | Neo Geo, 320 pixels wide | 45/44, against the 6 MHz pixel clock |
+| `.vga` | `vga` | VGA's 320x200 mode | 5/6, 320x200 on a 4:3 screen |
 
-`CRTPixelAspect.presets` lists them with their CLI names. `CRTImageLimits` bounds decoding: 16,777,216 pixels and 16,384 per dimension by default.
+`CRTPixelAspect.presets` lists them with their CLI names, which the web component's `pixel-aspect` attribute also takes. A mode with twice as many pixels per line, such as Amiga high resolution, has half the low-resolution aspect; pass it as a number, as in `CRTPixelAspect(CRTPixelAspect.amigaPAL.value / 2)`. `CRTImageLimits` bounds decoding: 16,777,216 pixels and 16,384 per dimension by default.
 
 ## C64 Import
 

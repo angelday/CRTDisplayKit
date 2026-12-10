@@ -39,12 +39,14 @@ public struct CRTPixelAspect: Hashable, Sendable {
     public static let snes = CRTPixelAspect(exactly: Float(8.0 / 7.0))
     /// Mega Drive, 320 pixels wide, on NTSC: 32/35, against the 6.71165 MHz pixel clock.
     public static let megaDrive = CRTPixelAspect(exactly: Float(32.0 / 35.0))
+    /// Neo Geo, 320 pixels wide, on its 60 Hz monitor: 45/44, against the 6 MHz pixel clock.
+    public static let neoGeo = CRTPixelAspect(exactly: Float(45.0 / 44.0))
     /// VGA's 320x200 mode on a 4:3 monitor: 5/6.
     public static let vga = CRTPixelAspect(exactly: Float(5.0 / 6.0))
 
     /// The presets by the names the command-line tool takes.
     public static let presets: [(name: String, aspect: CRTPixelAspect)] = [
         ("square", .square), ("c64", .c64PAL), ("amiga-pal", .amigaPAL), ("amiga-ntsc", .amigaNTSC),
-        ("snes", .snes), ("mega-drive", .megaDrive), ("vga", .vga),
+        ("snes", .snes), ("mega-drive", .megaDrive), ("neo-geo", .neoGeo), ("vga", .vga),
     ]
 }

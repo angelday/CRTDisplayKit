@@ -708,7 +708,7 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           Choose the renderer (default vice for C64 art, crt-geom-deluxe
           otherwise). --config and --vicii-model choose VICE, and
           --no-curvature chooses CRT-Geom Deluxe.
-      --pixel-aspect square|c64|amiga-pal|amiga-ntsc|snes|mega-drive|vga|<n>
+      --pixel-aspect square|c64|amiga-pal|amiga-ntsc|snes|mega-drive|neo-geo|vga|<n>
           The pixel aspect (width over height) of a picture in its own
           colors, for 2x and 3x (default square). C64 art always uses the
           C64's PAL aspect.

@@ -183,7 +183,24 @@ JavaScript properties take typed numbers, booleans, or the listed strings. Assig
 
 Aspect correction is enabled by default in both modes. For a 320x200 input, the component produces 600x400 pixels at `2x` and 900x600 at `3x`, the sizes of VICE's window; see [Rendering](#rendering). Both renderers draw at that size.
 
-C64 art always has the PAL C64's pixel aspect. `pixel-aspect` gives the shape of a picture's pixels when it is in its own colors, as width over height: a number from 0.25 through 4, or one of the presets `square` (1), `c64` (the PAL C64's 0.9365), `amiga-pal` (1.0396), `amiga-ntsc` (0.8571), `snes` (8/7), `mega-drive` (32/35), and `vga` (5/6). A 320x200 picture at `snes` is 732x400 at `2x`. A square-pixel picture draws as if aspect correction were off.
+C64 art always has the PAL C64's pixel aspect. `pixel-aspect` gives the shape of a picture's pixels when it is in its own colors, as width over height: a number from 0.25 through 4, or the name of the machine that drew it.
+
+| `pixel-aspect` | Machine and mode | Width over height | A typical picture at `2x` |
+|---|---|---|---|
+| `square` | Square pixels, the default | 1 | 320x200 → 640x400 |
+| `c64` | Commodore 64 on PAL | 0.9365 | 320x200 → 600x400 |
+| `amiga-pal` | Amiga low resolution on PAL | 1.0396 | 320x256 → 666x512 |
+| `amiga-ntsc` | Amiga low resolution on NTSC | 6/7, 0.8571 | 320x200 → 549x400 |
+| `snes` | Super NES, and the Mega Drive's 256-pixel mode | 8/7, 1.1429 | 256x224 → 586x448 |
+| `mega-drive` | Mega Drive's 320-pixel mode | 32/35, 0.9143 | 320x224 → 586x448 |
+| `neo-geo` | Neo Geo | 45/44, 1.0227 | 320x224 → 655x448 |
+| `vga` | VGA's 320x200 mode on a 4:3 monitor | 5/6, 0.8333 | 320x200 → 534x400 |
+
+A machine's preset is BT.601's square-pixel rate, 7.375 MHz for PAL and 6 3/22 MHz for NTSC, divided by its pixel clock. For a mode with twice as many pixels per line, such as Amiga high resolution, give half the low-resolution aspect as a number, such as `pixel-aspect="0.5198"`. A square-pixel picture draws as if aspect correction were off.
+
+```html
+<crt-display src="zelda.png" pixel-aspect="snes"></crt-display>
+```
 
 Set `aspect-correction="false"` or `picture.aspectCorrection = false` for square-pixel dimensions, whatever the pixel aspect: 640x400 at `2x` or 960x600 at `3x`. This changes geometry in both modes; it does not disable CRT effects in Display mode or change the palette. CSS can resize either view while preserving its intrinsic proportions.
 

@@ -41,6 +41,7 @@ const PIXEL_ASPECT_NAMES = Object.freeze({
   "amiga-ntsc": "NTSC Amiga",
   snes: "SNES",
   "mega-drive": "Mega Drive",
+  "neo-geo": "Neo Geo",
   vga: "VGA",
 });
 
