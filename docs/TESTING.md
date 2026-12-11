@@ -113,12 +113,12 @@ XCTest checks eighteen conformance vectors of VICE's double-size output for the 
 ## CRT View
 
 ```sh
-SafariExtension/Scripts/vendor-component.sh
-Scripts/crt-display-component.sh check SafariExtension/WebExtension/crt-display.js
-SafariExtension/Scripts/compile-check.sh
+CRTView/Scripts/vendor-component.sh
+Scripts/crt-display-component.sh check CRTView/WebExtension/crt-display.js
+CRTView/Safari/Scripts/compile-check.sh
 ```
 
-The vendor script rebuilds the extension's component; the check prints a warning for each way the copy is behind the checkout, and always one while the JavaScript has uncommitted changes. The compile check only compiles the app and the extension, Release by default or the configuration given as its argument, into `/tmp/crtview-agent-build`. Xcode registers what it builds with LaunchServices, so the check prefixes both bundle identifiers with `compilecheck.`, signs nothing, and unregisters and deletes the built products when the build ends, so Safari never takes a test build for the installed extension. It prints the build's errors, warnings, and result, including the Check Component warnings. There are no automated checks of the extension's scripts against the live sites.
+The vendor script rebuilds the extension's component; the check prints a warning for each way the copy is behind the checkout, and always one while the JavaScript has uncommitted changes. The compile check only compiles the app and the extension, Release by default or the configuration given as its argument, into `/tmp/crtview-agent-build`. Xcode registers what it builds with LaunchServices, so the check prefixes both bundle identifiers with `compilecheck.`, signs nothing, and unregisters and deletes the built products when the build ends, so Safari never takes a test build for the installed extension. It prints the build's errors, warnings, and result, including the Check Component warnings. There are no automated checks of the extension's scripts against the live sites, and none in Chromium, which has no build yet.
 
 ## Reference And Manual Checks
 

@@ -727,7 +727,7 @@
     }
 
     // An outgoing link: the crtview-inspect:// link hands the artwork to the
-    // app, and Safari asks before letting a page open an app.
+    // app, and the browser asks before letting a page open an app.
     function inspectLink({href, name}) {
         const link = document.createElement("a");
         link.href = href;

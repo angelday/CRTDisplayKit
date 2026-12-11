@@ -33,7 +33,7 @@
         },
         {
             "matches": [ "https://c64gfx.com/image/*", "https://www.c64gfx.com/image/*", "*://csdb.dk/release/*", "https://mobygames.com/game/*/screenshots/c64/*", "https://www.mobygames.com/game/*/screenshots/c64/*" ],
-            "js": [ "settings.js", "bridge.js" ],
+            "js": [ "extension-api.js", "settings.js", "bridge.js" ],
             "run_at": "document_idle"
         },
         {
@@ -45,7 +45,7 @@
         },
         {
             "matches": [ "https://lemon64.com/game/*", "https://www.lemon64.com/game/*", "https://lemon64.com/games/screen_gallery.php*", "https://www.lemon64.com/games/screen_gallery.php*" ],
-            "js": [ "settings.js", "bridge.js" ],
+            "js": [ "extension-api.js", "settings.js", "bridge.js" ],
             "all_frames": true,
             "run_at": "document_idle"
         }

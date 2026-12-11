@@ -1,6 +1,6 @@
 # CRT View
 
-CRT View is CRTDisplayKit's Safari Web Extension, distributed in a small app of its own as a direct download. It has its own version and its own release notes, in [CHANGELOG.md](CHANGELOG.md). On a C64GFX image page (`https://c64gfx.com/image/<id>`), it replaces the artwork with the `<crt-display>` component's rendering, leaving every setting at its default: Display mode at 3x with aspect correction and the component's default picture settings. Interlaced artwork plays as a laced pair. C64GFX shows its artwork at native resolution enlarged by CSS, so the 3x picture takes the place of the enlarged one. Clicking the picture still opens C64GFX's own zoom viewer, which shows the original.
+CRT View is CRTDisplayKit's Safari Web Extension, distributed in a small app of its own as a direct download. It has its own version and its own release notes, in [CHANGELOG.md](CHANGELOG.md). Safari is the only browser it ships for, but its web extension files are shared and browser-neutral, so a Chromium build can use them as they are (see [Browsers](#browsers)). On a C64GFX image page (`https://c64gfx.com/image/<id>`), it replaces the artwork with the `<crt-display>` component's rendering, leaving every setting at its default: Display mode at 3x with aspect correction and the component's default picture settings. Interlaced artwork plays as a laced pair. C64GFX shows its artwork at native resolution enlarged by CSS, so the 3x picture takes the place of the enlarged one. Clicking the picture still opens C64GFX's own zoom viewer, which shows the original.
 
 On a CSDb release page (`https://csdb.dk/release/?id=<id>`), it does the same for the release's screenshot, at 2x. CSDb shows the screenshot at its own size beside the release details, and a 3x picture does not fit beside them in most windows: the page shrinks it, which softens the scanlines. 2x is also the size CSDb's own zoom page shows, and clicking the picture still opens that page.
 
@@ -13,39 +13,59 @@ The CRT View app is only the extension's container: macOS installs a Safari Web 
 ## Layout
 
 ```text
-CRT View.xcodeproj                  the CRT View and CRT View Extension targets and the CRT View scheme
-
-App/                                the CRT View app, which carries the extension
-  CRTViewApp.swift                  the app: one window, and it quits when that window closes
-  SetupView.swift                   the window: what the extension does, its state in Safari, Open Safari Settings...
-  EmbeddedSafariExtension.swift     finds the extension in the app's PlugIns, reads its state, opens Safari's settings at it
-  crtview.icon                      the app's icon, a placeholder until CRT View has its own
-
-WebExtension/                       the extension's web resources, copied into its Contents/Resources
-  manifest.json                     Manifest V3: content scripts for C64GFX image pages, CSDb releases, MobyGames C64 screenshot pages, and Lemon64 game pages and screenshot popup iframes, the toolbar button, storage, native messaging, host permissions for the artwork CDNs
+WebExtension/                       the web extension files every browser's build shares; no manifest
+  extension-api.js                  names the WebExtension API extensionAPI in every browser; loaded first by each script that uses it
   background.js                     fetches C64GFX artwork and MobyGames screenshot PNGs from their CDNs, and asks the native handler which app opens Inspect links
   settings.js                       reads the shared filtering preference for the popup and content scripts
   bridge.js                         content-script world: finds the artwork on each site, fetches its bytes, hands them to display.js, follows the filtering switch
   display.js                        page world: builds <crt-display>, swaps it in once it has rendered, adds the CRT effect switch and Inspect link, and puts the original back
   popup.html, popup.css, popup.js   the toolbar button's popup: what the extension does, one filtering switch, and pages to try it on
-  toolbar-icon.svg                  the toolbar button's icon
   icon-48.png ... icon-512.png      the app's icon at the sizes the manifest's icons field lists, which App Store Connect requires; icon-128.png is also the popup's header icon. Rendered from a built app's icon, as Finder draws it, so export them again when the icon changes
   crt-display.js                    the <crt-display> component as a classic script; generated and committed, do not edit
 
-Extension/
-  SafariWebExtensionHandler.swift   the native principal class Safari requires; it names the app that opens Inspect links
-  Info.plist                        the NSExtension declaration
+Safari/                             everything only the Safari build uses
+  CRT View.xcodeproj                the CRT View and CRT View Extension targets and the CRT View scheme
+  App/                              the CRT View app, which carries the extension
+    CRTViewApp.swift                the app: one window, and it quits when that window closes
+    SetupView.swift                 the window: what the extension does, its state in Safari, Open Safari Settings...
+    EmbeddedSafariExtension.swift   finds the extension in the app's PlugIns, reads its state, opens Safari's settings at it
+    crtview.icon                    the app's icon, a placeholder until CRT View has its own
+  Extension/                        the Safari extension's own files, beside the shared ones in its Contents/Resources
+    manifest.json                   Manifest V3: content scripts for C64GFX image pages, CSDb releases, MobyGames C64 screenshot pages, and Lemon64 game pages and screenshot popup iframes, the toolbar button, storage, native messaging, host permissions for the artwork CDNs
+    toolbar-icon.svg                the toolbar button's icon
+    SafariWebExtensionHandler.swift the native principal class Safari requires; it names the app that opens Inspect links
+    Info.plist                      the NSExtension declaration
+  Scripts/
+    build-number.sh                 stamps both targets' CFBundleVersion with the repository's commit count
+    package-release.sh              builds the notarized disk image
+    compile-check.sh                builds both targets unsigned under compilecheck. identifiers, then unregisters and deletes the products
 
 Scripts/
   vendor-component.sh               rebuilds WebExtension/crt-display.js from ../JavaScript
-  build-number.sh                   stamps both targets' CFBundleVersion with the repository's commit count
-  package-release.sh                builds the notarized disk image
-  compile-check.sh                  builds both targets unsigned under compilecheck. identifiers, then unregisters and deletes the products
 
 NOTICE.md                           the license notice the app carries beside ../LICENSE
 ```
 
-In `CRT View.xcodeproj`, the **CRT View Extension** target builds `WebExtension/` and `Extension/`, and the **CRT View** target builds `App/`, embeds the extension in `Contents/PlugIns`, and copies `NOTICE.md` and the repository's `LICENSE` into its Resources. All three folders are synchronized groups, so a file added to any of them is included by the next build without editing the project. The **CRT View** scheme builds and runs the app. Keep `WebExtension/` flat: Safari reads `manifest.json` from the root of the extension's Resources, and the manifest's paths have to match where the build puts each file.
+In `Safari/CRT View.xcodeproj`, the **CRT View Extension** target builds `WebExtension/` and `Safari/Extension/`, and the **CRT View** target builds `Safari/App/`, embeds the extension in `Contents/PlugIns`, and copies `NOTICE.md` and the repository's `LICENSE` into its Resources. All three folders are synchronized groups, so a file added to any of them is included by the next build without editing the project. The **CRT View** scheme builds and runs the app. Keep `WebExtension/` and `Safari/Extension/` flat, with no file name in both: the build copies both into the root of the extension's Resources, where Safari reads `manifest.json`, and the manifest's paths have to match where the build puts each file.
+
+## Browsers
+
+Safari is the only browser CRT View ships for. Everything a browser loads at run time other than its manifest and toolbar icon is in `WebExtension/`, written against the WebExtension API that Safari and Chromium share, so another browser's build uses those files rather than a copy of them. What only one browser uses lives in that browser's folder: for Safari, `Safari/` holds the app, the native handler, the manifest, the SVG toolbar icon, and the scripts that check, number, and release the build.
+
+The shared files keep to what both browsers do the same way:
+
+- `extension-api.js` sets `extensionAPI` to `browser`, Safari's name for the API, or to `chrome`, the only name Chromium provides. The isolated-world content scripts and the popup load it before the scripts that use it, and the background script imports it.
+- Message listeners answer through `sendResponse`, and return `true` while an answer is still on its way. Safari also takes a promise returned from the listener as the answer, Chromium does not.
+- The background script uses no DOM, so it runs as Safari's background module or as a Chromium service worker.
+- Nothing the shared files show the user names a browser.
+
+A Chromium build would add a `Chromium/` folder beside `Safari/`, with:
+
+- a manifest with the same content scripts, permissions, and host permissions, but `"background": {"service_worker": "background.js", "type": "module"}` in place of Safari's `scripts`, no `nativeMessaging` or `browser_specific_settings`, and a `minimum_chrome_version` of at least 111, the first to run manifest content scripts in the `MAIN` world;
+- PNG toolbar icons, since Chromium does not take an SVG `default_icon`;
+- a script that copies `WebExtension/` and those files into one flat folder and zips it.
+
+Without native messaging, `background.js` finds no `sendNativeMessage` and answers that no app opens Inspect links, so the link is left out. Offering it in Chromium needs a native messaging host, installed beside the browser, that answers the same `inspectorApp` request; Safari ignores the host name `background.js` passes, and Chromium would need the host's real name there. The popup's **Enable CRT filtering** uses Safari's `switch` checkbox, which Chromium shows as an ordinary checkbox.
 
 ## Building And Installing
 
@@ -53,11 +73,11 @@ Building and running the **CRT View** scheme registers the extension with Safari
 
 The extension also asks for access to `d2certfx9n6wgt.cloudfront.net`, the CDN C64GFX serves artwork from. Allowing it under the extension's **Edit Websites...** list lets the background script read artwork directly. Without that permission it falls back to a URL the CDN answers with CORS headers (see below), so the extension still works, just with one failed request first. CSDb and Lemon64 serve screenshots from their own origins, so they need no access beyond their sites' own. MobyGames screenshots need access to `cdn.mobygames.com`, also listed in the extension's website permissions.
 
-The app and the extension both run the **Apply Git Build Number** phase, `Scripts/build-number.sh`, so both carry this repository's commit count as `CFBundleVersion`, with the commit and whether the checkout had uncommitted changes as `CRTViewGitCommit` and `CRTViewGitDirty`. Their `MARKETING_VERSION` is CRT View's own, independent of CRTDisplayKit's package version, and set on both targets; a **Check Safari Extension Version** phase in the app target fails the build when the two differ and names the version to set.
+The app and the extension both run the **Apply Git Build Number** phase, `Safari/Scripts/build-number.sh`, so both carry this repository's commit count as `CFBundleVersion`, with the commit and whether the checkout had uncommitted changes as `CRTViewGitCommit` and `CRTViewGitDirty`. Their `MARKETING_VERSION` is CRT View's own, independent of CRTDisplayKit's package version, and set on both targets; a **Check Safari Extension Version** phase in the app target fails the build when the two differ and names the version to set.
 
 ## Releasing
 
-`Scripts/package-release.sh` builds the download. It archives the **CRT View** scheme in its own derived data, exports it signed with Developer ID, notarizes and staples the app, puts it in a disk image beside an Applications link, then signs, notarizes and staples the image. The result is `CRT-View.dmg` in the repository's `.build/crt-view/`, or the path given as its argument. Publish it under the same name every release so links to it never change. The script needs a Developer ID Application certificate in the keychain (or `CRT_VIEW_SIGNING_IDENTITY`) and notarytool credentials stored once with `xcrun notarytool store-credentials crt-view` (or under the profile `CRT_VIEW_NOTARY_PROFILE` names). Every app copy it builds carries the real bundle identifiers, so it unregisters them from LaunchServices and deletes them when it ends, leaving only the image. Add the release's notes to [CHANGELOG.md](CHANGELOG.md) first. Run it only when a release is wanted.
+`Safari/Scripts/package-release.sh` builds the download. It archives the **CRT View** scheme in its own derived data, exports it signed with Developer ID, notarizes and staples the app, puts it in a disk image beside an Applications link, then signs, notarizes and staples the image. The result is `CRT-View.dmg` in the repository's `.build/crt-view/`, or the path given as its argument. Publish it under the same name every release so links to it never change. The script needs a Developer ID Application certificate in the keychain (or `CRT_VIEW_SIGNING_IDENTITY`) and notarytool credentials stored once with `xcrun notarytool store-credentials crt-view` (or under the profile `CRT_VIEW_NOTARY_PROFILE` names). Every app copy it builds carries the real bundle identifiers, so it unregisters them from LaunchServices and deletes them when it ends, leaving only the image. Add the release's notes to [CHANGELOG.md](CHANGELOG.md) first. Run it only when a release is wanted.
 
 ## How It Works
 
@@ -75,7 +95,7 @@ Manifest `world` needs Safari 18, which the manifest states as its minimum versi
 
 **Where they go.** On C64GFX the switch and the link go in the icon bar, between the likes on the left and the icons C64GFX pushes right, as one flex item that fills that gap, so they can never overlap either side. When the bar is narrow they shrink with an ellipsis, the link first. The gap is rarely centered under the artwork, so the item pads its roomier side until the pair is centered under the artwork, and stays in the middle of the gap when there is no room for that. A `ResizeObserver` on the bar and the item redoes this when the window or the likes count changes it. On CSDb, which has no icon bar, they go centered under the screenshot's link, outside it, so clicking either never opens CSDb's zoom page. On MobyGames the render switch goes below each screenshot, outside its link when it has one. On Lemon64 it replaces the scanline button in the full-width section's header or in the screenshot popup. The scanline button returns when CRT filtering is switched off or rendering fails. Their styles are in a closed shadow root, so neither the page's CSS nor their own can reach the other. They leave with the picture when the toolbar's filtering switch goes off.
 
-**The toolbar button.** Its popup opens with the app's icon (`icon-128.png`) and says what the extension does. While filtering is on, it asks the active tab's content script for the current rendering status: ON, original image, loading, waiting for the renderer or gallery, disabled, or the download/render failure. If no script answers, it directs the user to allow website access and reload the page. The status is read when the toolbar popup opens. Below it is **Enable CRT filtering**, a single switch for all supported sites. It defaults to on. The popup also links to pages to try it on: Deus Ex Machina by DeeKay (a laced pair) and The Mighty Hunter by Talent (a still) on C64GFX, Electrified by The Sarge on CSDb, the Rod-land loading screen and Commando screenshot gallery on MobyGames, and the Skramble screenshot gallery on Lemon64. The links open in a new tab through `tabs.create`, since a popup cannot navigate a tab itself. The switch saves `crtFilteringEnabled` in `browser.storage.local`. Before the first change, any previously disabled site makes the shared switch start off. `bridge.js` reads the shared value on every page it runs on and follows it with `storage.onChanged`, so open pages change as soon as it is flipped. Switched off, `bridge.js` fetches nothing and the page keeps its own image; on a page already showing the picture, it posts `restore`, and `display.js` takes the picture out and restores the original's own inline visibility style (`display`, or `opacity` for Lemon64). Switched on again, the picture comes back from the bytes fetched the first time. Every flip counts as a new request, so bytes that arrive after a later flip are dropped rather than shown. The switch stops what the extension does, not what Safari loads: `crt-display.js` and `display.js` still run, and defining `<crt-display>` changes nothing on the page. Turning the extension off in Safari is what stops it loading at all.
+**The toolbar button.** Its popup opens with the app's icon (`icon-128.png`) and says what the extension does. While filtering is on, it asks the active tab's content script for the current rendering status: ON, original image, loading, waiting for the renderer or gallery, disabled, or the download/render failure. If no script answers, it directs the user to allow website access and reload the page. The status is read when the toolbar popup opens. Below it is **Enable CRT filtering**, a single switch for all supported sites. It defaults to on. The popup also links to pages to try it on: Deus Ex Machina by DeeKay (a laced pair) and The Mighty Hunter by Talent (a still) on C64GFX, Electrified by The Sarge on CSDb, the Rod-land loading screen and Commando screenshot gallery on MobyGames, and the Skramble screenshot gallery on Lemon64. The links open in a new tab through `tabs.create`, since a popup cannot navigate a tab itself. The switch saves `crtFilteringEnabled` in the extension's `storage.local`. Before the first change, any previously disabled site makes the shared switch start off. `bridge.js` reads the shared value on every page it runs on and follows it with `storage.onChanged`, so open pages change as soon as it is flipped. Switched off, `bridge.js` fetches nothing and the page keeps its own image; on a page already showing the picture, it posts `restore`, and `display.js` takes the picture out and restores the original's own inline visibility style (`display`, or `opacity` for Lemon64). Switched on again, the picture comes back from the bytes fetched the first time. Every flip counts as a new request, so bytes that arrive after a later flip are dropped rather than shown. The switch stops what the extension does, not what Safari loads: `crt-display.js` and `display.js` still run, and defining `<crt-display>` changes nothing on the page. Turning the extension off in Safari is what stops it loading at all.
 
 **Finding the artwork.** On C64GFX the image block in `.c64detail-img` holds one `<img>` or a `.c64flip.interlace` with two phase images. Apps that import from C64GFX read the same structure, so a change in C64GFX's markup affects them too. On CSDb it is the `<img>` inside the link to the release's zoom page (`/release/viewpic.php`), a PNG under `/gfx/releases/` on csdb.dk. The content scripts run on every page under `/release/`, and the zoom page has no such link, so it is left alone. On MobyGames, an individual `/game/<id>/<slug>/screenshots/c64/<screenshot id>/` page uses the image whose source is a PNG under `https://cdn.mobygames.com/screenshots/`. A `/game/<id>/<slug>/screenshots/c64/` gallery instead identifies screenshot links in `#screenshots-platform-27 > .img-holder`, limited to the same origin, game, and C64 path, and resolves each detail page for that PNG.
 

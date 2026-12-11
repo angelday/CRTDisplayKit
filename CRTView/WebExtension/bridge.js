@@ -15,8 +15,9 @@
 // With the bytes goes a crtview-inspect:// link that hands the same artwork to
 // an installed app, for the Inspect link beside the picture, and the name of
 // the app that will open it. The link carries only the site and the artwork's
-// id there. Safari reports an error for a link no app handles, so the link is
-// sent only when the extension's native handler finds an app for the scheme.
+// id there. A link no app handles fails, and Safari reports an error for it,
+// so the link is sent only when the extension's native handler finds an app
+// for the scheme.
 //
 // Open pages follow the toolbar's shared CRT filtering setting. Switching it
 // off tells display.js to put the original back and stops new fetches.
@@ -36,16 +37,19 @@
     let inspector;
 
     // The toolbar reads the actual page state independently of the setting.
-    browser.runtime.onMessage.addListener(message => {
+    // The answer is known at once, so it goes through sendResponse, which
+    // every browser takes; Chromium ignores a returned promise.
+    extensionAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message?.type !== "crtViewStatus") {
-            return undefined;
+            return false;
         }
         const renderedStage = document.documentElement.getAttribute(STATUS_MARK);
-        return Promise.resolve({
+        sendResponse({
             stage: status.stage === "sent" ? (renderedStage || "waiting-renderer") : status.stage,
             detail: status.stage === "sent"
                 ? (document.documentElement.getAttribute(ERROR_MARK) || "") : status.detail
         });
+        return false;
     });
 
     const C64GFX = {
@@ -75,7 +79,7 @@
     const LEMON64 = {
         output: "2x",
         find: findLemon64Screenshot,
-        // Keep Safari's site session for screenshots behind Lemon64's bot check.
+        // Keep the browser's site session for screenshots behind Lemon64's bot check.
         fetch: urls => fetchSameOrigin(urls, "same-origin"),
         inspectLink: () => null,
         watch: watchLemon64Gallery
@@ -131,7 +135,7 @@
 
     site.watch?.(refreshArtwork);
 
-    browser.storage.onChanged.addListener((changes, area) => {
+    extensionAPI.storage.onChanged.addListener((changes, area) => {
         if (area === "local" && CRT_FILTERING_SETTING in changes) {
             apply(changes[CRT_FILTERING_SETTING].newValue !== false);
         }
@@ -303,7 +307,7 @@
         if (href === null) {
             return null;
         }
-        inspector ??= browser.runtime.sendMessage({type: "inspectorApp"})
+        inspector ??= extensionAPI.runtime.sendMessage({type: "inspectorApp"})
             .then(response => typeof response?.name === "string" ? {name: response.name} : null, () => null);
         const app = await inspector;
         return app ? {href, name: app.name} : null;
@@ -359,7 +363,7 @@
     }
 
     async function fetchThroughBackground(urls) {
-        const reply = await browser.runtime.sendMessage({type: "fetchArtwork", urls});
+        const reply = await extensionAPI.runtime.sendMessage({type: "fetchArtwork", urls});
         if (!reply?.ok) {
             throw new Error(reply?.error ?? "no reply from the background script");
         }

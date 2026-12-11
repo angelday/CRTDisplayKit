@@ -39,7 +39,7 @@ customElements.get("crt-display").version; // "0.3.0"
 
 The package has a single version shared with the Swift library; see [Versioning](../README.md#versioning). Unbundled source, which only the package's own tests load, reports `"source"`.
 
-`npm run build` writes the ES module to `dist/crt-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<crt-display>` when it runs, for contexts that cannot load modules, such as [CRT View](../SafariExtension/README.md)'s content scripts. `Scripts/crt-display-component.sh` builds such copies and checks their stamps against the checkout. Both formats begin with a banner naming the version and the commit they were built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the VICE credit.
+`npm run build` writes the ES module to `dist/crt-display.js`. `node scripts/build.mjs` takes `--outfile=/absolute/path.js` to write elsewhere and `--format=iife` for a classic script, which registers `<crt-display>` when it runs, for contexts that cannot load modules, such as [CRT View](../CRTView/README.md)'s content scripts. `Scripts/crt-display-component.sh` builds such copies and checks their stamps against the checkout. Both formats begin with a banner naming the version and the commit they were built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the VICE credit.
 
 ## Images And Color Mapping
 

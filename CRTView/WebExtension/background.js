@@ -5,7 +5,7 @@
 // the copy it served the <img> - without the CORS header - and hands that copy
 // to every later request, so the page itself can never read its own artwork.
 // The background script fetches instead: with host permission for the CDN,
-// Safari does not apply CORS to it. If that permission has not been granted,
+// the browser does not apply CORS to it. If that permission has not been granted,
 // the second attempt spells the dot in ".png" as %2E, which reaches the same
 // file under a CDN cache entry that only CORS requests fill (the website's
 // /open/ page uses the same trick), so it carries the header.
@@ -15,8 +15,12 @@
 // and this script is not a general fetch service for whatever a page puts there.
 //
 // It also asks the extension's native handler which installed app, if any,
-// opens crtview-inspect:// links, for bridge.js's Inspect link. Safari reports
-// an error for a link no app handles, so without one the link is left out.
+// opens crtview-inspect:// links, for bridge.js's Inspect link. A link no app
+// handles fails, and Safari reports an error for it, so without an app the
+// link is left out. A browser whose build has no native handler always leaves
+// it out.
+
+import "./extension-api.js";
 
 const ARTWORK_HOST = "d2certfx9n6wgt.cloudfront.net";
 const ARTWORK_PATH = /^\/artwork\/[A-Za-z0-9_-]+\.png$/;
@@ -26,29 +30,44 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const MAXIMUM_BYTES = 16 * 1024 * 1024;
 const TIMEOUT_MILLISECONDS = 15000;
 
-browser.runtime.onMessage.addListener((message, sender) => {
-    if (sender.id !== browser.runtime.id) {
-        return undefined;
+// The reply goes through sendResponse, with true to keep the channel open
+// until it does. Chromium does not take a promise returned from the listener as
+// the reply; every browser takes sendResponse.
+extensionAPI.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    const reply = sender.id === extensionAPI.runtime.id ? answer(message) : null;
+    if (reply === null) {
+        return false;
     }
-    if (message?.type === "inspectorApp") {
-        return inspectorApp();
-    }
-    if (message?.type !== "fetchArtwork") {
-        return undefined;
-    }
-    return fetchArtwork(message.urls).then(
-        images => ({ok: true, images}),
-        error => ({ok: false, error: String(error?.message ?? error)})
-    );
+    reply.then(sendResponse);
+    return true;
 });
+
+// A promise of the reply to one of bridge.js's requests, or null for any
+// other message.
+function answer(message) {
+    switch (message?.type) {
+    case "inspectorApp":
+        return inspectorApp();
+    case "fetchArtwork":
+        return fetchArtwork(message.urls).then(
+            images => ({ok: true, images}),
+            error => ({ok: false, error: String(error?.message ?? error)})
+        );
+    default:
+        return null;
+    }
+}
 
 // {name} of the app SafariWebExtensionHandler found for crtview-inspect://
 // links, or null when there is none or the handler cannot answer. Safari routes
 // native messages to the extension's own handler, whatever the application id
-// says.
+// says. A build without native messaging has no sendNativeMessage, and no app.
 async function inspectorApp() {
+    if (typeof extensionAPI.runtime.sendNativeMessage !== "function") {
+        return null;
+    }
     try {
-        const response = await browser.runtime.sendNativeMessage("application.id", {type: "inspectorApp"});
+        const response = await extensionAPI.runtime.sendNativeMessage("application.id", {type: "inspectorApp"});
         const name = typeof response?.name === "string" ? response.name.trim().slice(0, 40) : "";
         return response?.available === true && name !== "" ? {name} : null;
     } catch {

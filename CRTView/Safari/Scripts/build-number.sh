@@ -10,7 +10,7 @@ set -eu
 
 info_plist="${1:?missing built Info.plist path}"
 script_dir="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
-root="$(CDPATH= cd -- "$script_dir/../.." && pwd)"
+root="$(CDPATH= cd -- "$script_dir/../../.." && pwd)"
 
 build_number="$(git -C "$root" rev-list --count HEAD)"
 git_hash="$(git -C "$root" rev-parse --short=8 HEAD)"

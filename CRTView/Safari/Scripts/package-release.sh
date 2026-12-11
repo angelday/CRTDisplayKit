@@ -3,7 +3,7 @@
 # signed with Developer ID, notarized and stapled, in a disk image that is
 # itself signed, notarized and stapled.
 #
-#   SafariExtension/Scripts/package-release.sh [OUTPUT.dmg]
+#   CRTView/Safari/Scripts/package-release.sh [OUTPUT.dmg]
 #
 # Writes CRT-View.dmg under the repository's .build/crt-view/ unless OUTPUT
 # names another path. Keep the published file's name the same every release
@@ -25,7 +25,7 @@
 set -euo pipefail
 
 extension_root="${0:A:h:h}"
-repository_root="${extension_root:h}"
+repository_root="${extension_root:h:h}"
 output_image="${1:-${repository_root}/.build/crt-view/CRT-View.dmg}"
 output_image="${output_image:A}"
 output_directory="${output_image:h}"

@@ -7,7 +7,7 @@ PNG → C64 art? → preparation → proposed/edited mapping → accepted indice
              └→ RGB pixels + pixel aspect ─────────────────────────────────────→ CRTPicture.rgb → renderer
 ```
 
-CRTDisplayKit puts RGB pixel art on an emulated CRT, C64 art first. The repository holds the Swift package, its command-line tool, the `<crt-display>` web component, and the products built on them: CRT View, the Safari extension in `SafariExtension/`, and later an Aseprite extension and a website. Other apps are consumers of the package and the component; the repository names none of them, and products reach them only through public, generic hooks.
+CRTDisplayKit puts RGB pixel art on an emulated CRT, C64 art first. The repository holds the Swift package, its command-line tool, the `<crt-display>` web component, and the products built on them: CRT View, the browser extension in `CRTView/`, and later a website. Other apps are consumers of the package and the component; the repository names none of them, and products reach them only through public, generic hooks.
 
 The JavaScript package exposes only the web component; its renderer, controller, import, PNG, and configuration modules are internal. Core import/rendering has no UI, network loading, or scheduling. Native consumers own documents, review, file selection, cameras, galleries, and clocks. Browser PNG adapters own decoder scratch/URLs; the controller owns source replacement/playback; the component adds URL loading, attributes, readiness, connection cleanup, and an opt-in inspector. Pages own surrounding controls and downloads. See [Swift](../USAGE.md) and [JavaScript](../JavaScript/README.md) APIs.
 
@@ -120,7 +120,7 @@ The indices or RGB pixels the CPU writes for a render live in a pool of slots. E
 
 ## CRT View
 
-CRT View is a Safari Web Extension in an app of its own. Its content scripts find artwork on supported sites, its background script fetches PNGs the page cannot read, and a committed classic-script build of `<crt-display>` renders them in the page's own world. The app only registers the extension and reports its state. The extension knows no other app: an **Inspect** link appears when LaunchServices finds an app for the `crtview-inspect` URL scheme, which the extension's native handler reports with the app's name, and the link carries only the site and the artwork's id. [Its README](../SafariExtension/README.md) covers the sites, the two JavaScript worlds, fetching, and releases.
+CRT View is a Safari Web Extension in an app of its own. Its content scripts find artwork on supported sites, its background script fetches PNGs the page cannot read, and a committed classic-script build of `<crt-display>` renders them in the page's own world. Those files, in `CRTView/WebExtension/`, are shared and browser-neutral; Safari's manifest, app, and native handler are in `CRTView/Safari/`, and a Chromium build would add its own folder beside it. The app only registers the extension and reports its state. The extension knows no other app: an **Inspect** link appears when LaunchServices finds an app for the `crtview-inspect` URL scheme, which the extension's native handler reports with the app's name, and the link carries only the site and the artwork's id. [Its README](../CRTView/README.md) covers the sites, the two JavaScript worlds, fetching, browsers, and releases.
 
 ## Resources And Distribution
 

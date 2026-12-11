@@ -3,7 +3,7 @@ const CRT_FILTERING_SETTING = "crtFilteringEnabled";
 
 async function readCRTFilteringSetting() {
     const legacyKeys = ["enabledOnC64GFX", "enabledOnCSDb", "enabledOnMobyGames", "enabledOnLemon64"];
-    const values = await browser.storage.local.get([CRT_FILTERING_SETTING, ...legacyKeys]);
+    const values = await extensionAPI.storage.local.get([CRT_FILTERING_SETTING, ...legacyKeys]);
     const enabled = values[CRT_FILTERING_SETTING];
     if (typeof enabled === "boolean") {
         return enabled;

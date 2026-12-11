@@ -37,8 +37,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		CA0000000000000000000020 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = ../LICENSE; sourceTree = "<group>"; };
-		CA0000000000000000000021 /* NOTICE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = NOTICE.md; sourceTree = "<group>"; };
+		CA0000000000000000000020 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE; path = ../../LICENSE; sourceTree = "<group>"; };
+		CA0000000000000000000021 /* NOTICE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = NOTICE.md; path = ../NOTICE.md; sourceTree = "<group>"; };
 		CA0000000000000000000030 /* CRT View.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "CRT View.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA0000000000000000000031 /* CRT View Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "CRT View Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -69,7 +69,8 @@
 		};
 		CA0000000000000000000012 /* WebExtension */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = WebExtension;
+			name = WebExtension;
+			path = ../WebExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -238,7 +239,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Warns when the repository's JavaScript has moved past the extension's copy of <crt-display>.\nfindings=\"$(/bin/zsh \"$SRCROOT/../Scripts/crt-display-component.sh\" check \"$SRCROOT/WebExtension/crt-display.js\")\"\nif [ -n \"$findings\" ]; then\n  echo \"$findings\"\n  echo \"warning: Rebuild the extension's copy with SafariExtension/Scripts/vendor-component.sh and commit it.\"\nfi\n";
+			shellScript = "# Warns when the repository's JavaScript has moved past the extension's copy of <crt-display>.\nfindings=\"$(/bin/zsh \"$SRCROOT/../../Scripts/crt-display-component.sh\" check \"$SRCROOT/../WebExtension/crt-display.js\")\"\nif [ -n \"$findings\" ]; then\n  echo \"$findings\"\n  echo \"warning: Rebuild the extension's copy with CRTView/Scripts/vendor-component.sh and commit it.\"\nfi\n";
 		};
 		CA0000000000000000000045 /* Apply Git Build Number */ = {
 			isa = PBXShellScriptBuildPhase;

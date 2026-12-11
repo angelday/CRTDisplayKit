@@ -20,11 +20,11 @@
 
     async function readPageStatus() {
         try {
-            const [tab] = await browser.tabs.query({active: true, currentWindow: true});
+            const [tab] = await extensionAPI.tabs.query({active: true, currentWindow: true});
             if (!Number.isInteger(tab?.id) || tab.id < 0) {
                 throw new Error("no active tab");
             }
-            const status = await browser.tabs.sendMessage(tab.id, {type: "crtViewStatus"});
+            const status = await extensionAPI.tabs.sendMessage(tab.id, {type: "crtViewStatus"});
             if (!status?.stage) {
                 throw new Error("no page status");
             }
@@ -32,7 +32,7 @@
                 ? `CRT rendering could not start: ${status.detail}`
                 : (statusLabels[status.stage] || status.detail || "Waiting for the page renderer.");
         } catch {
-            return "No page script responded. Allow website access in Safari and reload the page.";
+            return "No page script responded. Allow CRT View access to this website and reload the page.";
         }
     }
 
@@ -53,7 +53,7 @@
         toggle.disabled = true;
         const enabled = toggle.checked;
         try {
-            await browser.storage.local.set({[CRT_FILTERING_SETTING]: enabled});
+            await extensionAPI.storage.local.set({[CRT_FILTERING_SETTING]: enabled});
             pageStatus.textContent = enabled
                 ? "Reopen this menu to check the updated page status."
                 : statusLabels.disabled;
@@ -71,7 +71,7 @@
     for (const link of document.querySelectorAll("a[href]")) {
         link.addEventListener("click", event => {
             event.preventDefault();
-            browser.tabs.create({url: link.href}).then(() => window.close(), error => {
+            extensionAPI.tabs.create({url: link.href}).then(() => window.close(), error => {
                 console.warn("CRT View could not open a tab:", error);
             });
         });

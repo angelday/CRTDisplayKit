@@ -69,7 +69,7 @@ Rendered output is 8-bit RGBA encoded in sRGB, and the palettes are sRGB values.
 
 ## Safari Extension
 
-[CRT View](SafariExtension/README.md) is a Safari Web Extension in a small app of its own. It shows C64 artwork on C64GFX, CSDb, MobyGames, and Lemon64 through the web component, with a switch to compare it with the page's own image. When an installed app registers the `crtview-inspect` URL scheme, an **Inspect** link hands the artwork to it. Open `SafariExtension/CRT View.xcodeproj` to build it.
+[CRT View](CRTView/README.md) is a Safari Web Extension in a small app of its own. It shows C64 artwork on C64GFX, CSDb, MobyGames, and Lemon64 through the web component, with a switch to compare it with the page's own image. When an installed app registers the `crtview-inspect` URL scheme, an **Inspect** link hands the artwork to it. Its web extension files are shared and browser-neutral, ready for a Chromium build beside the Safari one. Open `CRTView/Safari/CRT View.xcodeproj` to build it.
 
 ## What Your App Owns
 
@@ -112,7 +112,7 @@ The renderers consume indices `0...15` or RGB pixels and produce opaque output, 
 | 2x presentation | 600x400 |
 | 3x presentation | 900x600 |
 
-Presentation corrects C64 pixel proportions at VICE's own window sizes, and an RGB picture's proportions by its pixel aspect at the same scales. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes and both renderers default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. An Aseprite extension is planned. WebGPU, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions at VICE's own window sizes, and an RGB picture's proportions by its pixel aspect at the same scales. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes and both renderers default to `3x` with aspect correction enabled. `aspect-correction="false"` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. WebGPU, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Versioning
 
@@ -128,7 +128,7 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 |---|---|
 | [Swift API and CLI](USAGE.md) | Native integration and examples |
 | [JavaScript API](JavaScript/README.md) | Web component attributes, methods, events, and packaging |
-| [CRT View](SafariExtension/README.md) | The Safari extension, its app, the Inspect hook, and releases |
+| [CRT View](CRTView/README.md) | The browser extension, its Safari app, the Inspect hook, and releases |
 | [Example](Examples/index.html) | Declarative displays, reconstructed intent, live controls, and palette comparison |
 | [Swift examples](Examples/Swift) | A CPU render to PNG and a SwiftUI Metal viewer |
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
@@ -138,6 +138,6 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 
 ## License
 
-Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/CRTDisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its game screenshots to their copyright holders, and the project license does not cover the page's artwork. CRT View displays artwork from the sites it supports and does not redistribute it; its own notices are in [its NOTICE](SafariExtension/NOTICE.md).
+Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/CRTDisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The [example page](Examples/index.html) credits its game screenshots to their copyright holders, and the project license does not cover the page's artwork. CRT View displays artwork from the sites it supports and does not redistribute it; its own notices are in [its NOTICE](CRTView/NOTICE.md).
 
 The CRT-Geom Deluxe renderer, in Metal and on the CPU, adapts the GPL-2.0-or-later shaders by cgwg, Themaister, and DOLLS from MAME 0.289 and reproduces the two-pixel pattern of MAME's CC0 default aperture mask. [Upstream CRT-Geom shaders](https://github.com/mamedev/mame/tree/mame0289/src/osd/modules/render/bgfx/shaders/chains/crt-geom) · [MAME artwork license](https://github.com/mamedev/mame/blob/mame0289/artwork/LICENSE)

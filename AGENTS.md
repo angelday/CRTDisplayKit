@@ -1,11 +1,11 @@
 # Repository Working Agreement
 
-Read [README.md](README.md) and the relevant [Swift](USAGE.md), [JavaScript](JavaScript/README.md), or [CRT View](SafariExtension/README.md) guide before changing behavior. [Architecture](docs/ARCHITECTURE.md) and [Testing](docs/TESTING.md) are the engineering references. Keep them aligned with implemented behavior; do not add session logs, story plans, or dated completion reports to permanent documentation.
+Read [README.md](README.md) and the relevant [Swift](USAGE.md), [JavaScript](JavaScript/README.md), or [CRT View](CRTView/README.md) guide before changing behavior. [Architecture](docs/ARCHITECTURE.md) and [Testing](docs/TESTING.md) are the engineering references. Keep them aligned with implemented behavior; do not add session logs, story plans, or dated completion reports to permanent documentation.
 
 ## Boundaries
 
 - CRTDisplayKit puts RGB pixel art on an emulated CRT, with C64 art as its main focus. VICE renders C64 art by default and CRT-Geom Deluxe renders other RGB art by default; either renderer draws both, and the caller chooses.
-- CRTDisplayKit owns rendering, non-visual import/mapping, indexed PNG output, configuration, the CLI, the web component, tools, tests, and examples, and its own products: CRT View, the Safari extension in `SafariExtension/`, and later an Aseprite extension and a website. Native consumers own UI, camera, gallery, documents, and clocks; the browser controller/component owns its laced presentation and lifecycle.
+- CRTDisplayKit owns rendering, non-visual import/mapping, indexed PNG output, configuration, the CLI, the web component, tools, tests, and examples, and its own products: CRT View, the browser extension in `CRTView/`, and later a website. CRT View ships for Safari; its shared web extension files stay browser-neutral so a Chromium build can use them, and anything only one browser uses goes in that browser's folder, such as `CRTView/Safari/`. Native consumers own UI, camera, gallery, documents, and clocks; the browser controller/component owns its laced presentation and lifecycle.
 - Treat this as an independent project. Do not name individual consuming applications or their repository paths in its documentation, comments, or commit messages. Products reach other apps only through generic, documented hooks such as the `crtview-inspect` URL scheme.
 - Preserve canonical indices, settings defaults, byte boundaries, geometry, and rendering order. Keep runtime resources package-owned and independent of checkout paths and test fixtures.
 - Preserve pinned fixture bytes exactly. Do not widen thresholds or update frozen answers merely to hide a regression.
@@ -13,7 +13,7 @@ Read [README.md](README.md) and the relevant [Swift](USAGE.md), [JavaScript](Jav
 
 ## Verification And Reporting
 
-Use isolated build storage and appropriate commands from [Testing](docs/TESTING.md). Actual Metal/browser checks must execute when relevant; JavaScript data changes require Node tests. Report what was checked, what failed or was unavailable, and the specific user-owned interactions still untested. The user owns manual app testing: do not launch apps or open built products unless asked. Compilation is not evidence for interactions. Compile CRT View with `SafariExtension/Scripts/compile-check.sh`, which builds it unsigned in isolated derived data, then unregisters and deletes the build; never install or enable it in Safari. Run `SafariExtension/Scripts/package-release.sh` only when the user explicitly asks for a CRT View release.
+Use isolated build storage and appropriate commands from [Testing](docs/TESTING.md). Actual Metal/browser checks must execute when relevant; JavaScript data changes require Node tests. Report what was checked, what failed or was unavailable, and the specific user-owned interactions still untested. The user owns manual app testing: do not launch apps or open built products unless asked. Compilation is not evidence for interactions. Compile CRT View with `CRTView/Safari/Scripts/compile-check.sh`, which builds it unsigned in isolated derived data, then unregisters and deletes the build; never install or enable it in Safari. Run `CRTView/Safari/Scripts/package-release.sh` only when the user explicitly asks for a CRT View release.
 
 ## Documentation And Licensing
 
