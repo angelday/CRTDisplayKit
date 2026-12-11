@@ -1,5 +1,4 @@
 import CRTDisplayKit
-import AppKit
 import CoreGraphics
 import Darwin
 import Foundation
@@ -13,8 +12,6 @@ do {
         print(try VICEConfiguration.defaultJSON())
     case .printVersion:
         print(CRTDisplayKitVersion.current)
-    case .preview(let inputURL):
-        try runPreview(inputURL)
     case .render(let command):
         try run(command)
     case .palette(let command):
@@ -30,39 +27,6 @@ do {
     FileHandle.standardError.write(Data("error: \(error)\n\n".utf8))
     printUsage(to: .standardError)
     Darwin.exit(1)
-}
-
-private func runPreview(_ inputURL: URL) throws {
-    guard let image = NSImage(contentsOf: inputURL) else {
-        throw CLIError.couldNotDecodePNG(inputURL.path)
-    }
-
-    let application = NSApplication.shared
-    let delegate = PreviewApplicationDelegate()
-    application.delegate = delegate
-    application.setActivationPolicy(.regular)
-
-    let imageView = NSImageView(frame: NSRect(origin: .zero, size: image.size))
-    imageView.image = image
-    imageView.imageAlignment = .alignCenter
-    imageView.imageScaling = .scaleNone
-
-    let window = NSWindow(contentRect: NSRect(origin: .zero, size: image.size),
-                          styleMask: [.titled, .closable, .miniaturizable],
-                          backing: .buffered,
-                          defer: false)
-    window.title = "CRTDisplayKit Input - \(Int(image.size.width))x\(Int(image.size.height))"
-    window.contentView = imageView
-    window.center()
-    window.makeKeyAndOrderFront(nil)
-    application.activate(ignoringOtherApps: true)
-    application.run()
-}
-
-private final class PreviewApplicationDelegate: NSObject, NSApplicationDelegate {
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
-    }
 }
 
 private func run(_ command: RenderCommand) throws {
@@ -212,7 +176,6 @@ private func runPalette(_ command: PaletteCommand) throws {
 private enum CLIInvocation {
     case printConfiguration
     case printVersion
-    case preview(URL)
     case render(RenderCommand)
     case palette(PaletteCommand)
 
@@ -222,14 +185,6 @@ private enum CLIInvocation {
             self = .printConfiguration
         } else if arguments == ["--version"] {
             self = .printVersion
-        } else if arguments.first == "--preview" {
-            guard arguments.count >= 2 else {
-                throw CLIError.missingPreviewInput
-            }
-            guard arguments.count == 2 else {
-                throw CLIError.previewDoesNotAcceptOptions
-            }
-            self = .preview(resolvedURL(for: arguments[1]))
         } else if arguments.first == "--palette" {
             self = .palette(try PaletteCommand(arguments: Array(arguments.dropFirst())))
         } else {
@@ -665,7 +620,6 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       crtdisplaykit input.png [output.png]
       crtdisplaykit --render 2x|3x [render options] input.png [output.png]
       crtdisplaykit --palette output.png [--config settings.json] [--vicii-model model]
-      crtdisplaykit --preview input.png
       crtdisplaykit config
       crtdisplaykit --version
       crtdisplaykit --help
@@ -694,8 +648,6 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     omitted, the output is <input>-<renderer>-<scale>.png, with -flat before
     the scale when curvature is off.
 
-    --preview opens the input PNG unchanged in a native window.
-
     Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
     and contrast), independent of display settings.
     --palette writes VICE's colors without CRT effects as a PNG, 16x20 pixels
@@ -722,8 +674,6 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           Select the VIC-II model (default 8565), overriding the configuration.
       --square-pixels
           Render square pixels instead of the picture's pixel aspect.
-      --preview input.png
-          Open the supplied PNG unchanged in a native preview window.
       config
           Print the versioned default VICE configuration to standard output.
 
@@ -736,7 +686,6 @@ enum CLIError: Error, CustomStringConvertible {
     case missingInput
     case tooManyArguments
     case missingPaletteOutput
-    case missingPreviewInput
     case missingOptionValue(String)
     case invalidScale(String)
     case unknownOption(String)
@@ -750,7 +699,6 @@ enum CLIError: Error, CustomStringConvertible {
     case viceOptionsRequireVICE
     case configDoesNotAcceptArguments
     case invalidVICIIModel(String)
-    case previewDoesNotAcceptOptions
     case cannotRenderTransparentImage
     case couldNotReadConfiguration(String)
     case invalidConfiguration(path: String, reason: String)
@@ -770,8 +718,6 @@ enum CLIError: Error, CustomStringConvertible {
             return "too many arguments"
         case .missingPaletteOutput:
             return "--palette requires an output PNG"
-        case .missingPreviewInput:
-            return "--preview requires an input PNG"
         case .missingOptionValue(let option):
             return "missing value for --\(option)"
         case .invalidScale(let value):
@@ -799,8 +745,6 @@ enum CLIError: Error, CustomStringConvertible {
             return "config does not accept arguments"
         case .invalidVICIIModel(let value):
             return "invalid VIC-II model \(value); expected 6569r1, 6569, or 8565"
-        case .previewDoesNotAcceptOptions:
-            return "--preview accepts exactly one input PNG"
         case .cannotRenderTransparentImage:
             return "cannot render an image with transparency; use default indexed PNG output"
         case .couldNotReadConfiguration(let path):
@@ -825,7 +769,6 @@ enum CLIError: Error, CustomStringConvertible {
         case .missingInput,
              .tooManyArguments,
              .missingPaletteOutput,
-             .missingPreviewInput,
              .missingOptionValue,
              .invalidScale,
              .unknownOption,
@@ -837,8 +780,7 @@ enum CLIError: Error, CustomStringConvertible {
              .curvatureRequiresCRTGeomDeluxe,
              .viceOptionsRequireVICE,
              .configDoesNotAcceptArguments,
-             .invalidVICIIModel,
-             .previewDoesNotAcceptOptions:
+             .invalidVICIIModel:
             return 64
         case .helpRequested,
              .pixelAspectRequiresRGB,

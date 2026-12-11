@@ -355,6 +355,8 @@ def main():
     for arguments in (["--brightness", "55"], ["--vicii-first-revision"], ["--vicii-model", "6569x"]):
         invoke(["--render", "2x", *arguments, source], code=64)
     invoke(["config", "--renderer", "vice"], code=64)
+    invoke(["--preview", source], code=64)
+    assert "--preview" not in help_text
     results.extend([{"case": "config requires rendering", "passed": True}, {"case": "rejected render options", "passed": True}])
     fixture = root / "Tests/CRTDisplayKitTests/Resources/PaletteMappings/129117.png"
     image_case(f"import-{fixture.stem}", [fixture], (320, 200), indexed=True)
