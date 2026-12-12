@@ -1,10 +1,10 @@
 # Verified Source Palettes
 
-Swift and browser imports share this priority:
+Swift, browser, and C++ imports share this priority:
 
 1. Preserve exact canonical RGB identities.
 2. Recognize an exact subset of a verified palette.
-3. Propose distinct targets using CIEDE2000 costs and Hungarian assignment against two references, Pepto's palette from the `pepto-default` entry and the canonical VICE palette, and keep the assignment with the lower total cost; a tie keeps Pepto's. A source near one family is placed by that family's reference: Pepto's alone sends VICE's purple to light blue and misplaces VICE palettes at other settings, and VICE's alone moves Pepto's grays down a step. Swift and JavaScript sum the costs in source order, so they break ties the same way.
+3. Propose distinct targets using CIEDE2000 costs and Hungarian assignment against two references, Pepto's palette from the `pepto-default` entry and the canonical VICE palette, and keep the assignment with the lower total cost; a tie keeps Pepto's. A source near one family is placed by that family's reference: Pepto's alone sends VICE's purple to light blue and misplaces VICE palettes at other settings, and VICE's alone moves Pepto's grays down a step. Swift, JavaScript, and C++ sum the costs in source order, so they break ties the same way.
 
 The canonical profile uses VICE 3.10 factory brightness 1000, contrast 1250, saturation 1250, tint 1000, and gamma 1000 with the 8565. These factory values come from `src/video/video-resources.c`, including its VICII-specific contrast and saturation overrides. `VICESettings.default` and the JavaScript defaults are the same factory values. Canonical RGBs are literal constants and tests compare them with `VICESettings.displayPalette()` at explicit factory settings and with JavaScript.
 
@@ -14,7 +14,7 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 
 [Palettes/known-palettes.json](../Palettes/known-palettes.json) is authoring data. Schema version 2 uses `["rrggbb", index]` pairs: six lowercase hex digits and an explicit index `0...15`, grouped four per line. Optional `aliases` retain names for identical tables. `allowsAmbiguousColors: true` preserves repeated RGBs with different indices.
 
-`Scripts/generate-known-palettes.mjs` validates the catalog and generates both runtime tables. Generated Swift and JavaScript tables are embedded runtime source; the catalog, scripts, and fixtures are not runtime dependencies.
+`Scripts/generate-known-palettes.mjs` validates the catalog and generates the runtime tables. Generated Swift, JavaScript, and C++ tables are embedded runtime source; the catalog, scripts, and fixtures are not runtime dependencies.
 
 | Profiles | Evidence |
 |---|---|

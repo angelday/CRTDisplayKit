@@ -1,5 +1,5 @@
 // Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.
-// Edit the catalog, then regenerate both runtimes.
+// Edit the catalog, then regenerate the runtimes.
 
 enum C64KnownPaletteData {
     static let palettes: [C64KnownPalette] = [

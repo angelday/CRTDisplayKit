@@ -1,5 +1,5 @@
 // Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.
-// Edit the catalog, then regenerate both runtimes.
+// Edit the catalog, then regenerate the runtimes.
 
 export const KNOWN_PALETTE_DATA = Object.freeze([
   Object.freeze({

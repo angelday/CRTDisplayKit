@@ -1,0 +1,162 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// VICE's PAL CRT filter up to its channel values: one invocation per output
+// column and channel row. It reproduces VICERenderEngine's integer arithmetic
+// exactly, and with VICE_FULL_COLOR defined, a full-color pixel's conversion
+// its float operations in their order, each product rounded before it is
+// added. Without precise, a fused multiply-add would round once.
+
+#include "vice_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+#ifdef VICE_FULL_COLOR
+// Premultiplied RGBA, one pixel per word with red in the low byte.
+layout(std430, set = 0, binding = 0) readonly buffer Pixels {
+    uint rgba[];
+} source;
+#else
+// C64 indices, four to a word with the first in the low byte.
+layout(std430, set = 0, binding = 0) readonly buffer Indices {
+    uint indices[];
+} source;
+#endif
+
+// Each value wrapped to 16 bits: red in the low half of x, green in its high
+// half, blue in the low half of y.
+layout(std430, set = 0, binding = 1) writeonly buffer Channels {
+    uvec2 values[];
+} channels;
+
+// The pixels of VICE's draw buffer by position: rows back to back, so a column
+// beyond either end of a row is the adjacent row's, and black on the lines
+// around the frame. Each source answers a pixel's weighted luma and its chroma
+// for a line kind.
+int vice_count() {
+    return int(parameters.width * parameters.height);
+}
+
+#ifdef VICE_FULL_COLOR
+
+// A full-color pixel has the same color on both line kinds.
+vec3 vice_rgb(int position) {
+    if (position < 0 || position >= vice_count()) {
+        return vec3(0.0);
+    }
+    uint pixel = source.rgba[position];
+    return vec3(float(pixel & 0xffu), float((pixel >> 8) & 0xffu), float((pixel >> 16) & 0xffu));
+}
+
+int vice_luma(int position) {
+    vec3 c = vice_rgb(position);
+    precise float y = (parameters.yR * c.x + parameters.yG * c.y) + parameters.yB * c.z;
+    return int(y * 256.0);
+}
+
+int vice_side(int position) {
+    return vice_mul(vice_luma(position), parameters.sideWeight);
+}
+
+int vice_center(int position) {
+    return vice_mul(vice_luma(position), parameters.centerWeight);
+}
+
+ivec2 vice_chroma(int position, bool odd) {
+    vec3 c = vice_rgb(position);
+    precise float p = (parameters.pR * c.x + parameters.pG * c.y) + parameters.pB * c.z;
+    precise float q = (parameters.qR * c.x + parameters.qG * c.y) + parameters.qB * c.z;
+    precise float u = p * parameters.chromaScale;
+    precise float v = (q + parameters.tint) * parameters.chromaScale;
+    return ivec2(int(u), int(v));
+}
+
+#else
+
+uint vice_index(int position) {
+    if (position < 0 || position >= vice_count()) {
+        return 0u;
+    }
+    return min(vice_byte(source.indices[position >> 2], position), 15u);
+}
+
+int vice_side(int position) {
+    return tables.side[vice_index(position)];
+}
+
+int vice_center(int position) {
+    return tables.center[vice_index(position)];
+}
+
+ivec2 vice_chroma(int position, bool odd) {
+    uint i = vice_index(position);
+    return odd ? ivec2(tables.oddU[i], tables.oddV[i]) : ivec2(tables.evenU[i], tables.evenV[i]);
+}
+
+#endif
+
+// The 4-pixel chroma sums of a row at column x, with that row's parity.
+ivec2 vice_chroma_sums(int row, bool odd, int x) {
+    int start = row * int(parameters.width) + x;
+    int u = 0;
+    int v = 0;
+    for (int k = -2; k <= 1; k++) {
+        ivec2 chroma = vice_chroma(start + k, odd);
+        u = vice_add(u, chroma.x);
+        v = vice_add(v, chroma.y);
+    }
+    return ivec2(u, v);
+}
+
+// Luma, U and V of channel row y at column x, for y in 0...height: the row
+// after the last repeats the last row with the next raster line's tables and
+// gain, using the last row's sums as its previous-row sums.
+ivec3 vice_signal(int y, int x) {
+    int height = int(parameters.height);
+    int pixelRow = y < height ? y : height - 1;
+    bool odd = vice_is_odd_row(y);
+    int gain = odd ? parameters.oddLineGain : 32;
+
+    ivec2 sums = vice_chroma_sums(pixelRow, odd, x);
+    // Row 0's previous-row sums come from the raster line above the frame,
+    // with that line's parity; on the first raster line, from row 0 itself.
+    int previousRow = y > 0 ? y - 1 : (parameters.firstRasterLine > 0 ? -1 : 0);
+    ivec2 previous = vice_chroma_sums(previousRow, vice_is_odd_row(y - 1), x);
+
+    int position = pixelRow * int(parameters.width) + x;
+    int luma = vice_add(vice_add(vice_side(position - 1), vice_center(position)), vice_side(position + 1));
+    int u = vice_mul(vice_add(sums.x, previous.x), gain);
+    int v = parameters.uOnlyDelayLine != 0u
+        ? vice_mul(vice_add(sums.y, sums.y), gain)
+        : vice_mul(vice_add(sums.y, previous.y), gain);
+    return ivec3(luma, u, v);
+}
+
+// The channel values of row y at column j, the second of each pair the floor
+// mean of two columns.
+void main() {
+    uvec2 position = gl_GlobalInvocationID.xy;
+    uint outputWidth = 2u * parameters.width;
+    if (position.x >= outputWidth || position.y > parameters.height) {
+        return;
+    }
+
+    int x = int(position.x / 2u);
+    int y = int(position.y);
+    ivec3 signal = vice_signal(y, x);
+    if ((position.x & 1u) != 0u) {
+        ivec3 next = vice_signal(y, x + 1);
+        signal = ivec3(vice_shift(vice_add(signal.x, next.x), 1),
+                       vice_shift(vice_add(signal.y, next.y), 1),
+                       vice_shift(vice_add(signal.z, next.z), 1));
+    }
+
+    int luma = signal.x;
+    int u = signal.y;
+    int v = signal.z;
+    int r = vice_wrap16(vice_shift(vice_add(luma, v), 16));
+    int b = vice_wrap16(vice_shift(vice_add(luma, u), 16));
+    int g = vice_wrap16(vice_shift(vice_sub(luma, vice_shift(vice_add(vice_mul(50, u), vice_mul(130, v)), 8)), 16));
+    channels.values[position.y * outputWidth + position.x] =
+        uvec2((uint(r) & 0xffffu) | (uint(g) << 16), uint(b) & 0xffffu);
+}

@@ -1,0 +1,111 @@
+#version 450
+
+// VICE's window presentation of the double-size frame: one invocation per
+// output pixel, the bicubic filter inside the image rectangle and the
+// background outside it. Each of the four frame rows is first filtered
+// horizontally, on unit values and without rounding, then the four results
+// vertically: VICEPresentation's two passes, in their order, for this one
+// pixel. Each product rounds before it is added, as on the CPU; precise keeps
+// the compiler from fusing them into multiply-adds, which round once and move
+// presented pixels by 1.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform VICEPresentationParameters {
+    uint frameWidth;
+    uint frameHeight;
+    uint outputWidth;
+    uint outputHeight;
+    // The device pixel columns and rows inside the image rectangle.
+    uint firstColumn;
+    uint columnCount;
+    uint firstRow;
+    uint rowCount;
+    // The RGBA bytes outside the image, packed with red in the low byte; 0 is transparent.
+    uint background;
+} parameters;
+
+// RGBA, one pixel per word with red in the low byte.
+layout(std430, set = 0, binding = 0) readonly buffer Frame {
+    uint pixels[];
+} frame;
+
+layout(std430, set = 0, binding = 1) writeonly buffer Output {
+    uint pixels[];
+} target;
+
+// Four taps per image column and row: frame texel indices and weights.
+layout(std430, set = 0, binding = 2) readonly buffer ColumnTapIndices {
+    int values[];
+} columnTapIndices;
+
+layout(std430, set = 0, binding = 3) readonly buffer ColumnTapWeights {
+    float values[];
+} columnTapWeights;
+
+layout(std430, set = 0, binding = 4) readonly buffer RowTapIndices {
+    int values[];
+} rowTapIndices;
+
+layout(std430, set = 0, binding = 5) readonly buffer RowTapWeights {
+    float values[];
+} rowTapWeights;
+
+// Float(i) / 255 for each byte, as the CPU computes it: a shader's division
+// need not round correctly.
+layout(std430, set = 0, binding = 6) readonly buffer UnitValues {
+    float values[256];
+} unitValues;
+
+float vice_unit(uint texel, uint shift) {
+    return unitValues.values[(texel >> shift) & 0xffu];
+}
+
+// Rounds half away from zero, as the CPU's rounded() does. scaled - whole is
+// exact for any scaled in 0...255; GLSL's round() may round a half either way.
+uint vice_unit_byte(float value) {
+    precise float scaled = 255.0 * clamp(value, 0.0, 1.0);
+    precise float whole = floor(scaled);
+    precise float fraction = scaled - whole;
+    return uint(fraction >= 0.5 ? whole + 1.0 : whole);
+}
+
+void main() {
+    uvec2 position = gl_GlobalInvocationID.xy;
+    if (position.x >= parameters.outputWidth || position.y >= parameters.outputHeight) {
+        return;
+    }
+
+    uint offset = position.y * parameters.outputWidth + position.x;
+    if (position.x < parameters.firstColumn || position.x >= parameters.firstColumn + parameters.columnCount
+        || position.y < parameters.firstRow || position.y >= parameters.firstRow + parameters.rowCount) {
+        target.pixels[offset] = parameters.background;
+        return;
+    }
+
+    uint column = position.x - parameters.firstColumn;
+    uint row = position.y - parameters.firstRow;
+    precise float r = 0.0;
+    precise float g = 0.0;
+    precise float b = 0.0;
+    for (uint k = 0u; k < 4u; k++) {
+        uint rowTap = row * 4u + k;
+        uint frameRow = uint(rowTapIndices.values[rowTap]) * parameters.frameWidth;
+        precise float hr = 0.0;
+        precise float hg = 0.0;
+        precise float hb = 0.0;
+        for (uint m = 0u; m < 4u; m++) {
+            uint columnTap = column * 4u + m;
+            float w = columnTapWeights.values[columnTap];
+            uint texel = frame.pixels[frameRow + uint(columnTapIndices.values[columnTap])];
+            hr += w * vice_unit(texel, 0u);
+            hg += w * vice_unit(texel, 8u);
+            hb += w * vice_unit(texel, 16u);
+        }
+        float w = rowTapWeights.values[rowTap];
+        r += w * hr;
+        g += w * hg;
+        b += w * hb;
+    }
+    target.pixels[offset] = vice_unit_byte(r) | (vice_unit_byte(g) << 8) | (vice_unit_byte(b) << 16) | 0xff000000u;
+}

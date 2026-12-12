@@ -1,0 +1,44 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Vulkan adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
+// Copyright (C) 2010-2016 cgwg, Themaister and DOLLS
+
+// crt_geom_deluxe_phosphor: a held frame's light with its phosphors'
+// afterglow. Each output byte depends only on its input byte, so the pass
+// reads the CPU's two tables, one for red and green and one for blue, whose
+// stored age bits are cleared, and its bytes equal the CPU's.
+
+#include "crt_geom_deluxe_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform PhosphorParameters {
+    uint width;
+    uint height;
+} parameters;
+
+layout(std430, set = 0, binding = 0) readonly buffer Input {
+    uint pixels[];
+} source;
+
+layout(std430, set = 0, binding = 1) writeonly buffer Output {
+    uint pixels[];
+} target;
+
+// Red and green's byte for each input byte, then blue's.
+layout(std430, set = 0, binding = 2) readonly buffer Tables {
+    uint values[512];
+} tables;
+
+void main() {
+    uvec2 position = gl_GlobalInvocationID.xy;
+    if (position.x >= parameters.width || position.y >= parameters.height) {
+        return;
+    }
+    uint offset = position.y * parameters.width + position.x;
+    uint pixel = source.pixels[offset];
+    target.pixels[offset] = deluxe_pixel(tables.values[deluxe_channel(pixel, 0u)],
+                                         tables.values[deluxe_channel(pixel, 1u)],
+                                         tables.values[256u + deluxe_channel(pixel, 2u)]);
+}

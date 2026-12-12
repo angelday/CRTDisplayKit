@@ -1,0 +1,55 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// One invocation per pixel of the double-size frame: a picture row from its
+// own channel row, a between-line row from that row and the next.
+
+#include "vice_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer Channels {
+    uvec2 values[];
+} channels;
+
+// RGBA, one pixel per word with red in the low byte.
+layout(std430, set = 0, binding = 1) writeonly buffer Frame {
+    uint pixels[];
+} frame;
+
+ivec3 vice_channels(uint offset) {
+    uvec2 packed = channels.values[offset];
+    return ivec3(bitfieldExtract(int(packed.x), 0, 16), bitfieldExtract(int(packed.x), 16, 16),
+                 bitfieldExtract(int(packed.y), 0, 16));
+}
+
+uint vice_picture(int channel) {
+    int k = clamp(channel, -256, 511) + 256;
+    return vice_byte(tables.picture[k >> 2], k);
+}
+
+uint vice_between(int sum) {
+    int k = clamp(sum, -512, 1023) + 512;
+    return vice_byte(tables.between[k >> 2], k);
+}
+
+void main() {
+    uvec2 position = gl_GlobalInvocationID.xy;
+    uint outputWidth = 2u * parameters.width;
+    if (position.x >= outputWidth || position.y >= 2u * parameters.height) {
+        return;
+    }
+
+    uint row = position.y / 2u;
+    ivec3 current = vice_channels(row * outputWidth + position.x);
+    uvec3 pixel;
+    if ((position.y & 1u) == 0u) {
+        pixel = uvec3(vice_picture(current.x), vice_picture(current.y), vice_picture(current.z));
+    } else {
+        ivec3 next = vice_channels((row + 1u) * outputWidth + position.x);
+        pixel = uvec3(vice_between(vice_add(current.x, next.x)),
+                      vice_between(vice_add(current.y, next.y)),
+                      vice_between(vice_add(current.z, next.z)));
+    }
+    frame.pixels[position.y * outputWidth + position.x] = pixel.x | (pixel.y << 8) | (pixel.z << 16) | 0xff000000u;
+}

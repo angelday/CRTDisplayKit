@@ -1,0 +1,60 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Vulkan adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
+// Copyright (C) 2010-2016 cgwg, Themaister and DOLLS
+
+// crt_geom_deluxe_lowpass: the horizontal low-pass filter of a picture at
+// least 960 pixels wide, with black beyond its sides. The sums run in the
+// CPU's order, each product rounded before it is added.
+
+#include "crt_geom_deluxe_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform LowpassParameters {
+    uint width;
+    uint height;
+    // The center tap, then the taps 1 to 7 pixels away on either side.
+    float taps[8];
+} parameters;
+
+layout(std430, set = 0, binding = 0) readonly buffer Input {
+    uint pixels[];
+} source;
+
+layout(std430, set = 0, binding = 1) writeonly buffer Output {
+    uint pixels[];
+} target;
+
+// Float(i) / 255 for each byte, as the CPU computes it: a shader's division
+// need not round correctly.
+layout(std430, set = 0, binding = 3) readonly buffer UnitValues {
+    float values[256];
+} unitValues;
+
+float value(uint row, int column, uint channel) {
+    if (column < 0 || column >= int(parameters.width)) {
+        return 0.0;
+    }
+    return unitValues.values[deluxe_channel(source.pixels[row + uint(column)], channel)];
+}
+
+void main() {
+    uvec2 position = gl_GlobalInvocationID.xy;
+    if (position.x >= parameters.width || position.y >= parameters.height) {
+        return;
+    }
+    uint row = position.y * parameters.width;
+    int x = int(position.x);
+    uint bytes[3];
+    for (uint channel = 0u; channel < 3u; channel++) {
+        precise float color = value(row, x, channel) * parameters.taps[0];
+        for (int offset = 1; offset <= 7; offset++) {
+            color += value(row, x - offset, channel) * parameters.taps[offset];
+            color += value(row, x + offset, channel) * parameters.taps[offset];
+        }
+        bytes[channel] = deluxe_byte(color);
+    }
+    target.pixels[row + position.x] = deluxe_pixel(bytes[0], bytes[1], bytes[2]);
+}

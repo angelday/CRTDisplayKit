@@ -2,8 +2,9 @@
 Validates Palettes/known-palettes.json and generates the embedded runtime tables:
   Sources/CRTDisplayKit/C64/C64KnownPaletteData.swift
   JavaScript/src/internal/import/known-palette-data.js
+  Cpp/Sources/C64/C64KnownPaletteData.cpp
 
-Run from the repository root to overwrite both outputs:
+Run from the repository root to overwrite all three outputs:
   node Scripts/generate-known-palettes.mjs
 
 Validate and fail on stale outputs without writing:
@@ -92,7 +93,7 @@ async function generateKnownPalettes() {
     });
     assert.ok(!redundant, `${palette.id} is already covered by ${redundant?.id}; reuse the existing profile`);
   }
-  const header = "// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// Edit the catalog, then regenerate both runtimes.\n\n";
+  const header = "// Generated from Palettes/known-palettes.json by Scripts/generate-known-palettes.mjs.\n// Edit the catalog, then regenerate the runtimes.\n\n";
   const js = header + "export const KNOWN_PALETTE_DATA = Object.freeze([\n" + catalog.palettes.map(p =>
     `  Object.freeze({\n    id: "${p.id}",\n` + (p.aliases ? `    aliases: Object.freeze(${JSON.stringify(p.aliases)}),\n` : "") +
     (p.allowsAmbiguousColors ? `    ambiguousColors: Object.freeze([${[...grouped(p)].filter(([, rows]) => rows.length > 1).map(([rgb]) => "0x" + rgb.toString(16).padStart(6, "0")).join(", ")}]),\n` : "") +
@@ -107,15 +108,26 @@ async function generateKnownPalettes() {
     (p.aliases ? `, aliases: ${JSON.stringify(p.aliases)}` : "") +
     (p.allowsAmbiguousColors ? `, ambiguousColors: [${[...grouped(p).values()].filter(rows => rows.length > 1).map(([m]) => `C64RGBColor(r: ${m.sourceColor.r}, g: ${m.sourceColor.g}, b: ${m.sourceColor.b})`).join(", ")}]` : "") + "),"
   ).join("\n") + "\n    ]\n}\n";
+  const cppColor = color => `{${color.r}, ${color.g}, ${color.b}}`;
+  const cpp = header + "#include \"C64ImportInternal.hpp\"\n\nnamespace crtdisplaykit::c64import {\n\n" +
+    "const std::vector<KnownPalette>& knownPalettes() {\n    static const std::vector<KnownPalette> palettes = {\n" +
+    catalog.palettes.map(p =>
+      `        {"${p.id}",\n         {\n` + [...grouped(p).values()].filter(rows => rows.length === 1).map(([m]) =>
+        `             {${cppColor(m.sourceColor)}, ${m.targetIndex}},`
+      ).join("\n") + "\n         },\n" +
+      `         {${(p.aliases ?? []).map(alias => JSON.stringify(alias)).join(", ")}},\n` +
+      `         {${[...grouped(p).values()].filter(rows => rows.length > 1).map(([m]) => cppColor(m.sourceColor)).join(", ")}}},`
+    ).join("\n") + "\n    };\n    return palettes;\n}\n\n} // namespace crtdisplaykit::c64import\n";
   for (const [path, content] of [
     ["JavaScript/src/internal/import/known-palette-data.js", js],
-    ["Sources/CRTDisplayKit/C64/C64KnownPaletteData.swift", swift]
+    ["Sources/CRTDisplayKit/C64/C64KnownPaletteData.swift", swift],
+    ["Cpp/Sources/C64/C64KnownPaletteData.cpp", cpp]
   ]) {
     const url = new URL(path, root);
     if (process.argv.includes("--check")) assert.equal(await readFile(url, "utf8"), content, path + " is stale");
     else await writeFile(url, content);
   }
-  console.log(process.argv.includes("--check") ? "Known palette tables are current." : "Generated Swift and JavaScript known palette tables.");
+  console.log(process.argv.includes("--check") ? "Known palette tables are current." : "Generated Swift, JavaScript, and C++ known palette tables.");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {

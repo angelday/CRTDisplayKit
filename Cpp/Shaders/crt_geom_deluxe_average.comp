@@ -1,0 +1,52 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+
+// Vulkan adaptation of MAME 0.289's CRT-Geom Deluxe shaders, GPL-2.0-or-later, https://github.com/mamedev/mame
+// Copyright (C) 2010-2016 cgwg, Themaister and DOLLS
+
+// crt_geom_deluxe_average8: one step of the reduction to the picture's mean
+// brightness. Each output pixel sums its 8x8 block's bytes as integers and
+// rounds the scaled sum half to even, as the CPU does, so the mean is exact.
+
+#include "crt_geom_deluxe_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(push_constant) uniform AverageParameters {
+    uint inputWidth;
+    uint inputHeight;
+    uint outputWidth;
+    uint outputHeight;
+    // The pass's gain over 64.
+    float scale;
+} parameters;
+
+layout(std430, set = 0, binding = 0) readonly buffer Input {
+    uint pixels[];
+} source;
+
+layout(std430, set = 0, binding = 1) writeonly buffer Output {
+    uint pixels[];
+} target;
+
+void main() {
+    uvec2 position = gl_GlobalInvocationID.xy;
+    if (position.x >= parameters.outputWidth || position.y >= parameters.outputHeight) {
+        return;
+    }
+    uvec2 start = position * 8u;
+    uvec2 end = min(start + 8u, uvec2(parameters.inputWidth, parameters.inputHeight));
+    uvec3 sum = uvec3(0u);
+    for (uint y = start.y; y < end.y; y++) {
+        for (uint x = start.x; x < end.x; x++) {
+            uint pixel = source.pixels[y * parameters.inputWidth + x];
+            sum += uvec3(deluxe_channel(pixel, 0u), deluxe_channel(pixel, 1u), deluxe_channel(pixel, 2u));
+        }
+    }
+    uint bytes[3];
+    for (uint channel = 0u; channel < 3u; channel++) {
+        precise float scaled = float(sum[channel]) * parameters.scale;
+        bytes[channel] = uint(min(roundEven(scaled), 255.0));
+    }
+    target.pixels[position.y * parameters.outputWidth + position.x] = deluxe_pixel(bytes[0], bytes[1], bytes[2]);
+}
