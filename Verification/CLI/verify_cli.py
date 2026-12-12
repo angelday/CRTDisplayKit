@@ -133,7 +133,8 @@ def main():
         assert defaults == json.loads(invoke(["config"], binary=reference).stdout)
     help_text = invoke(["--help"]).stdout
     assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--no-curvature",
-                                                  "--pixel-aspect"))
+                                                  "--pixel-aspect", "--full-color", "--crt-geom-deluxe-brightness",
+                                                  "--crt-geom-deluxe-contrast", "--crt-geom-deluxe-saturation"))
     results.extend([{"case": "version-one configuration", "passed": True}, {"case": "help", "passed": True}])
     config_path = work / "display.json"
     config_path.write_text(json.dumps(defaults))
@@ -332,7 +333,36 @@ def main():
     printed = invoke(["--render", "2x", grays]).stdout
     assert "indexed C64 pixels" in printed and "full color" not in printed
     assert decode_png(work / "grays-vice-2x.png")[:2] == (30, 4)
-    results.append({"case": "sixteen non-C64 colors render as full color; grays render as C64 art", "passed": True})
+    # --full-color skips the decision: the grays render in their own colors, with square pixels or a pixel aspect.
+    printed = invoke(["--render", "2x", "--full-color", grays]).stdout
+    assert "full color (--full-color)" in printed and "indexed C64 pixels" not in printed
+    assert decode_png(work / "grays-crt-geom-deluxe-2x.png")[:2] == (32, 4)
+    invoke(["--render", "2x", "--full-color", "--pixel-aspect", "0.5", source, work / "source-full-color.png"])
+    assert decode_png(work / "source-full-color.png")[:2] == (320, 400)
+    invoke(["--full-color", grays, work / "rejected.png"], code=64)
+    results.append({"case": "sixteen non-C64 colors render as full color; grays render as C64 art unless --full-color",
+                    "passed": True})
+
+    # MAME's color sliders choose CRT-Geom Deluxe and change its colors; at 1 they change nothing.
+    plain = decode_png(work / "many-colors-crt-geom-deluxe-3x.png")[2]
+    printed = invoke(["--render", "3x", "--crt-geom-deluxe-brightness", "1.2", "--crt-geom-deluxe-contrast=0.8",
+                      "--crt-geom-deluxe-saturation", "0", many, work / "many-colors-adjusted.png"]).stdout
+    assert "colors: brightness 1.20, contrast 0.80, saturation 0.00" in printed
+    adjusted = decode_png(work / "many-colors-adjusted.png")[2]
+    assert adjusted != plain and set(adjusted[3::4]) == {255}
+    printed = invoke(["--render", "3x", "--crt-geom-deluxe-brightness", "1", "--crt-geom-deluxe-contrast", "1",
+                      "--crt-geom-deluxe-saturation", "1", many, work / "many-colors-unadjusted.png"]).stdout
+    assert "colors:" not in printed and decode_png(work / "many-colors-unadjusted.png")[2] == plain
+    printed = invoke(["--render", "2x", "--crt-geom-deluxe-contrast", "1.5", source, work / "source-adjusted.png"]).stdout
+    assert "CRT-Geom Deluxe" in printed and decode_png(work / "source-adjusted.png")[:2] == (600, 400)
+    for arguments in (["--crt-geom-deluxe-brightness", "0.05"], ["--crt-geom-deluxe-contrast", "2.5"],
+                      ["--crt-geom-deluxe-saturation", "-1"], ["--crt-geom-deluxe-saturation", "nan"],
+                      ["--crt-geom-deluxe-brightness"], ["--renderer", "vice", "--crt-geom-deluxe-contrast", "1"],
+                      ["--config", config_path, "--crt-geom-deluxe-saturation", "2"]):
+        invoke(["--render", "2x", *arguments, source, work / "rejected.png"], code=64)
+    invoke(["--crt-geom-deluxe-brightness", "1.2", source, work / "rejected.png"], code=64)
+    results.append({"case": "CRT-Geom Deluxe color options: applied, neutral at 1, validated, CRT-Geom Deluxe only",
+                    "passed": True})
 
     for arguments in (["--renderer", "crt-geom-deluxe", "--config", config_path],
                       ["--renderer", "crt-geom-deluxe", "--vicii-model", "8565"],

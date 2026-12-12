@@ -42,7 +42,7 @@ swift build --scratch-path /tmp/crtdisplaykit-build -c release --product crtdisp
 /tmp/crtdisplaykit-build/release/crtdisplaykit --render 3x input.png display.png
 ```
 
-The tool writes indexed PNGs of C64 art by default. `--render` draws C64 art through VICE and anything else through CRT-Geom Deluxe; `--renderer` chooses either. A picture that is not C64 art renders in its own colors, with square pixels unless `--pixel-aspect` names a machine preset or a number. The tool also writes palettes and configurations. See [the command-line section](USAGE.md#command-line-tool).
+The tool writes indexed PNGs of C64 art by default. `--render` draws C64 art through VICE and anything else through CRT-Geom Deluxe; `--renderer` chooses either. A picture that is not C64 art renders in its own colors, with square pixels unless `--pixel-aspect` names a machine preset or a number, and `--full-color` renders any picture that way. VICE takes a VICE configuration and CRT-Geom Deluxe takes MAME's brightness, contrast, and saturation. The tool also writes palettes and configurations. See [the command-line section](USAGE.md#command-line-tool).
 
 ## Web
 
