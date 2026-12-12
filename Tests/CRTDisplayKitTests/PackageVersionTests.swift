@@ -7,15 +7,26 @@ final class PackageVersionTests: XCTestCase {
         let version: String
     }
 
+    private let packageRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+
     func testSwiftAndJavaScriptDeclareTheSameVersion() throws {
-        let packageRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
         let manifest = try Data(contentsOf: packageRoot.appendingPathComponent("JavaScript/package.json"))
         let javaScriptPackage = try JSONDecoder().decode(JavaScriptPackage.self, from: manifest)
 
         XCTAssertEqual(CRTDisplayKitVersion.current, javaScriptPackage.version)
+    }
+
+    func testSwiftAndCppDeclareTheSameVersion() throws {
+        let header = try String(
+            contentsOf: packageRoot.appendingPathComponent("Cpp/Include/crtdisplaykit/Version.hpp"),
+            encoding: .utf8
+        )
+        let declaration = try XCTUnwrap(header.firstMatch(of: #/current = "([^"]*)"/#))
+
+        XCTAssertEqual(CRTDisplayKitVersion.current, String(declaration.1))
     }
 
     func testVersionIsSemantic() {

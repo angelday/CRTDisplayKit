@@ -6,3 +6,5 @@
 #include "Core.hpp"
 #include "PNG.hpp"
 #include "VICE.hpp"
+#include "VICEConfiguration.hpp"
+#include "Version.hpp"

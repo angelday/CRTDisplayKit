@@ -6,6 +6,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# The static C runtime, so that the programs run on Windows without the Visual C++ Redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # Each product rounds before it is added, as in the Swift renderers: no fused multiply-adds.
 if(MSVC)
     add_compile_options(/utf-8 /EHsc /fp:precise)
@@ -40,6 +43,7 @@ add_library(crtdisplaykit STATIC
     Sources/C64/C64IndexedPNGEncoder.cpp
     Sources/C64/C64RelatedPhases.cpp
     Sources/VICE/VICEColorModel.cpp
+    Sources/VICE/VICEConfiguration.cpp
     Sources/VICE/VICERenderEngine.cpp
     Sources/VICE/VICEPresentation.cpp
     Sources/VICE/VICERenderer.cpp
@@ -62,7 +66,54 @@ target_include_directories(crtdisplaykit_vulkan PRIVATE Sources Sources/Vulkan)
 target_compile_options(crtdisplaykit_vulkan PRIVATE ${CRTDISPLAYKIT_WARNINGS})
 target_link_libraries(crtdisplaykit_vulkan PUBLIC crtdisplaykit crtdisplaykit_volk)
 
+# The command-line tool, the Swift package's crtdisplaykit. It renders on the CPU, so it needs no GPU. crtdisplaykit_cli
+# holds its commands for the console program and, on Windows, the job runner.
+add_library(crtdisplaykit_cli STATIC CLI/CLI.cpp)
+target_include_directories(crtdisplaykit_cli PUBLIC CLI)
+target_compile_options(crtdisplaykit_cli PRIVATE ${CRTDISPLAYKIT_WARNINGS})
+target_link_libraries(crtdisplaykit_cli PUBLIC crtdisplaykit PRIVATE crtdisplaykit_lodepng)
+
+add_executable(crtdisplaykit-cli CLI/Main.cpp)
+set_target_properties(crtdisplaykit-cli PROPERTIES OUTPUT_NAME crtdisplaykit)
+target_compile_options(crtdisplaykit-cli PRIVATE ${CRTDISPLAYKIT_WARNINGS})
+target_link_libraries(crtdisplaykit-cli PRIVATE crtdisplaykit_cli)
+
+# A Linux build that runs on any distribution: no shared libraries at all, the C library included.
+option(CRTDISPLAYKIT_STATIC_CLI "Link crtdisplaykit statically on Linux" OFF)
+if(CRTDISPLAYKIT_STATIC_CLI AND UNIX AND NOT APPLE)
+    target_link_options(crtdisplaykit-cli PRIVATE -static)
+endif()
+
+# On Windows, crtdisplaykit-jobs runs the tool's commands from job files without opening a window; see CLI/JobRunner.cpp.
+if(WIN32)
+    add_executable(crtdisplaykit-jobs WIN32 CLI/JobRunner.cpp)
+    target_compile_definitions(crtdisplaykit-jobs PRIVATE UNICODE _UNICODE)
+    target_compile_options(crtdisplaykit-jobs PRIVATE ${CRTDISPLAYKIT_WARNINGS})
+    target_link_libraries(crtdisplaykit-jobs PRIVATE crtdisplaykit_cli shell32)
+endif()
+
 enable_testing()
+
+# The Swift tool's verification, run against this one.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME cli
+        COMMAND "${Python3_EXECUTABLE}" "${CRTDISPLAYKIT_REPOSITORY}/Verification/CLI/verify_cli.py"
+            $<TARGET_FILE:crtdisplaykit-cli> --output-directory "${CMAKE_CURRENT_BINARY_DIR}/cli-check")
+else()
+    message(STATUS "Skipping the cli test; Python 3 was not found")
+endif()
+
+if(WIN32)
+    add_executable(crtdisplaykit-job-runner-tests Tests/JobRunnerTests.cpp)
+    target_compile_definitions(crtdisplaykit-job-runner-tests PRIVATE UNICODE _UNICODE)
+    target_compile_options(crtdisplaykit-job-runner-tests PRIVATE ${CRTDISPLAYKIT_WARNINGS})
+    target_include_directories(crtdisplaykit-job-runner-tests PRIVATE CLI)
+    target_link_libraries(crtdisplaykit-job-runner-tests PRIVATE crtdisplaykit_lodepng)
+    add_test(NAME job-runner
+        COMMAND crtdisplaykit-job-runner-tests $<TARGET_FILE:crtdisplaykit-jobs>
+            "${CRTDISPLAYKIT_REPOSITORY}/Tests/CRTDisplayKitTests/Resources/VICE/TestImages/strikeforce-320x200.png")
+endif()
 
 add_executable(crtdisplaykit-renderer-tests
     Tests/RendererTests.cpp

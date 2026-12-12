@@ -42,7 +42,7 @@ swift build --scratch-path /tmp/crtdisplaykit-build -c release --product crtdisp
 /tmp/crtdisplaykit-build/release/crtdisplaykit --render 3x input.png display.png
 ```
 
-The tool writes indexed PNGs of C64 art by default. `--render` draws C64 art through VICE and anything else through CRT-Geom Deluxe; `--renderer` chooses either. A picture that is not C64 art renders in its own colors, with square pixels unless `--pixel-aspect` names a machine preset or a number, and `--full-color` renders any picture that way. VICE takes a VICE configuration and CRT-Geom Deluxe takes MAME's brightness, contrast, and saturation. The tool also writes palettes and configurations. See [the command-line section](USAGE.md#command-line-tool).
+The tool writes indexed PNGs of C64 art by default. `--render` draws C64 art through VICE and anything else through CRT-Geom Deluxe; `--renderer` chooses either. A picture that is not C64 art renders in its own colors, with square pixels unless `--pixel-aspect` names a machine preset or a number, and `--full-color` renders any picture that way. VICE takes a VICE configuration and CRT-Geom Deluxe takes MAME's brightness, contrast, and saturation. The tool also writes palettes and configurations. See [the command-line section](USAGE.md#command-line-tool). `Cpp/` builds the same tool for Windows and Linux; see [the C++ README](Cpp/README.md#command-line-tool).
 
 ## Web
 
@@ -116,11 +116,11 @@ Presentation corrects C64 pixel proportions at VICE's own window sizes, and an R
 
 ## Versioning
 
-CRTDisplayKit has one version for the whole package. The Swift library, the CLI, and the browser component share palette data and test vectors, so they are released together under one number, currently `0.3.0`. It is declared twice, as `CRTDisplayKitVersion.current` and as `version` in `JavaScript/package.json`, and a Swift test fails when the two differ. `crtdisplaykit --version` prints it, and the browser component reports it as `customElements.get("crt-display").version`.
+CRTDisplayKit has one version for the whole package. The Swift library, the CLI, the browser component, and the C++ code share palette data and test vectors, so they are released together under one number, currently `0.3.0`. It is declared three times, as `CRTDisplayKitVersion.current` in Swift, as `version` in `JavaScript/package.json`, and as `CRTDisplayKitVersion::current` in `Cpp/Include/crtdisplaykit/Version.hpp`, and a Swift test fails when they differ. `crtdisplaykit --version` prints it, and the browser component reports it as `customElements.get("crt-display").version`.
 
 Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, then the VICE and CRT-Geom Deluxe credits. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
 
-Change both declarations together. Before 1.0, a change that consumers must adapt to raises the minor version, and anything else raises the patch version. Releases are tagged `v<version>`.
+Change all three declarations together. Before 1.0, a change that consumers must adapt to raises the minor version, and anything else raises the patch version. Releases are tagged `v<version>`.
 
 ## Documentation
 
@@ -132,7 +132,7 @@ Change both declarations together. Before 1.0, a change that consumers must adap
 | [Example](Examples/index.html) | Declarative displays, reconstructed intent, live controls, and palette comparison |
 | [Swift examples](Examples/Swift) | A CPU render to PNG and a SwiftUI Metal viewer |
 | [Architecture](docs/ARCHITECTURE.md) | Ownership, rendering boundaries, and phase policy |
-| [C++ and Vulkan](Cpp/README.md) | Both renderers and the C64 import in C++ for Windows and Linux, both renderers in Vulkan, the viewer, and their builds |
+| [C++ and Vulkan](Cpp/README.md) | Both renderers, the C64 import, and the command-line tool in C++ for Windows and Linux, both renderers in Vulkan, the viewer, and their builds |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
 | [VICE renderer app](VICECRT/README.md) | A macOS proof-of-concept app for comparing the VICE renderer with VICE side by side |

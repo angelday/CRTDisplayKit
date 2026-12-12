@@ -117,7 +117,7 @@ sh Cpp/Scripts/check.sh /tmp/crtdisplaykit-cpp-build
 Cpp/Scripts/remote-check.sh <ssh host>
 ```
 
-On Windows, `powershell -ExecutionPolicy Bypass -File Cpp\Scripts\check.ps1` runs the same checks with MSVC. `check.sh` runs on Linux; `remote-check.sh` copies the C++ code, its vectors, and the example pictures from a Mac to a Windows machine and runs both there, in WSL and on Windows. [The C++ README](../Cpp/README.md) covers their requirements and environment variables.
+On Windows, `powershell -ExecutionPolicy Bypass -File Cpp\Scripts\check.ps1` runs the same checks with MSVC. `check.sh` runs on Linux; `remote-check.sh` copies the C++ code, its vectors, pictures, and scripts, and the example pictures from a Mac to a Windows machine and runs both there, in WSL and on Windows. [The C++ README](../Cpp/README.md) covers their requirements and environment variables.
 
 `VICEStageVectorTests` in the native suite pins `Resources/VICE/stage-vectors.json`, the VICE renderer's intermediate values: each VIC-II model's line colors, the pictures the cases render, including `renderer-vectors.json`'s Strikeforce screens as the Swift import receives them, so that the C++ renderer tests do not depend on the import, each case's tables and full-color parameters, each presentation's bicubic taps, SHA-256 hashes of the CPU renderer's frames and presentations, and the frames of the eighteen conformance vectors. Its six cases are a 40x25 picture of C64 indices at the 8565's defaults and on the 6569R1 at stress settings with the U-only delay line, a one-column picture, the 384x272 Strikeforce screen, which starts on an even raster line, on the 6569 at the first proof-of-concept settings, and a 40x25 picture in its own colors with square pixels at the defaults and at the SNES pixel aspect at stress settings with the U-only delay line, with seventeen outputs in all at 2x and 3x, square 3x, and device scale 2. XCTest computes the file's contents again and compares; set `CRTDISPLAYKIT_WRITE_VECTORS` to the repository's path to write it again, only for an intentional, reviewed change to the Swift renderer.
 
@@ -131,6 +131,10 @@ The C++ stage test runs every stage-vector case through the Vulkan stages and re
 
 The C++ import test needs no GPU. It requires every value of `import-vectors.json` exactly, except CIEDE2000 distances, which must agree within 1e-9 relative, since each platform rounds its own sines, cosines, powers, and exponentials, and it reports the largest difference. A PNG is prepared from its bytes when C++ decodes the same pixels as the Swift package's native decoder. C++ decodes stored values, and the native decoder moves an indexed PNG's palette colors a little and applies gamma, color profiles, and orientation, so for an indexed PNG without color-management chunks the test requires the import's colors to be the palette entries the native decoder's colors associate with and everything else but the distances to match, and for any file whose pixels differ it prepares the native decoder's pixels when the vectors carry them. Any other difference fails. It also requires the confirmed mappings of `PaletteMappings/cases.json` for every pixel of the twelve real pictures, the known palettes they name, and exports that declare the canonical palette, and the assignment solver's choice among equal costs.
 
+The `cli` test runs `Verification/CLI/verify_cli.py`, the Swift tool's checks, against the C++ tool; CMake skips it when it cannot find Python 3. On a Mac, building the C++ code with CMake and passing the Swift tool as `--reference-executable` also requires every render, export, and palette to decode to the same pixels as the Swift tool's. Refused imports are worded differently and indexed PNGs are compressed differently, as [the C++ README](../Cpp/README.md#command-line-tool) says, so their messages and file sizes are not compared.
+
+The job runner test runs on Windows only. It checks that `crtdisplaykit-jobs.exe` is a GUI program, so that it opens no console. In a folder whose name holds letters outside the ANSI code page, `%PATH%`, `&`, and parentheses, it runs a 2x render, an indexed export, a palette, a missing input, and an invalid scale through the runner, and checks each status, message, reported path, and PNG. A job without `end` must be answered with status 64. Finally it submits 24 jobs and starts 8 runners at once: every job must be answered once, and nothing may be left in the folder.
+
 | Comparison | Required result |
 |---|---|
 | C++ VICE color model, tables, taps, frames, presentations, and palettes → Swift | Exact |
@@ -139,6 +143,9 @@ The C++ import test needs no GPU. It requires every value of `import-vectors.jso
 | `CRTVulkanRenderer` VICE frames and outputs → Swift vectors | Exact |
 | `CRTVulkanRenderer` CRT-Geom Deluxe outputs → Swift CPU vectors | The CRT-Geom Deluxe tolerance |
 | C++ C64 import → `import-vectors.json` and `PaletteMappings/cases.json` | Exact; CIEDE2000 distances within 1e-9 relative |
+| C++ CLI → `verify_cli.py` | Every case passes |
+| C++ CLI → Swift CLI, with `--reference-executable` on a Mac | Same decoded pixels in every case |
+| Windows job runner → the console tool's statuses, messages, and files | Exact, each job answered once |
 | Committed SPIR-V header → shaders compiled with the glslang version it records | Identical file |
 
 The checks build `crtdisplaykit-viewer` but do not run it. The user verifies it at a desktop: opening a picture and dropping one on the window, each key, including G on both renderers, the window's size at display scales of 100%, 150%, and 200%, moving the window between displays with different scales, and the picture's sharpness at one output pixel per device pixel.

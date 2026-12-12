@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copies the C++ code and the vectors and pictures its tests read to a Windows machine over SSH, then builds and tests them there:
+# Copies the C++ code and the vectors, pictures and scripts its tests read to a Windows machine over SSH, then builds and tests them there:
 # in WSL with Cpp/Scripts/check.sh, and on Windows with MSVC through Cpp/Scripts/check.ps1. The machine needs
 # Windows OpenSSH with PowerShell as its shell and Visual Studio 2022 with the C++ x64 tools and CMake, and for the
 # WSL run a distribution with CMake, a C++ compiler, and a Vulkan driver.
@@ -51,10 +51,11 @@ in_wsl() {
     ssh "$host" "$wsl_command -- $*" 2>&1 | tr -d '\000'
 }
 
-echo "Copying Cpp, the vectors and pictures its tests read, and the example pictures to $host:$remote"
+echo "Copying Cpp, the vectors, pictures and scripts its tests read, and the example pictures to $host:$remote"
 resources=Tests/CRTDisplayKitTests/Resources
 (cd "$root" && git ls-files -z -co --exclude-standard -- Cpp "$resources/VICE/*.json" "$resources/CRTGeomDeluxe" \
-    "$resources/C64Import" "$resources/ImageImportBaseline/v1/png" "$resources/PaletteMappings" ':(glob)Examples/*.png' \
+    "$resources/C64Import" "$resources/ImageImportBaseline/v1/png" "$resources/PaletteMappings" \
+    "$resources/VICE/TestImages/strikeforce-320x200.png" Verification/CLI/verify_cli.py ':(glob)Examples/*.png' \
     | COPYFILE_DISABLE=1 tar -cf "$work/tree.tar" --null -T -)
 scp -q "$work/tree.tar" "$host:$remote.tar"
 ssh "$host" "if (Test-Path '$remote') { Remove-Item -Recurse -Force '$remote' }; New-Item -ItemType Directory -Force '$remote' | Out-Null; tar -xf '$remote.tar' -C '$remote'; exit \$LASTEXITCODE"

@@ -1,6 +1,6 @@
 # C++ And Vulkan
 
-The C++ code is CRTDisplayKit's renderer for Windows and Linux: a portable C++20 core, held to the same test vectors as the Swift and JavaScript renderers, with Vulkan for the GPU. It holds both renderers on the CPU and in Vulkan compute shaders, PNG decoding, C64 import, and a viewer.
+The C++ code is CRTDisplayKit's renderer for Windows and Linux: a portable C++20 core, held to the same test vectors as the Swift and JavaScript renderers, with Vulkan for the GPU. It holds both renderers on the CPU and in Vulkan compute shaders, PNG decoding, C64 import, the command-line tool, and a viewer.
 
 - The VICE renderer matches the Swift renderer byte for byte, on the CPU and in Vulkan.
 - CRT-Geom Deluxe follows the Swift CPU renderer's arithmetic step for step. Where the platform's `powf`, `expf`, `sinf`, `cosf`, and `acosf` round as Apple's do, its CPU output is the same bytes; elsewhere it stays within [the CRT-Geom Deluxe tolerance](../docs/TESTING.md#crt-geom-deluxe-in-the-browser). In Vulkan it stays within the same tolerance, since GPUs round sines, powers, exponentials, square roots, and divisions their own way.
@@ -10,13 +10,14 @@ The C++ code is CRTDisplayKit's renderer for Windows and Linux: a portable C++20
 |---|---|
 | `Include/crtdisplaykit/` | The public API: pictures, renderers, settings, PNG decoding, C64 import, and the Vulkan renderer |
 | `Sources/Core/` | Pictures, `CRTRenderer`, PNG decoding, and the thread pool the renderers share |
-| `Sources/VICE/` | The VICE renderer: color model, tables, double-size frame, and presentation |
+| `Sources/VICE/` | The VICE renderer: color model, tables, double-size frame, presentation, and the JSON configuration |
 | `Sources/CRTGeomDeluxe/` | The CRT-Geom Deluxe renderer and its settings |
 | `Sources/C64/` | C64 import, the PNG metadata reader, the indexed PNG encoder, and the known-palette catalog that `Scripts/generate-known-palettes.mjs` writes |
 | `Sources/Vulkan/` | The Vulkan context, both renderers' passes, `CRTVulkanRenderer`, and `ShaderCode.hpp`, the shaders compiled to SPIR-V |
 | `Shaders/` | GLSL compute shaders: VICE's port the Metal kernels in `Sources/CRTDisplayKit/Resources/VICEShaders.metal`, and CRT-Geom Deluxe's the CPU renderer's passes |
+| `CLI/` | `crtdisplaykit`, the command-line tool, and on Windows `crtdisplaykit-jobs`, which runs it from job files without a window |
 | `Examples/Viewer/` | `crtdisplaykit-viewer`, which shows a picture through either renderer on the GPU or the CPU |
-| `Tests/` | The renderer, Vulkan, and import tests, with JSON, base64, and SHA-256 support |
+| `Tests/` | The renderer, Vulkan, import, and job runner tests, with JSON, base64, and SHA-256 support |
 | `Scripts/` | Shader compilation and the build-and-test scripts |
 | `ThirdParty/` | The Vulkan headers, volk, lodepng, and GLFW |
 
@@ -59,19 +60,19 @@ sh Cpp/Scripts/check.sh /tmp/crtdisplaykit-cpp-build
 powershell -ExecutionPolicy Bypass -File Cpp\Scripts\check.ps1
 ```
 
-`check.sh` builds and tests on Linux, first checking the compiled shaders when `glslangValidator` is installed. `check.ps1` builds and tests on Windows with MSVC and Ninja from Visual Studio 2022, which needs the C++ x64 tools and the C++ CMake tools; its build directory defaults to `%TEMP%\crtdisplaykit-cpp-build`. Windows Smart App Control can block an unsigned test build when it cannot establish the build's reputation; the test then reports that its process did not start.
+`check.sh` builds and tests on Linux, first checking the compiled shaders when `glslangValidator` is installed. `check.ps1` builds and tests on Windows with MSVC and Ninja from Visual Studio 2022, which needs the C++ x64 tools and the C++ CMake tools; its build directory defaults to `%TEMP%\crtdisplaykit-cpp-build`. MSVC builds link the C++ runtime statically, so the programs need no Visual C++ Redistributable. Windows Smart App Control can block an unsigned test build when it cannot establish the build's reputation; the test then reports that its process did not start.
 
 On Linux the viewer uses X11, which Wayland desktops and WSLg provide through XWayland. It needs the X11 development headers, on Ubuntu `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev`; without them CMake skips the viewer and says which headers are missing. `-DCRTDISPLAYKIT_VIEWER=OFF` skips it everywhere.
 
-`ctest` runs four tests: `renderers` and `c64-import` need no GPU, and `vulkan-renderers` and `vice-vulkan-stages` fail without a Vulkan device.
+`ctest` runs up to six tests. `renderers`, `c64-import`, and `cli` need no GPU, `job-runner` runs on Windows only, and `vulkan-renderers` and `vice-vulkan-stages` fail without a Vulkan device. `cli` runs `Verification/CLI/verify_cli.py` against the C++ tool and needs Python 3; without it CMake skips the test and says so.
 
-From a Mac, `remote-check.sh` copies `Cpp/`, the vectors and pictures its tests read, and the example pictures to a Windows machine over SSH and runs both checks there, in WSL and then on Windows:
+From a Mac, `remote-check.sh` copies `Cpp/`, the vectors, pictures, and scripts its tests read, and the example pictures to a Windows machine over SSH and runs both checks there, in WSL and then on Windows:
 
 ```sh
 Cpp/Scripts/remote-check.sh [--windows | --wsl] [--compile-shaders] <ssh host>
 ```
 
-The machine needs Windows OpenSSH with PowerShell as its shell, and for the WSL run a distribution with CMake, a C++ compiler, and a Vulkan driver such as Mesa's lavapipe. When the Windows check passes, the script copies the viewer and the example pictures to a directory every account can read, so that someone signed in at the machine's desktop can open them. `CRTDISPLAYKIT_REMOTE_DIRECTORY` sets the Windows directory to copy to, `C:/src/CRTDisplayKit` by default, `CRTDISPLAYKIT_REMOTE_VIEWER_DIRECTORY` the viewer's, `C:/src/crtdisplaykit-viewer` by default, and `CRTDISPLAYKIT_WSL_DISTRIBUTION` the WSL distribution.
+The machine needs Windows OpenSSH with PowerShell as its shell, and for the WSL run a distribution with CMake, a C++ compiler, Python 3, and a Vulkan driver such as Mesa's lavapipe. Without Python 3 on Windows, the Windows run skips the `cli` test. When the Windows check passes, the script copies the viewer and the example pictures to a directory every account can read, so that someone signed in at the machine's desktop can open them. `CRTDISPLAYKIT_REMOTE_DIRECTORY` sets the Windows directory to copy to, `C:/src/CRTDisplayKit` by default, `CRTDISPLAYKIT_REMOTE_VIEWER_DIRECTORY` the viewer's, `C:/src/crtdisplaykit-viewer` by default, and `CRTDISPLAYKIT_WSL_DISTRIBUTION` the WSL distribution.
 
 The code also builds and runs on macOS, which is not a target, with CMake and MoltenVK. volk looks for `libMoltenVK.dylib` when there is no Vulkan loader, so with Homebrew's MoltenVK run the Vulkan tests with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib`.
 
@@ -82,6 +83,27 @@ The tests and the viewer read these variables:
 | `CRTDISPLAYKIT_VULKAN_DEVICE` | Picks the first device whose name contains the text; otherwise a discrete GPU is preferred, then an integrated one, then any other |
 | `CRTDISPLAYKIT_VULKAN_VALIDATION=1` | Turns on `VK_LAYER_KHRONOS_validation` when it is installed; any validation error fails the Vulkan tests, and the viewer exits with status 1 |
 | `CRTDISPLAYKIT_DUMP_DIRECTORY` | Receives the RGBA bytes of each test output that does not match |
+
+## Command-Line Tool
+
+`crtdisplaykit` is the Swift package's command-line tool built on the C++ core. It takes the same commands and options and writes the same files and report lines, with the same defaults, output names, and exit statuses: 64 for a usage error and 1 for a failure. [The Swift guide](../USAGE.md#command-line-tool) describes them. It renders on the CPU. Its usage text and `config` output are the Swift tool's byte for byte, and its renders and palettes are the C++ renderers' outputs, which the [Exactness](#exactness) section compares with Swift's. Two differences remain:
+
+- When C64 import refuses a picture, the error names the reason in words, as in `error: 218 colors, more than sixteen`, where the Swift tool prints the error's case, `error: tooManyColors(count: 218, maximum: 16)`.
+- An indexed PNG has the Swift tool's pixels, palette, and transparency, but lodepng compresses it rather than ImageIO, so the file's size and its `bytes:` line differ.
+
+Arguments and paths are UTF-8. On Windows the tool reads its arguments as UTF-16, and it writes UTF-16 to a console and UTF-8 to a file or pipe, so paths outside the ANSI code page keep their letters. `-DCRTDISPLAYKIT_STATIC_CLI=ON` links the tool statically on Linux, as one file that loads no shared libraries.
+
+### Windows Job Runner
+
+`crtdisplaykit-jobs.exe` runs the tool for a program that cannot start a console program without a window: one that can open a program only through the Windows shell, which passes it no arguments, or whose way of running a command opens a console window. The job runner is a Windows GUI program that opens no window. It takes each job from its job folder, runs the tool's command, and answers in the same folder, until no job is left. The folder is the one its first argument names, or `crtdisplaykit-jobs` in the user's temporary folder. A caller:
+
+1. Writes `<id>.tmp` in the folder as UTF-8 lines: `arg=<argument>` for each argument in order, then `end`. It then renames the file to `<id>.job`, so that a runner never reads part of a job.
+2. Starts `crtdisplaykit-jobs.exe`.
+3. Waits for `<id>.done`, reads it, and deletes it. Its lines are `exit=<status>`, then `out=<line>` for each line of standard output and `err=<line>` for each line of standard error, then `end`.
+
+An id must be unique in the folder, and an argument cannot hold a line break. Give absolute input and output paths, since the runner's working directory is whatever started it. A job without `end`, or with any other line, is answered with status 64.
+
+Several callers and runners may share the folder, and each job is answered once. A runner claims a job by creating `<id>.lock`, which only one runner can create. It moves the job to `<id>.run`, writes its answer to `<id>.partial` and renames that to `<id>.done`, then deletes the run file and the lock. A caller should stop waiting after a time limit, since a runner that cannot write its answer leaves none.
 
 ## The Viewer
 
