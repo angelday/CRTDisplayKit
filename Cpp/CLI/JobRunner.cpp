@@ -10,6 +10,9 @@
 //   3. starts crtdisplaykit-jobs.exe;
 //   4. waits for <id>.done, reads it, and deletes it: "exit=<status>", then "out=<line>" for each line of standard
 //      output and "err=<line>" for each line of standard error, then "end".
+// A job whose first line is "start=<program>" starts that program with the job's arguments instead, without a console
+// window, and is answered as soon as the program has started: exit=0, or exit=1 with the reason. It is for callers that
+// must open another program with arguments, such as an emulator for a file they wrote.
 // Paths in arguments should be absolute: the runner's current directory is whatever started it. Several callers and
 // runners may share the folder; every job is answered once.
 
@@ -22,6 +25,8 @@
 #include <vector>
 
 namespace {
+
+using crtdisplaykit::cli::wide;
 
 bool readFile(const std::wstring& path, std::string& out) {
     HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -76,20 +81,68 @@ std::vector<std::string> lines(const std::string& text) {
     return out;
 }
 
+/// An argument as CommandLineToArgvW and the C runtime read it back: quoted when it is empty or holds white space or a
+/// quote, with the backslashes before a quote, and before the closing quote, doubled.
+std::wstring quoted(const std::wstring& argument) {
+    if (!argument.empty() && argument.find_first_of(L" \t\n\v\"") == std::wstring::npos) return argument;
+    std::wstring out = L"\"";
+    std::size_t backslashes = 0;
+    for (wchar_t character : argument) {
+        if (character == L'\\') {
+            ++backslashes;
+            continue;
+        }
+        out.append(character == L'"' ? backslashes * 2 + 1 : backslashes, L'\\');
+        backslashes = 0;
+        out += character;
+    }
+    out.append(backslashes * 2, L'\\');
+    out += L'"';
+    return out;
+}
+
+/// Starts a program without waiting for it. A console program gets no console window. The working folder is the
+/// program's own, for programs that look for their files beside them.
+crtdisplaykit::cli::Result startProgram(const std::string& program, const std::vector<std::string>& arguments) {
+    const std::wstring path = wide(program);
+    std::wstring commandLine = quoted(path);
+    for (const std::string& argument : arguments) commandLine += L" " + quoted(wide(argument));
+    const std::size_t separator = path.find_last_of(L"\\/");
+    const std::wstring folder = separator == std::wstring::npos ? std::wstring() : path.substr(0, separator);
+    STARTUPINFOW startup{};
+    startup.cb = sizeof startup;
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(path.c_str(), commandLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                        folder.empty() ? nullptr : folder.c_str(), &startup, &process)) {
+        return {1, "", "error: could not start " + program + " (Windows error " + std::to_string(GetLastError()) + ")\n"};
+    }
+    // The caller that started this runner may bring its windows to the front; let the program do the same.
+    AllowSetForegroundWindow(process.dwProcessId);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return {0, "", ""};
+}
+
 crtdisplaykit::cli::Result runJob(const std::string& job) {
+    std::string program;
     std::vector<std::string> arguments;
     bool complete = false;
+    bool first = true;
     for (const std::string& line : lines(job)) {
         if (complete) return {64, "", "error: text after end in the job\n"};
         if (line == "end") {
             complete = true;
         } else if (line.rfind("arg=", 0) == 0) {
             arguments.push_back(line.substr(4));
+        } else if (first && line.size() > 6 && line.rfind("start=", 0) == 0) {
+            program = line.substr(6);
         } else {
             return {64, "", "error: invalid job line " + line + "\n"};
         }
+        first = false;
     }
     if (!complete) return {64, "", "error: incomplete job\n"};
+    if (!program.empty()) return startProgram(program, arguments);
     try {
         return crtdisplaykit::cli::run(arguments);
     } catch (const std::exception& error) {
@@ -119,6 +172,11 @@ std::wstring jobFolder() {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    // Windows shows the working-in-background pointer for a program the shell starts until the program reads its
+    // message queue, for up to seconds. This program has no window, so it reads the empty queue once now.
+    MSG message;
+    PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+
     const std::wstring folder = jobFolder();
     if (folder.empty()) return 1;
     CreateDirectoryW(folder.c_str(), nullptr);

@@ -89,7 +89,7 @@ if(WIN32)
     add_executable(crtdisplaykit-jobs WIN32 CLI/JobRunner.cpp)
     target_compile_definitions(crtdisplaykit-jobs PRIVATE UNICODE _UNICODE)
     target_compile_options(crtdisplaykit-jobs PRIVATE ${CRTDISPLAYKIT_WARNINGS})
-    target_link_libraries(crtdisplaykit-jobs PRIVATE crtdisplaykit_cli shell32)
+    target_link_libraries(crtdisplaykit-jobs PRIVATE crtdisplaykit_cli shell32 user32)
 endif()
 
 enable_testing()

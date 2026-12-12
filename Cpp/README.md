@@ -95,13 +95,15 @@ Arguments and paths are UTF-8. On Windows the tool reads its arguments as UTF-16
 
 ### Windows Job Runner
 
-`crtdisplaykit-jobs.exe` runs the tool for a program that cannot start a console program without a window: one that can open a program only through the Windows shell, which passes it no arguments, or whose way of running a command opens a console window. The job runner is a Windows GUI program that opens no window. It takes each job from its job folder, runs the tool's command, and answers in the same folder, until no job is left. The folder is the one its first argument names, or `crtdisplaykit-jobs` in the user's temporary folder. A caller:
+`crtdisplaykit-jobs.exe` runs the tool for a program that cannot start a console program without a window: one that can open a program only through the Windows shell, which passes it no arguments, or whose way of running a command opens a console window. The job runner is a Windows GUI program that opens no window; it reads its empty message queue as it starts, so the pointer the shell shows while a program starts does not linger. It takes each job from its job folder, runs the tool's command, and answers in the same folder, until no job is left. The folder is the one its first argument names, or `crtdisplaykit-jobs` in the user's temporary folder. A caller:
 
 1. Writes `<id>.tmp` in the folder as UTF-8 lines: `arg=<argument>` for each argument in order, then `end`. It then renames the file to `<id>.job`, so that a runner never reads part of a job.
 2. Starts `crtdisplaykit-jobs.exe`.
 3. Waits for `<id>.done`, reads it, and deletes it. Its lines are `exit=<status>`, then `out=<line>` for each line of standard output and `err=<line>` for each line of standard error, then `end`.
 
 An id must be unique in the folder, and an argument cannot hold a line break. Give absolute input and output paths, since the runner's working directory is whatever started it. A job without `end`, or with any other line, is answered with status 64.
+
+A job whose first line is `start=<program>` starts that program with the job's arguments instead of running the tool, for a caller that must open another program with arguments, such as an emulator for a file it wrote. The program's path must be absolute. It starts in its own folder, without a console window, and the job is answered as soon as it has started: status 0, or status 1 with the reason.
 
 Several callers and runners may share the folder, and each job is answered once. A runner claims a job by creating `<id>.lock`, which only one runner can create. It moves the job to `<id>.run`, writes its answer to `<id>.partial` and renames that to `<id>.done`, then deletes the run file and the lock. A caller should stop waiting after a time limit, since a runner that cannot write its answer leaves none.
 

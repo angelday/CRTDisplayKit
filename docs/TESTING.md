@@ -133,7 +133,7 @@ The C++ import test needs no GPU. It requires every value of `import-vectors.jso
 
 The `cli` test runs `Verification/CLI/verify_cli.py`, the Swift tool's checks, against the C++ tool; CMake skips it when it cannot find Python 3. On a Mac, building the C++ code with CMake and passing the Swift tool as `--reference-executable` also requires every render, export, and palette to decode to the same pixels as the Swift tool's. Refused imports are worded differently and indexed PNGs are compressed differently, as [the C++ README](../Cpp/README.md#command-line-tool) says, so their messages and file sizes are not compared.
 
-The job runner test runs on Windows only. It checks that `crtdisplaykit-jobs.exe` is a GUI program, so that it opens no console. In a folder whose name holds letters outside the ANSI code page, `%PATH%`, `&`, and parentheses, it runs a 2x render, an indexed export, a palette, a missing input, and an invalid scale through the runner, and checks each status, message, reported path, and PNG. A job without `end` must be answered with status 64. Finally it submits 24 jobs and starts 8 runners at once: every job must be answered once, and nothing may be left in the folder.
+The job runner test runs on Windows only. It checks that `crtdisplaykit-jobs.exe` is a GUI program, so that it opens no console. In a folder whose name holds letters outside the ANSI code page, `%PATH%`, `&`, and parentheses, it runs a 2x render, an indexed export, a palette, a missing input, and an invalid scale through the runner, and checks each status, message, reported path, and PNG. A job without `end` must be answered with status 64. A start job starts a second runner on a folder whose name has spaces and ends in a backslash, which must reach it as one argument, so the second runner answers a job there; a start job for a missing program must be answered with status 1 naming it, and a start line after the first line with status 64. Finally it submits 24 jobs and starts 8 runners at once: every job must be answered once, and nothing may be left in the folder.
 
 | Comparison | Required result |
 |---|---|
@@ -145,7 +145,7 @@ The job runner test runs on Windows only. It checks that `crtdisplaykit-jobs.exe
 | C++ C64 import → `import-vectors.json` and `PaletteMappings/cases.json` | Exact; CIEDE2000 distances within 1e-9 relative |
 | C++ CLI → `verify_cli.py` | Every case passes |
 | C++ CLI → Swift CLI, with `--reference-executable` on a Mac | Same decoded pixels in every case |
-| Windows job runner → the console tool's statuses, messages, and files | Exact, each job answered once |
+| Windows job runner → the console tool's statuses, messages, and files, and started programs' arguments | Exact, each job answered once |
 | Committed SPIR-V header → shaders compiled with the glslang version it records | Identical file |
 
 The checks build `crtdisplaykit-viewer` but do not run it. The user verifies it at a desktop: opening a picture and dropping one on the window, each key, including G on both renderers, the window's size at display scales of 100%, 150%, and 200%, moving the window between displays with different scales, and the picture's sharpness at one output pixel per device pixel.

@@ -1,7 +1,8 @@
 // Drives crtdisplaykit-jobs.exe as a caller does: job files in a folder, runners started with the folder, answers
 // read back. Checks that the runner is a GUI program, so it never opens a console window; renders, indexed export,
 // and palettes into a folder with a non-ASCII, percent, and ampersand name; error and usage statuses; malformed jobs;
-// and a burst of jobs claimed by several runners at once, each answered exactly once.
+// start jobs, which start a program with arguments that need quoting; and a burst of jobs claimed by several runners
+// at once, each answered exactly once.
 //
 // Usage: crtdisplaykit-job-runner-tests <crtdisplaykit-jobs.exe> <C64 picture.png>
 
@@ -209,6 +210,39 @@ int wmain(int argc, wchar_t** argv) {
 
     Answer version = folder.run("version", {"--version"});
     check(version.status == 0 && version.output.size() == 1, "version");
+
+    // A start job starts a second runner on its own folder. The folder's name has spaces and needs quoting, and its
+    // trailing backslash would escape the closing quote if it were not doubled. The second runner answers there.
+    Folder second(runner, awkward / "started jobs");
+    second.submit("second", {"--version"});
+    folder.write("start", "start=" + pathText(runner) + "\narg=" + pathText(awkward / "started jobs") + "\\\nend\n");
+    process = folder.start();
+    Answer start = folder.wait("start");
+    check(start.status == 0 && start.errors.empty(), "start: exit status 0 once the program has started");
+    Answer secondAnswer = second.wait("second");
+    check(secondAnswer.status == 0 && secondAnswer.output == version.output,
+          "start: the started program read its quoted argument and answered in that folder");
+    WaitForSingleObject(process, 60000);
+    CloseHandle(process);
+
+    Answer startMissing = [&] {
+        folder.write("start-missing", "start=" + pathText(awkward / "missing.exe") + "\nend\n");
+        HANDLE starter = folder.start();
+        Answer answer = folder.wait("start-missing");
+        WaitForSingleObject(starter, 60000);
+        CloseHandle(starter);
+        return answer;
+    }();
+    check(startMissing.status == 1 && !startMissing.errors.empty()
+              && startMissing.errors[0].rfind("error: could not start " + pathText(awkward / "missing.exe"), 0) == 0,
+          "start: a missing program is answered with exit status 1 and names it");
+
+    folder.write("start-late", "arg=--version\nstart=" + pathText(runner) + "\nend\n");
+    process = folder.start();
+    Answer late = folder.wait("start-late");
+    check(late.status == 64, "start: a start line after the first line is invalid: 64");
+    WaitForSingleObject(process, 60000);
+    CloseHandle(process);
 
     // A burst: 24 jobs and 8 runners started together. Each job must be answered once, and nothing may be left behind.
     constexpr int jobs = 24;
