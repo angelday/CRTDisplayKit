@@ -88,7 +88,7 @@ VICE renders its CRT only at double size. `2x` is VICE's window at double size a
 
 ### CRT-Geom Deluxe
 
-CRT-Geom Deluxe draws MAME 0.289's CRT-Geom Deluxe preset as the native `CRTRenderer.crtGeomDeluxe` does: the picture's colors through MAME's screen brightness and contrast and its HLSL saturation, then the preset's passes, on a curved tube with rounded corners or flat. C64 art draws in the canonical palette. Its settings carry a `crt-geom-deluxe-` prefix, use MAME's units and ranges, and default to the preset with its colors unchanged; see [Rendering Settings](#rendering-settings). The JavaScript renderer is checked against the native CPU renderer's test vectors within the tolerance below, since platforms may round sines, powers, and exponentials differently; in Node on macOS it matches all of them byte for byte.
+CRT-Geom Deluxe draws MAME 0.289's CRT-Geom Deluxe preset as the native `CRTRenderer.crtGeomDeluxe` does: the picture's colors through MAME's screen brightness and contrast and its HLSL saturation, then the preset's passes, flat or on a curved tube with rounded corners. C64 art draws in the canonical palette. Its settings carry a `crt-geom-deluxe-` prefix, use MAME's units and ranges, and default to the preset with its colors unchanged, except that the tube is flat until `crt-geom-deluxe-curvature` curves it, as everywhere in CRTDisplayKit; see [Rendering Settings](#rendering-settings). The JavaScript renderer is checked against the native CPU renderer's test vectors within the tolerance below, since platforms may round sines, powers, and exponentials differently; in Node on macOS it matches all of them byte for byte.
 
 ### WebGL And The CPU
 
@@ -159,7 +159,7 @@ VICE's configuration stores these as integers, such as 1250 for 125% contrast an
 
 | HTML attribute | JavaScript property | Values, with MAME's slider name | Default |
 |---|---|---|---|
-| `crt-geom-deluxe-curvature` | `crtGeomDeluxeCurvature` | Boolean; a curved tube with rounded corners, or flat | `true` |
+| `crt-geom-deluxe-curvature` | `crtGeomDeluxeCurvature` | Boolean; a curved tube with rounded corners, or flat | `false` |
 | `crt-geom-deluxe-brightness` | `crtGeomDeluxeBrightness` | 0.1 through 2; Screen Brightness | `1` |
 | `crt-geom-deluxe-contrast` | `crtGeomDeluxeContrast` | 0.1 through 2; Screen Contrast | `1` |
 | `crt-geom-deluxe-saturation` | `crtGeomDeluxeSaturation` | 0 through 4; Color Saturation | `1` |

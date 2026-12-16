@@ -59,8 +59,8 @@ too. Indexed export still maps a picture whose
 colors are not C64 colors. VICE reads such colors as colors of the
 canonical palette's space, so its settings move them as they move the
 C64's colors; the VIC-II model does not apply to them. If output.png is
-omitted, the output is <input>-<renderer>-<scale>.png, with -flat before
-the scale when curvature is off.
+omitted, the output is <input>-<renderer>-<scale>.png, with -curved
+before the scale when curvature is on.
 
 Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
 and contrast), independent of display settings.
@@ -73,7 +73,8 @@ Options:
   --renderer vice|crt-geom-deluxe
       Choose the renderer (default vice for C64 art, crt-geom-deluxe
       otherwise). --config and --vicii-model choose VICE, and
-      --no-curvature and --crt-geom-deluxe-* choose CRT-Geom Deluxe.
+      --curvature, --no-curvature, and --crt-geom-deluxe-* choose
+      CRT-Geom Deluxe.
   --pixel-aspect square|c64|amiga-pal|amiga-ntsc|snes|mega-drive|neo-geo|vga|<n>
       The pixel aspect (width over height) of a picture in its own
       colors, for 2x and 3x (default square). C64 art always uses the
@@ -81,8 +82,11 @@ Options:
   --full-color
       Render any picture in its own colors, without deciding whether it
       is C64 art.
+  --curvature
+      Draw CRT-Geom Deluxe's picture on a curved tube with rounded
+      corners, as MAME's preset does.
   --no-curvature
-      Draw CRT-Geom Deluxe's picture flat instead of on a curved tube.
+      Draw CRT-Geom Deluxe's picture flat (default).
   --crt-geom-deluxe-brightness 0.1-2
   --crt-geom-deluxe-contrast 0.1-2
   --crt-geom-deluxe-saturation 0-4
@@ -315,8 +319,8 @@ struct RenderOptions {
     CRTGeomDeluxeSettings deluxe;
 
     std::string defaultSuffix(RendererChoice choice) const {
-        std::string flat = choice == RendererChoice::crtGeomDeluxe && !deluxe.curvature ? "-flat" : "";
-        return std::string(rawValue(choice)) + flat + "-" + std::to_string(scale) + "x";
+        std::string curved = choice == RendererChoice::crtGeomDeluxe && deluxe.curvature ? "-curved" : "";
+        return std::string(rawValue(choice)) + curved + "-" + std::to_string(scale) + "x";
     }
 };
 
@@ -331,7 +335,8 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
     std::optional<int> renderScale;
     std::optional<RendererChoice> renderer;
     std::optional<fs::path> configurationPath;
-    bool usesCurvature = true;
+    // Set by --curvature or --no-curvature; otherwise CRT-Geom Deluxe's default, flat.
+    std::optional<bool> curvature;
     bool usesSquarePixels = false;
     bool usesFullColor = false;
     std::vector<std::pair<CRTGeomDeluxeSettings::Setting, double>> deluxeColors;
@@ -369,8 +374,10 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
             } else {
                 usageError("invalid renderer " + choice + "; expected vice or crt-geom-deluxe");
             }
+        } else if (argument == "--curvature") {
+            curvature = true;
         } else if (argument == "--no-curvature") {
-            usesCurvature = false;
+            curvature = false;
         } else if (matches("config")) {
             bool attached = argument != "--config";
             std::string path = value("config");
@@ -426,10 +433,10 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
     if (renderScale) {
         // A renderer's own options choose it, as --renderer does.
         bool usesVICEOptions = configurationPath || model;
-        bool usesDeluxeOptions = !usesCurvature || !deluxeColors.empty();
+        bool usesDeluxeOptions = curvature.has_value() || !deluxeColors.empty();
         if (usesVICEOptions && usesDeluxeOptions) {
-            usageError("--no-curvature and --crt-geom-deluxe-* are CRT-Geom Deluxe options; --config and "
-                       "--vicii-model are VICE options");
+            usageError("--curvature, --no-curvature, and --crt-geom-deluxe-* are CRT-Geom Deluxe options; --config "
+                       "and --vicii-model are VICE options");
         }
         if (usesVICEOptions) {
             if (renderer == RendererChoice::crtGeomDeluxe) usageError("--config and --vicii-model require --renderer vice");
@@ -437,7 +444,7 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
         }
         if (usesDeluxeOptions) {
             if (renderer == RendererChoice::vice) {
-                usageError("--no-curvature and --crt-geom-deluxe-* require --renderer crt-geom-deluxe");
+                usageError("--curvature, --no-curvature, and --crt-geom-deluxe-* require --renderer crt-geom-deluxe");
             }
             renderer = RendererChoice::crtGeomDeluxe;
         }
@@ -447,7 +454,7 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
         options.fullColor = usesFullColor;
         options.pixelAspect = pixelAspect;
         options.renderer = renderer;
-        options.deluxe.curvature = usesCurvature;
+        options.deluxe.curvature = curvature.value_or(options.deluxe.curvature);
         for (const auto& [setting, number] : deluxeColors) options.deluxe[setting] = number;
         options.vice = configurationPath ? loadVICESettings(*configurationPath) : VICESettings{};
         if (model) options.vice.model = *model;
@@ -455,7 +462,7 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
         command.render = options;
     } else {
         if (configurationPath) usageError("--config requires --render 2x or --render 3x");
-        if (usesSquarePixels || usesFullColor || model || renderer || !usesCurvature || pixelAspect
+        if (usesSquarePixels || usesFullColor || model || renderer || curvature || pixelAspect
             || !deluxeColors.empty()) {
             usageError("render options require --render 2x or --render 3x");
         }
@@ -557,7 +564,7 @@ void runRender(const RenderCommand& command, const RenderOptions& options, std::
         out += "renderer: CRT-Geom Deluxe (MAME 0.289 preset)\n";
     }
     if (renderer == RendererChoice::crtGeomDeluxe) {
-        if (!options.deluxe.curvature) out += "curvature: off\n";
+        if (options.deluxe.curvature) out += "curvature: on\n";
         bool adjusted = std::any_of(colorOptions.begin(), colorOptions.end(), [&](const ColorOption& option) {
             return options.deluxe[option.setting] != CRTGeomDeluxeSettings::defaultValue(option.setting);
         });

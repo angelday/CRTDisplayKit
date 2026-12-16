@@ -127,21 +127,23 @@ final class CRTGeomDeluxeVectorTests: XCTestCase {
     private static let images = ["c64": "CRTGeomDeluxe/c64-40x25.png", "rgb": "CRTGeomDeluxe/rgb-40x25.png",
                                  "wide": "CRTGeomDeluxe/rgb-960x6.png"]
 
-    /// The preset, the flat tube, the color sliders alone, every slider moved, and each range's ends.
+    /// The preset on a curved tube, the flat tube, and, curved, the color sliders alone, every slider moved, and each
+    /// range's ends.
     private static let settings: [(String, CRTGeomDeluxeSettings)] = {
-        var minimum = CRTGeomDeluxeSettings()
-        var maximum = CRTGeomDeluxeSettings()
+        var minimum = CRTGeomDeluxeSettings(curvature: true)
+        var maximum = CRTGeomDeluxeSettings(curvature: true)
         for setting in CRTGeomDeluxeSettings.Setting.allCases {
             minimum[setting] = setting.range.lowerBound
             maximum[setting] = setting.range.upperBound
         }
         return [
-            ("preset", .default),
+            ("preset", CRTGeomDeluxeSettings(curvature: true)),
             ("flat", CRTGeomDeluxeSettings(curvature: false)),
-            ("colors", CRTGeomDeluxeSettings(brightness: 1.2, contrast: 0.85, saturation: 1.6)),
-            ("moved", CRTGeomDeluxeSettings(maskStrength: 0.6, maskBrightBoost: 0.25, spotSize: 0.38, spotGrowth: 0.2,
-                                            rasterBloom: 0.04, halation: 0.2, blurWidth: 3.5, radius: 2.2, crtGamma: 2.8,
-                                            brightness: 0.9, contrast: 1.15, saturation: 0.7)),
+            ("colors", CRTGeomDeluxeSettings(curvature: true, brightness: 1.2, contrast: 0.85, saturation: 1.6)),
+            ("moved", CRTGeomDeluxeSettings(curvature: true, maskStrength: 0.6, maskBrightBoost: 0.25, spotSize: 0.38,
+                                            spotGrowth: 0.2, rasterBloom: 0.04, halation: 0.2, blurWidth: 3.5,
+                                            radius: 2.2, crtGamma: 2.8, brightness: 0.9, contrast: 1.15,
+                                            saturation: 0.7)),
             ("minimum", minimum),
             ("maximum", maximum),
         ]

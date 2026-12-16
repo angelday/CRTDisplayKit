@@ -8,10 +8,11 @@ namespace crtdisplaykit {
 
 /// CRT-Geom Deluxe's settings: its curvature switch, nine of the preset's MAME sliders, and three of MAME's color
 /// sliders, in MAME's units. MAME 0.289's Deluxe preset supplies every value not listed here, and the defaults are the
-/// preset with its colors unchanged. The renderer clamps each slider to its range, as MAME's slider menu does.
+/// preset with its colors unchanged, drawn flat. The renderer clamps each slider to its range, as MAME's slider menu
+/// does.
 struct CRTGeomDeluxeSettings {
-    /// Draws the picture on a curved tube with rounded corners, as the preset does. Off draws it flat.
-    bool curvature = true;
+    /// Draws the picture on a curved tube with rounded corners, as the preset does. Off, the default, draws it flat.
+    bool curvature = false;
     /// MAME's "Screen Brightness": an offset added to every channel before the shader, with 1 adding nothing.
     double brightness = 1;
     /// MAME's "Screen Contrast": a gain on every channel before the shader, with 1 leaving it as it is.

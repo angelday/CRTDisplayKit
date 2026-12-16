@@ -1,6 +1,6 @@
 # CRTDisplayKit
 
-CRTDisplayKit puts RGB pixel art on an emulated CRT. It has two renderers: the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10 and MAME 0.289's CRT-Geom Deluxe preset. Either one draws any picture, and the caller picks.
+CRTDisplayKit puts RGB pixel art on an emulated CRT. It has two renderers: the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10 and MAME 0.289's CRT-Geom Deluxe preset. Either one draws any picture, and the caller picks. CRT-Geom Deluxe draws a flat tube by default, unlike MAME's preset, which curves it; curvature is a setting in every interface.
 
 C64 art comes first. A picture with at most sixteen C64 colors maps to the C64's color indices and renders through VICE by default, as VICE shows a C64 screen. Any other picture, such as a screenshot from a 16-bit era machine, renders in its own colors through CRT-Geom Deluxe by default, at the pixel aspect of the machine it came from.
 

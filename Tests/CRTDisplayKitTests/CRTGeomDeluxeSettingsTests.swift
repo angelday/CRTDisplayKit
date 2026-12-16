@@ -41,7 +41,7 @@ final class CRTGeomDeluxeSettingsTests: XCTestCase {
             XCTAssertEqual(setting.range, slider.range, setting.title)
             XCTAssertEqual(setting.step, slider.step, setting.title)
         }
-        XCTAssertTrue(CRTGeomDeluxeSettings.default.curvature)
+        XCTAssertFalse(CRTGeomDeluxeSettings.default.curvature)
         XCTAssertEqual(CRTGeomDeluxeSettings.Setting.maskStrength.displayString(for: 0.4), "0.40")
         XCTAssertEqual(CRTGeomDeluxeSettings.Setting.rasterBloom.displayString(for: 0.01), "0.010")
         XCTAssertEqual(CRTGeomDeluxeSettings.Setting.radius.displayString(for: 3.5), "3.5")
@@ -133,11 +133,13 @@ final class CRTGeomDeluxeSettingsTests: XCTestCase {
         XCTAssertEqual(try metal.render(canonical, renderer: adjusting), expectedMetal)
     }
 
-    /// Out-of-range values draw as the nearest end of their range, and a value that is not a number as the preset.
+    /// Out-of-range values draw as the nearest end of their range, and a value that is not a number as the preset, on a
+    /// curved tube, which uses the radius.
     func testTheRendererClampsSliders() throws {
         let picture = try Self.picture(width: 48, height: 32)
-        var outside = CRTGeomDeluxeSettings()
-        var ends = CRTGeomDeluxeSettings()
+        let curved = CRTGeomDeluxeSettings(curvature: true)
+        var outside = curved
+        var ends = curved
         for (number, setting) in CRTGeomDeluxeSettings.Setting.allCases.enumerated() {
             let low = number.isMultiple(of: 2)
             outside[setting] = low ? setting.range.lowerBound - 5 : setting.range.upperBound + 5
@@ -146,11 +148,11 @@ final class CRTGeomDeluxeSettingsTests: XCTestCase {
         XCTAssertEqual(outside.clamped, ends)
         XCTAssertEqual(try renders(picture, outside), try renders(picture, ends))
 
-        var notANumber = CRTGeomDeluxeSettings()
+        var notANumber = curved
         notANumber.halation = .nan
         notANumber.radius = .nan
-        XCTAssertEqual(notANumber.clamped, .default)
-        XCTAssertEqual(try renders(picture, notANumber), try renders(picture, .default))
+        XCTAssertEqual(notANumber.clamped, curved)
+        XCTAssertEqual(try renders(picture, notANumber), try renders(picture, curved))
     }
 
     /// The CPU render, then the Metal render.

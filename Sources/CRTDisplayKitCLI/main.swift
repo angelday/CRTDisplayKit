@@ -117,7 +117,7 @@ private func runRender(_ command: RenderCommand, options: RenderOptions) throws 
         rendered = try CRTRenderer.crtGeomDeluxe(options.deluxe).render(picture, output: output)
         print("renderer: \(renderer.name)")
     }
-    if renderer == .crtGeomDeluxe, !options.deluxe.curvature { print("curvature: off") }
+    if renderer == .crtGeomDeluxe, options.deluxe.curvature { print("curvature: on") }
     if renderer == .crtGeomDeluxe,
        crtGeomDeluxeColorOptions.contains(where: { options.deluxe[$0.setting] != $0.setting.defaultValue }) {
         let colors = crtGeomDeluxeColorOptions.map { option in
@@ -269,7 +269,8 @@ private struct RenderCommand {
         var renderScale: RenderScale?
         var renderer: RendererChoice?
         var configurationURL: URL?
-        var usesCurvature = true
+        // Set by --curvature or --no-curvature; otherwise CRT-Geom Deluxe's default, flat.
+        var curvature: Bool?
         var usesSquarePixels = false
         var usesFullColor = false
         var deluxeColors: [CRTGeomDeluxeSettings.Setting: Double] = [:]
@@ -305,8 +306,10 @@ private struct RenderCommand {
                     throw CLIError.invalidRenderer(value)
                 }
                 renderer = choice
+            } else if argument == "--curvature" {
+                curvature = true
             } else if argument == "--no-curvature" {
-                usesCurvature = false
+                curvature = false
             } else if argument == "--config" {
                 index += 1
                 guard index < arguments.count else {
@@ -383,7 +386,7 @@ private struct RenderCommand {
         if let renderScale {
             // A renderer's own options choose it, as --renderer does.
             let usesVICEOptions = configurationURL != nil || viciiModel != nil
-            let usesDeluxeOptions = !usesCurvature || !deluxeColors.isEmpty
+            let usesDeluxeOptions = curvature != nil || !deluxeColors.isEmpty
             if usesVICEOptions && usesDeluxeOptions {
                 throw CLIError.conflictingRendererOptions
             }
@@ -395,7 +398,8 @@ private struct RenderCommand {
                 guard renderer != .vice else { throw CLIError.curvatureRequiresCRTGeomDeluxe }
                 renderer = .crtGeomDeluxe
             }
-            var deluxe = CRTGeomDeluxeSettings(curvature: usesCurvature)
+            var deluxe = CRTGeomDeluxeSettings.default
+            deluxe.curvature = curvature ?? deluxe.curvature
             for (setting, value) in deluxeColors {
                 deluxe[setting] = value
             }
@@ -415,7 +419,7 @@ private struct RenderCommand {
             guard configurationURL == nil else {
                 throw CLIError.configurationRequiresRender
             }
-            guard !usesSquarePixels, !usesFullColor, viciiModel == nil, renderer == nil, usesCurvature,
+            guard !usesSquarePixels, !usesFullColor, viciiModel == nil, renderer == nil, curvature == nil,
                   pixelAspect == nil, deluxeColors.isEmpty else {
                 throw CLIError.renderOptionsRequireRender
             }
@@ -446,8 +450,8 @@ private struct RenderOptions {
     let deluxe: CRTGeomDeluxeSettings
 
     func defaultSuffix(for renderer: RendererChoice) -> String {
-        let flat = renderer == .crtGeomDeluxe && !deluxe.curvature ? "-flat" : ""
-        return "\(renderer.rawValue)\(flat)-\(scale.label)"
+        let curved = renderer == .crtGeomDeluxe && deluxe.curvature ? "-curved" : ""
+        return "\(renderer.rawValue)\(curved)-\(scale.label)"
     }
 }
 
@@ -695,8 +699,8 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     colors are not C64 colors. VICE reads such colors as colors of the
     canonical palette's space, so its settings move them as they move the
     C64's colors; the VIC-II model does not apply to them. If output.png is
-    omitted, the output is <input>-<renderer>-<scale>.png, with -flat before
-    the scale when curvature is off.
+    omitted, the output is <input>-<renderer>-<scale>.png, with -curved
+    before the scale when curvature is on.
 
     Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
     and contrast), independent of display settings.
@@ -709,7 +713,8 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       --renderer vice|crt-geom-deluxe
           Choose the renderer (default vice for C64 art, crt-geom-deluxe
           otherwise). --config and --vicii-model choose VICE, and
-          --no-curvature and --crt-geom-deluxe-* choose CRT-Geom Deluxe.
+          --curvature, --no-curvature, and --crt-geom-deluxe-* choose
+          CRT-Geom Deluxe.
       --pixel-aspect square|c64|amiga-pal|amiga-ntsc|snes|mega-drive|neo-geo|vga|<n>
           The pixel aspect (width over height) of a picture in its own
           colors, for 2x and 3x (default square). C64 art always uses the
@@ -717,8 +722,11 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
       --full-color
           Render any picture in its own colors, without deciding whether it
           is C64 art.
+      --curvature
+          Draw CRT-Geom Deluxe's picture on a curved tube with rounded
+          corners, as MAME's preset does.
       --no-curvature
-          Draw CRT-Geom Deluxe's picture flat instead of on a curved tube.
+          Draw CRT-Geom Deluxe's picture flat (default).
       --crt-geom-deluxe-brightness 0.1-2
       --crt-geom-deluxe-contrast 0.1-2
       --crt-geom-deluxe-saturation 0-4
@@ -796,9 +804,9 @@ enum CLIError: Error, CustomStringConvertible {
         case .pixelAspectRequiresRGB:
             return "--pixel-aspect applies to pictures in their own colors; C64 art uses the C64's PAL aspect unless --full-color is given"
         case .conflictingRendererOptions:
-            return "--no-curvature and --crt-geom-deluxe-* are CRT-Geom Deluxe options; --config and --vicii-model are VICE options"
+            return "--curvature, --no-curvature, and --crt-geom-deluxe-* are CRT-Geom Deluxe options; --config and --vicii-model are VICE options"
         case .curvatureRequiresCRTGeomDeluxe:
-            return "--no-curvature and --crt-geom-deluxe-* require --renderer crt-geom-deluxe"
+            return "--curvature, --no-curvature, and --crt-geom-deluxe-* require --renderer crt-geom-deluxe"
         case .viceOptionsRequireVICE:
             return "--config and --vicii-model require --renderer vice"
         case .invalidCRTGeomDeluxeValue(let option, let value, let range):

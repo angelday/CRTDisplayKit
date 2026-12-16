@@ -132,7 +132,7 @@ def main():
     if reference:
         assert defaults == json.loads(invoke(["config"], binary=reference).stdout)
     help_text = invoke(["--help"]).stdout
-    assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--no-curvature",
+    assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--curvature", "--no-curvature",
                                                   "--pixel-aspect", "--full-color", "--crt-geom-deluxe-brightness",
                                                   "--crt-geom-deluxe-contrast", "--crt-geom-deluxe-saturation"))
     results.extend([{"case": "version-one configuration", "passed": True}, {"case": "help", "passed": True}])
@@ -222,22 +222,25 @@ def main():
         assert rgba[:4] == bytes([0, 0, 0, 255]) and any(rgba[0::4])
         if scale == 3:
             assert rgba != vice_3x
-            curved = rgba
+            flat = rgba
     invoke(["--render", "3x", "--renderer=crt-geom-deluxe", "--square-pixels", source, work / "deluxe-square.png"])
     assert decode_png(work / "deluxe-square.png")[:2] == (960, 600)
-    invoke(["--render", "3x", "--no-curvature", source])
-    width, height, flat, _ = decode_png(work / f"{source.stem}-crt-geom-deluxe-flat-3x.png")
-    assert (width, height) == (900, 600) and flat != curved and set(flat[3::4]) == {255}
+    # The tube is flat by default; --no-curvature says so, and --curvature curves it.
+    invoke(["--render", "3x", "--no-curvature", source, work / "deluxe-no-curvature.png"])
+    assert decode_png(work / "deluxe-no-curvature.png")[2] == flat
+    invoke(["--render", "3x", "--curvature", source])
+    width, height, curved, _ = decode_png(work / f"{source.stem}-crt-geom-deluxe-curved-3x.png")
+    assert (width, height) == (900, 600) and curved != flat and set(curved[3::4]) == {255}
     assert "transparency" in invoke(["--render", "3x", "--renderer", "crt-geom-deluxe", transparent,
                                      work / "rejected.png"], code=1).stderr
-    results.append({"case": "CRT-Geom Deluxe on a C64 picture: sizes, square pixels, flat, transparency", "passed": True})
+    results.append({"case": "CRT-Geom Deluxe on a C64 picture: sizes, square pixels, flat by default, curved, transparency", "passed": True})
 
     # Halation spills past a bright stripe on the flat tube.
     glow_input = work / "geom-glow.png"
     row = [(255, 255, 255, 255) if 150 <= x < 160 else (0, 0, 0, 255) for x in range(320)]
     write_rgba(glow_input, row * 32, width=320)
     invoke(["--render", "2x", "--no-curvature", "--square-pixels", glow_input])
-    width, height, deluxe, _ = decode_png(work / "geom-glow-crt-geom-deluxe-flat-2x.png")
+    width, height, deluxe, _ = decode_png(work / "geom-glow-crt-geom-deluxe-2x.png")
     assert (width, height) == (640, 64) and set(deluxe[3::4]) == {255}
     glow_pixel = ((height // 2) * width + 325) * 4
     far_pixel = ((height // 2) * width + 350) * 4
@@ -265,8 +268,8 @@ def main():
     # One partially transparent corner pixel makes the gray picture full-color input.
     write_rgba(geom_input, [(160, 160, 160, 254)] + [(160, 160, 160, 255)] * (24 * 19 - 1), width=24, srgb=True)
     for scale in (2, 3):
-        invoke(["--render", f"{scale}x", "--renderer", "crt-geom-deluxe", geom_input])
-        width, height, rgba, chunks = decode_png(work / f"geom-gray-crt-geom-deluxe-{scale}x.png")
+        invoke(["--render", f"{scale}x", "--renderer", "crt-geom-deluxe", "--curvature", geom_input])
+        width, height, rgba, chunks = decode_png(work / f"geom-gray-crt-geom-deluxe-curved-{scale}x.png")
         assert (width, height) == (24 * scale, 19 * scale) and set(rgba[3::4]) == {255}
         assert b"iCCP" in chunks or b"sRGB" in chunks
         center = ((height // 2) * width + width // 2) * 4
@@ -274,9 +277,10 @@ def main():
         next_red, next_green, next_blue = rgba[center + 4:center + 7]
         # The aperture mask alternates magenta and green output columns.
         assert 0 < green < red == blue and 0 < next_red == next_blue < next_green
+        # The curved tube's rounded corners are black.
         assert rgba[:3] == bytes(3)
-    invoke(["--render", "3x", "--no-curvature", geom_input])
-    flat_width, flat_height, flat, _ = decode_png(work / "geom-gray-crt-geom-deluxe-flat-3x.png")
+    invoke(["--render", "3x", geom_input])
+    flat_width, flat_height, flat, _ = decode_png(work / "geom-gray-crt-geom-deluxe-3x.png")
     assert (flat_width, flat_height) == (width, height) and flat != rgba
     # Equal input, scanline phase, and mask phase at two points along the flat top edge.
     left = (width // 6) * 4
@@ -367,9 +371,10 @@ def main():
     for arguments in (["--renderer", "crt-geom-deluxe", "--config", config_path],
                       ["--renderer", "crt-geom-deluxe", "--vicii-model", "8565"],
                       ["--renderer", "vice", "--no-curvature"], ["--config", config_path, "--no-curvature"],
+                      ["--renderer", "vice", "--curvature"], ["--vicii-model", "8565", "--curvature"],
                       ["--renderer", "colodore"], ["--renderer"], ["--rgb"], ["--crt-geom-deluxe"]):
         invoke(["--render", "3x", *arguments, source, work / "rejected.png"], code=64)
-    for arguments in (["--renderer", "vice"], ["--no-curvature"]):
+    for arguments in (["--renderer", "vice"], ["--curvature"], ["--no-curvature"]):
         invoke([*arguments, source, work / "rejected.png"], code=64)
     results.append({"case": "renderer option combinations rejected", "passed": True})
 

@@ -109,7 +109,7 @@ test("settings reject unknown keys, values outside MAME's ranges, and a non-Bool
 
 test("the tolerance tells the shader's preset from moved sliders, as the Swift tests do", () => {
   assert.ok(isCRTGeomDeluxeShaderPreset(DEFAULT_CRT_GEOM_DELUXE_SETTINGS));
-  assert.ok(isCRTGeomDeluxeShaderPreset(normalizeCRTGeomDeluxeSettings({ curvature: false, brightness: 1.5, contrast: 0.5, saturation: 2 })));
+  assert.ok(isCRTGeomDeluxeShaderPreset(normalizeCRTGeomDeluxeSettings({ curvature: true, brightness: 1.5, contrast: 0.5, saturation: 2 })));
   assert.ok(!isCRTGeomDeluxeShaderPreset(normalizeCRTGeomDeluxeSettings({ halation: 0.2 })));
   const preset = DEFAULT_CRT_GEOM_DELUXE_SETTINGS;
   const moved = normalizeCRTGeomDeluxeSettings({ spotSize: 0.5 });

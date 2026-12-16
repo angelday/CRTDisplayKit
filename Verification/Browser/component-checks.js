@@ -640,8 +640,8 @@ export async function runComponentChecks(api,component,fixtures,origin,corsOrigi
       };
       check(deluxe.state.display.pictureKind==="rgb"&&deluxe.state.display.activeRenderer==="crt-geom-deluxe"&&deluxe.readback().width===92,"a picture in its own colors draws with CRT-Geom Deluxe at its pixel aspect");
       expectDeluxe("CRT-Geom Deluxe draws the picture at 2x with the SNES pixel aspect");
-      deluxe.setAttribute("crt-geom-deluxe-halation","0.2");deluxe.setAttribute("crt-geom-deluxe-curvature","false");deluxe.crtGeomDeluxeSaturation=1.6;
-      check(deluxe.crtGeomDeluxeHalation===0.2&&deluxe.crtGeomDeluxeCurvature===false&&deluxe.getAttribute("crt-geom-deluxe-saturation")==="1.6","CRT-Geom Deluxe's attributes and properties reflect each other");
+      deluxe.setAttribute("crt-geom-deluxe-halation","0.2");deluxe.setAttribute("crt-geom-deluxe-curvature","");deluxe.crtGeomDeluxeSaturation=1.6;
+      check(deluxe.crtGeomDeluxeHalation===0.2&&deluxe.crtGeomDeluxeCurvature===true&&deluxe.getAttribute("crt-geom-deluxe-saturation")==="1.6","CRT-Geom Deluxe's attributes and properties reflect each other");
       expectDeluxe("CRT-Geom Deluxe's attributes reach the renderer");
       deluxe.output="3x";deluxe.pixelAspect=1.25;check(deluxe.getAttribute("pixel-aspect")==="1.25","a numeric pixel aspect reflects to its attribute");
       expectDeluxe("CRT-Geom Deluxe at 3x with a numeric pixel aspect");

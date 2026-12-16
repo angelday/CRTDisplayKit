@@ -17,9 +17,9 @@ export const CRT_GEOM_DELUXE_RANGES = Object.freeze({
   crtGamma: Object.freeze({ min: 0.7, max: 4, step: 0.05 }),
 });
 
-// MAME's preset, with the colors as they are.
+// MAME's preset, flat, with the colors as they are.
 export const DEFAULT_CRT_GEOM_DELUXE_SETTINGS = Object.freeze({
-  curvature: true,
+  curvature: false,
   brightness: 1,
   contrast: 1,
   saturation: 1,

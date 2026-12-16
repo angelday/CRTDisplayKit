@@ -313,8 +313,8 @@ try {
               deluxeControls.push({key, value, ...await deluxeFrame()});
             }
             await page.locator('#deluxe-controls input[name="crtGeomDeluxeCurvature"]').click();
-            assert.equal(await page.locator("#deluxe").evaluate(element => element.crtGeomDeluxeCurvature), false, "Curvature checkbox did not update the component");
-            deluxeControls.push({key: "crtGeomDeluxeCurvature", value: false, ...await deluxeFrame()});
+            assert.equal(await page.locator("#deluxe").evaluate(element => element.crtGeomDeluxeCurvature), true, "Curvature checkbox did not update the component");
+            deluxeControls.push({key: "crtGeomDeluxeCurvature", value: true, ...await deluxeFrame()});
             await page.locator('#deluxe-controls select[name="renderer"]').selectOption("vice");
             assert.equal(await page.locator("#deluxe").evaluate(element => element.renderer + " " + element.state.display.activeRenderer), "vice vice", "Renderer menu did not choose VICE");
             deluxeControls.push({key: "renderer", value: "vice", ...await deluxeFrame()});
@@ -328,7 +328,7 @@ try {
             });
             assert.equal(deluxeReset.sha256, ownColors[5].sha256, "Reset must restore the original CRT-Geom Deluxe rendering");
             assert.deepEqual(await page.locator("#deluxe-controls input, #deluxe-controls select").evaluateAll(inputs => inputs.map(input => input.type === "checkbox" ? input.checked : input.value)),
-              [true, "0.4", "0.3", "0.1", "crt-geom-deluxe"]);
+              [false, "0.4", "0.3", "0.1", "crt-geom-deluxe"]);
             assert.match(await page.locator("#deluxe-code").textContent(), /^<form id="deluxe-controls">[\s\S]*<crt-display id="deluxe" src="zelda-bridge.png" pixel-aspect="snes"><\/crt-display>\n<script type="module">\nimport "\.\/crt-display\.js";/);
             if (index === 0 && density === 1) await page.locator("#deluxe-demo").screenshot({path: resolve(output, engine + "-deluxe-controls.png")});
             const laced = await page.evaluate(async names => {

@@ -12,12 +12,13 @@ final class PublicRenderingAPITests: XCTestCase {
     private static let softVICE = VICESettings(saturation: 600, gamma: 1800, blur: 1000, scanlineShade: 300,
                                                   model: .mos6569)
     private static let viceRenderers: [CRTRenderer] = [.vice(.default), .vice(adjustedVICE), .vice(softVICE)]
-    /// Every slider moved away from MAME's preset.
-    private static let tunedDeluxe = CRTGeomDeluxeSettings(maskStrength: 0.7, maskBrightBoost: 0.15, spotSize: 0.42,
-                                                              spotGrowth: 0.3, rasterBloom: 0.06, halation: 0.25,
-                                                              blurWidth: 5, radius: 1.5, crtGamma: 3.1)
+    /// Every slider moved away from MAME's preset, on a curved tube.
+    private static let tunedDeluxe = CRTGeomDeluxeSettings(curvature: true, maskStrength: 0.7, maskBrightBoost: 0.15,
+                                                              spotSize: 0.42, spotGrowth: 0.3, rasterBloom: 0.06,
+                                                              halation: 0.25, blurWidth: 5, radius: 1.5,
+                                                              crtGamma: 3.1)
     private static let deluxeRenderers: [CRTRenderer] = [.crtGeomDeluxe(.default),
-                                                         .crtGeomDeluxe(CRTGeomDeluxeSettings(curvature: false)),
+                                                         .crtGeomDeluxe(CRTGeomDeluxeSettings(curvature: true)),
                                                          .crtGeomDeluxe(tunedDeluxe)]
     private static let renderers = viceRenderers + deluxeRenderers
 
@@ -93,7 +94,7 @@ final class PublicRenderingAPITests: XCTestCase {
         XCTAssertEqual(renders[0].rgba[0..<4], [0, 0, 0, 255])
         XCTAssertEqual(renders[1].rgba[0..<4], [0, 0, 0, 255])
         XCTAssertNotEqual(renders[0], renders[1])
-        XCTAssertEqual(CRTGeomDeluxeSettings.default, CRTGeomDeluxeSettings(curvature: true))
+        XCTAssertEqual(CRTGeomDeluxeSettings.default, CRTGeomDeluxeSettings(curvature: false))
     }
 
     /// A full-color picture draws its own colors over black at the renderer's sizes, through either renderer, on the

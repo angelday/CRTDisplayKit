@@ -342,7 +342,7 @@ function createRenderer(context) {
 }
 
 // A small picture in its own colors, and the settings and output sizes the check draws it with: the preset, curved
-// and flat, and every slider moved, at sizes that leave odd columns and rows in the last quads.
+// and flat, and every slider moved on a curved tube, at sizes that leave odd columns and rows in the last quads.
 function checkCases() {
   const width = 40;
   const height = 25;
@@ -354,6 +354,7 @@ function checkCases() {
   }
   const picture = { width, height, rgba };
   const moved = {
+    curvature: true,
     maskStrength: 0.6,
     maskBrightBoost: 0.25,
     spotSize: 0.38,
@@ -368,7 +369,7 @@ function checkCases() {
     saturation: 0.7,
   };
   return [
-    [picture, {}, 75, 51],
+    [picture, { curvature: true }, 75, 51],
     [picture, { curvature: false, saturation: 1.6 }, 80, 50],
     [picture, moved, 113, 75],
   ].map(([image, overrides, w, h]) => ({ picture: image, settings: normalizeCRTGeomDeluxeSettings(overrides), width: w, height: h }));

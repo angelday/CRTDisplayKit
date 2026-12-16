@@ -242,8 +242,8 @@ export async function runControllerChecks(api, fixtures) {
     await reject(()=>own.exportIndexedPNG(),"controller","noIndexedImage","a picture in its own colors has no indexed export");
     const decodedRender=(await api.decodePNG(await own.exportRenderedPNG())).image;require(equal(Array.from(decodedRender.rgba),held(own).rgba),"rendered export is the CPU's frame");
     let count=ownRenders;own.updateSettings({brightness:150,saturation:20});require(ownRenders===count,"VICE's settings do not redraw a CRT-Geom Deluxe frame");
-    own.updateSettings({crtGeomDeluxeHalation:0.2,crtGeomDeluxeCurvature:false});require(ownRenders===count+1,"CRT-Geom Deluxe's settings redraw it");
-    deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings}),"moved CRT-Geom Deluxe sliders, flat");
+    own.updateSettings({crtGeomDeluxeHalation:0.2,crtGeomDeluxeCurvature:true});require(ownRenders===count+1,"CRT-Geom Deluxe's settings redraw it");
+    deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings}),"moved CRT-Geom Deluxe sliders, curved");
     own.setPixelAspect("snes");require(own.state.pixelAspect==="snes","pixel aspect preset");
     deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings,pixelAspect:api.PIXEL_ASPECT_PRESETS.snes}),"SNES pixel aspect widens the window");
     require(own.readback().width===92,"SNES 40x25 at 2x is 92 wide");

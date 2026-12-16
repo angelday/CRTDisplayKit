@@ -2,9 +2,10 @@ import Foundation
 
 /// CRT-Geom Deluxe's settings: its curvature switch, nine of the preset's MAME sliders, and three of MAME's color
 /// sliders, in MAME's units. MAME 0.289's Deluxe preset supplies every value not listed here, and `default` is the
-/// preset with its colors unchanged. The renderer clamps each slider to its `Setting.range`, as MAME's slider menu does.
+/// preset with its colors unchanged, drawn flat. The renderer clamps each slider to its `Setting.range`, as MAME's
+/// slider menu does.
 public struct CRTGeomDeluxeSettings: Equatable, Hashable, Sendable {
-    /// Draws the picture on a curved tube with rounded corners, as the preset does. Off draws it flat.
+    /// Draws the picture on a curved tube with rounded corners, as the preset does. Off, the default, draws it flat.
     public var curvature: Bool
     /// MAME's "Screen Brightness": an offset added to every channel before the shader, with 1 adding nothing.
     public var brightness: Double
@@ -34,7 +35,7 @@ public struct CRTGeomDeluxeSettings: Equatable, Hashable, Sendable {
     /// MAME's "Gamma of simulated CRT": the tube's response, which shapes the beam, the glow, and the mask.
     public var crtGamma: Double
 
-    public init(curvature: Bool = true, maskStrength: Double = 0.4, maskBrightBoost: Double = 0.4,
+    public init(curvature: Bool = false, maskStrength: Double = 0.4, maskBrightBoost: Double = 0.4,
                 spotSize: Double = 0.3, spotGrowth: Double = 0.1, rasterBloom: Double = 0.01, halation: Double = 0.1,
                 blurWidth: Double = 2.0, radius: Double = 3.5, crtGamma: Double = 2.4, brightness: Double = 1,
                 contrast: Double = 1, saturation: Double = 1) {
@@ -53,7 +54,7 @@ public struct CRTGeomDeluxeSettings: Equatable, Hashable, Sendable {
         self.crtGamma = crtGamma
     }
 
-    /// MAME's preset, with the colors as they are.
+    /// MAME's preset, flat, with the colors as they are.
     public static let `default` = CRTGeomDeluxeSettings()
 
     public subscript(setting: Setting) -> Double {

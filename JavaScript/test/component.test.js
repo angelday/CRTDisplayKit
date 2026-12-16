@@ -65,7 +65,8 @@ test("CRT-Geom Deluxe's attributes take MAME's slider ranges and the curvature s
   assert.deepEqual(deluxe,["crt-geom-deluxe-curvature","crt-geom-deluxe-brightness","crt-geom-deluxe-contrast","crt-geom-deluxe-saturation",
     "crt-geom-deluxe-mask-strength","crt-geom-deluxe-mask-bright-boost","crt-geom-deluxe-spot-size","crt-geom-deluxe-spot-growth",
     "crt-geom-deluxe-raster-bloom","crt-geom-deluxe-halation","crt-geom-deluxe-blur-width","crt-geom-deluxe-radius","crt-geom-deluxe-crt-gamma"]);
-  assert.equal(parseAttribute("crt-geom-deluxe-curvature",null),true);assert.equal(parseAttribute("crt-geom-deluxe-curvature","false"),false);
+  assert.equal(parseAttribute("crt-geom-deluxe-curvature",null),false);assert.equal(parseAttribute("crt-geom-deluxe-curvature",""),true);
+  assert.equal(parseAttribute("crt-geom-deluxe-curvature","true"),true);assert.equal(parseAttribute("crt-geom-deluxe-curvature","false"),false);
   assert.equal(parseAttribute("crt-geom-deluxe-mask-strength",null),0.4);assert.equal(parseAttribute("crt-geom-deluxe-crt-gamma",null),2.4);
   assert.equal(parseAttribute("crt-geom-deluxe-saturation","4"),4);assert.equal(parseAttribute("crt-geom-deluxe-brightness","0.1"),0.1);
   for(const [name,value] of [["crt-geom-deluxe-brightness","0.05"],["crt-geom-deluxe-saturation","4.01"],["crt-geom-deluxe-spot-size","0.6"],
@@ -79,7 +80,7 @@ test("component settings map to VICE's own names, with the chip revision",()=>{
   const controller=controllerSettings(settings);
   assert.equal(controller.chipRevision,"vicii-first");assert.equal(controller.tint,2.5);assert.equal(controller.uOnlyDelayLine,true);
   assert.equal(controller.contrast,125);assert.equal(Object.keys(controller).length,Object.keys(settings).length);
-  assert.equal(controller.crtGeomDeluxeHalation,0.1);assert.equal(controller.crtGeomDeluxeCurvature,true);
+  assert.equal(controller.crtGeomDeluxeHalation,0.1);assert.equal(controller.crtGeomDeluxeCurvature,false);
   for(const overrides of [{brightness:50},{viceModel:"8565"},{viceGamma:5},{colodoreBrightness:50},{chipRevision:"VIC"},null,[],
     {crtGeomDeluxeRadius:11},{crtGeomDeluxeCurvature:1},{crtGeomDeluxeScanlines:0.5},{halation:0.2}]){
     assert.throws(()=>normalizeComponentSettings(overrides),JSON.stringify(overrides));
