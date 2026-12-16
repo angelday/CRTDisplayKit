@@ -19,6 +19,14 @@ Then open `http://127.0.0.1:8765/Spikes/nso-crt/`. The page loads the example so
 
 `renderer.js` is the renderer alone, a pure function from RGBA bytes to RGBA bytes with no DOM, so Node can run it.
 
+`compare.mjs` puts this renderer beside the package's two. It draws pictures in their own colors with VICE, CRT-Geom Deluxe, and this renderer at their default settings, in the window the component draws them in, at one and two device pixels per point, and writes a page that flips between them:
+
+```sh
+node Spikes/nso-crt/compare.mjs --out /tmp/crt-compare Examples/zelda-title.png Examples/metal-slug-title.png
+```
+
+`--output 2x` draws the smaller window. `--pixel-aspect` takes a preset name or a number for the pictures after it; without it, 256-pixel-wide pictures take the SNES aspect, 304x224 and 320x224 the Neo Geo's, and others square pixels. Open the page's `index.html` from disk. Keys 1-4 choose the engine and S switches between flipping and side by side. This renderer draws the picture across the whole window with its fitted parameters, so at 3x each source line is three output rows, where the capture had 4.58.
+
 ## Fitting
 
 `fit/` holds the tools that produced the parameters, in Python with NumPy, SciPy, and Pillow. They take the capture's path, so the capture stays out of the repository, and read `FITTED` and `CAPTURE_GEOMETRY` from `renderer.js`. The crop, the sparkle areas, and the copyright line in `metrics.py` belong to this source's capture; another picture needs its own.
