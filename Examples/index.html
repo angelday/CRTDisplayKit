@@ -88,18 +88,9 @@
       margin: 0.75rem 0;
     }
 
-    #deluxe-controls label {
-      grid-template-columns: 8.5rem minmax(0, 12rem);
-    }
-
     .controls input[type="range"] {
       width: 100%;
       min-width: 0;
-      margin: 0;
-    }
-
-    .controls input[type="checkbox"] {
-      justify-self: start;
       margin: 0;
     }
 
@@ -136,7 +127,7 @@
       index 2 is red, index 3 is cyan, and so on. VICE then shows the indices as a PAL C64 sends them to a CRT, with the
       C64's pixel proportions, and plays laced artwork.</li>
     <li><strong>CRT-Geom Deluxe</strong>, the shader preset of <a href="https://www.mamedev.org/">MAME</a> 0.289, for any
-      other picture. A screenshot of an arcade game or another console keeps its own colors and is drawn on a curved
+      other picture. A screenshot of an arcade game or another console keeps its own colors and is drawn on a
       shadow-mask tube, with the pixel shape of the machine it came from.</li>
   </ul>
   <p>Either renderer can draw both kinds of picture. This page shows CRTDisplayKit's web component,
@@ -158,25 +149,12 @@
     </section>
     <section>
       <h3>Output</h3>
-      <h4>2x</h4>
       <div class="example-layout">
         <div class="example-images">
           <crt-display id="single-image" src="129117.png" output="2x"></crt-display>
         </div>
         <div class="example-code">
           <pre><code>&lt;crt-display src="129117.png" output="2x"&gt;&lt;/crt-display&gt;
-&lt;script type="module"&gt;
-  import "./crt-display.js";
-&lt;/script&gt;</code></pre>
-        </div>
-      </div>
-      <h4>3x</h4>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-display id="single-image-3x" src="129117.png" output="3x"></crt-display>
-        </div>
-        <div class="example-code">
-          <pre><code>&lt;crt-display src="129117.png" output="3x"&gt;&lt;/crt-display&gt;
 &lt;script type="module"&gt;
   import "./crt-display.js";
 &lt;/script&gt;</code></pre>
@@ -305,148 +283,8 @@
     </section>
   </section>
 
-  <section>
-    <h2>4. Arcade screenshots</h2>
-    <p>A picture with more than sixteen colors, or with colors a C64 cannot show, keeps its own colors and renders through
-      CRT-Geom Deluxe. <code>pixel-aspect</code> names the machine, so the picture keeps the shape of its pixels: the Neo
-      Geo's are 45/44 as wide as they are tall. These use <code>2x</code> to fit the page.</p>
-    <section>
-      <h3>Input RGB</h3>
-      <img src="metal-slug-title.png" width="320" height="224" alt="Metal Slug title screen">
-      <img src="metal-slug-tank.png" width="320" height="224" alt="Metal Slug, the player beside the Metal Slug tank">
-      <img src="metal-slug-boat.png" width="320" height="224" alt="Metal Slug, the player fighting on a boat">
-    </section>
-    <section>
-      <h3>Output</h3>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-display id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" output="2x"></crt-display>
-          <crt-display id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" output="2x"></crt-display>
-          <crt-display id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" output="2x"></crt-display>
-        </div>
-        <div class="example-code">
-          <pre><code>&lt;crt-display
-  src="metal-slug-title.png"
-  <mark>pixel-aspect="neo-geo"</mark>
-  output="2x"&gt;
-&lt;/crt-display&gt;
-&lt;crt-display
-  src="metal-slug-tank.png"
-  <mark>pixel-aspect="neo-geo"</mark>
-  output="2x"&gt;
-&lt;/crt-display&gt;
-&lt;crt-display
-  src="metal-slug-boat.png"
-  <mark>pixel-aspect="neo-geo"</mark>
-  output="2x"&gt;
-&lt;/crt-display&gt;
-&lt;script type="module"&gt;
-  import "./crt-display.js";
-&lt;/script&gt;</code></pre>
-        </div>
-      </div>
-    </section>
-  </section>
-
-  <section>
-    <h2>5. Console screenshots</h2>
-    <p>The SNES draws its 256 columns with a 5.37 MHz pixel clock, which makes its pixels 8/7 as wide as they are tall.
-      The presets are <code>snes</code>, <code>mega-drive</code>, <code>neo-geo</code>, <code>amiga-pal</code>,
-      <code>amiga-ntsc</code>, <code>vga</code>, <code>c64</code>, and <code>square</code>, the default; a number from
-      0.25 to 4 gives any other shape, as width over height.</p>
-    <section>
-      <h3>Input RGB</h3>
-      <img src="zelda-title.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past title screen">
-      <img src="zelda-dungeon.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link in the castle dungeon">
-    </section>
-    <section>
-      <h3>Output</h3>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-display id="zelda-title" src="zelda-title.png" pixel-aspect="snes"></crt-display>
-          <crt-display id="zelda-dungeon" src="zelda-dungeon.png" pixel-aspect="snes"></crt-display>
-        </div>
-        <div class="example-code">
-          <pre><code>&lt;crt-display
-  src="zelda-title.png"
-  <mark>pixel-aspect="snes"</mark>&gt;
-&lt;/crt-display&gt;
-&lt;crt-display
-  src="zelda-dungeon.png"
-  <mark>pixel-aspect="snes"</mark>&gt;
-&lt;/crt-display&gt;
-&lt;script type="module"&gt;
-  import "./crt-display.js";
-&lt;/script&gt;</code></pre>
-        </div>
-      </div>
-    </section>
-  </section>
-
-  <section>
-    <h2>6. CRT-Geom Deluxe controls</h2>
-    <p>Each of the preset's MAME sliders is an attribute and a property with a <code>crt-geom-deluxe-</code> prefix, in
-      MAME's units. The tube is flat until you turn on curvature. Either renderer draws any picture: choose VICE to see the screenshot
-      as VICE's PAL CRT shows it. CRT-Geom Deluxe's settings apply while it draws.</p>
-    <section>
-      <h3>Input RGB</h3>
-      <img src="zelda-bridge.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link fighting on a bridge">
-    </section>
-    <section id="deluxe-demo">
-      <h3>Output</h3>
-      <form id="deluxe-controls" class="controls">
-        <label>
-          <span>Curvature</span>
-          <input name="crtGeomDeluxeCurvature" type="checkbox">
-        </label>
-        <label>
-          <span>Shadow mask</span>
-          <input name="crtGeomDeluxeMaskStrength" type="range" min="0" max="1" step="0.05" value="0.4">
-        </label>
-        <label>
-          <span>Spot size</span>
-          <input name="crtGeomDeluxeSpotSize" type="range" min="0.1" max="0.5" step="0.01" value="0.3">
-        </label>
-        <label>
-          <span>Halation</span>
-          <input name="crtGeomDeluxeHalation" type="range" min="0" max="0.3" step="0.01" value="0.1">
-        </label>
-        <label>
-          <span>Renderer</span>
-          <select name="renderer">
-            <option value="crt-geom-deluxe" selected>CRT-Geom Deluxe</option>
-            <option value="vice">VICE</option>
-          </select>
-        </label>
-        <button type="reset">Reset</button>
-      </form>
-      <div class="example-layout">
-        <div class="example-images">
-          <crt-display id="deluxe" src="zelda-bridge.png" pixel-aspect="snes"></crt-display>
-        </div>
-        <div class="example-code">
-          <pre><code id="deluxe-code"></code></pre>
-        </div>
-      </div>
-      <script type="module" id="deluxe-script">
-        import "../JavaScript/dist/crt-display.js";
-
-        const form = document.querySelector("#deluxe-controls");
-        const image = document.querySelector("#deluxe");
-        form.addEventListener("input", ({target}) => {
-          image[target.name] = target.type === "checkbox" ? target.checked
-            : target.type === "range" ? target.valueAsNumber : target.value;
-        });
-        form.addEventListener("reset", () => {
-          image.renderer = "auto";
-          image.settings = {};
-        });
-      </script>
-    </section>
-  </section>
-
   <section id="palette-comparison">
-    <h2>C64 palette normalization</h2>
+    <h2>4. C64 palette normalization</h2>
     <p>C64 screenshots come in many palettes, depending on the emulator that took them. CRTDisplayKit recognizes known
       palettes exactly and maps other palettes automatically by color similarity. The output column shows the normalized
       images at 2x through VICE, with corrected pixel proportions. The swatches beneath the images show the input and
@@ -522,6 +360,145 @@
     <script type="module">
       import "../JavaScript/dist/crt-display.js";
     </script>
+  </section>
+
+  <section>
+    <h2>5. Arcade screenshots</h2>
+    <p>A picture with more than sixteen colors, or with colors a C64 cannot show, keeps its own colors and renders through
+      CRT-Geom Deluxe. <code>pixel-aspect</code> names the machine, so the picture keeps the shape of its pixels: the Neo
+      Geo's are 45/44 as wide as they are tall. These use <code>2x</code> to fit the page.</p>
+    <section>
+      <h3>Input RGB</h3>
+      <img src="metal-slug-title.png" width="320" height="224" alt="Metal Slug title screen">
+      <img src="metal-slug-tank.png" width="320" height="224" alt="Metal Slug, the player beside the Metal Slug tank">
+      <img src="metal-slug-boat.png" width="320" height="224" alt="Metal Slug, the player fighting on a boat">
+    </section>
+    <section>
+      <h3>Output</h3>
+      <div class="example-layout">
+        <div class="example-images">
+          <crt-display id="metal-slug-title" src="metal-slug-title.png" pixel-aspect="neo-geo" output="2x"></crt-display>
+          <crt-display id="metal-slug-tank" src="metal-slug-tank.png" pixel-aspect="neo-geo" output="2x"></crt-display>
+          <crt-display id="metal-slug-boat" src="metal-slug-boat.png" pixel-aspect="neo-geo" output="2x"></crt-display>
+        </div>
+        <div class="example-code">
+          <pre><code>&lt;crt-display
+  src="metal-slug-title.png"
+  <mark>pixel-aspect="neo-geo"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;crt-display
+  src="metal-slug-tank.png"
+  <mark>pixel-aspect="neo-geo"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;crt-display
+  src="metal-slug-boat.png"
+  <mark>pixel-aspect="neo-geo"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;script type="module"&gt;
+  import "./crt-display.js";
+&lt;/script&gt;</code></pre>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section>
+    <h2>6. Console screenshots</h2>
+    <p>The SNES draws its 256 columns with a 5.37 MHz pixel clock, which makes its pixels 8/7 as wide as they are tall.
+      The presets are <code>snes</code>, <code>mega-drive</code>, <code>neo-geo</code>, <code>amiga-pal</code>,
+      <code>amiga-ntsc</code>, <code>vga</code>, <code>c64</code>, and <code>square</code>, the default; a number from
+      0.25 to 4 gives any other shape, as width over height.</p>
+    <section>
+      <h3>Input RGB</h3>
+      <img src="zelda-title.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past title screen">
+      <img src="zelda-dungeon.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link in the castle dungeon">
+    </section>
+    <section>
+      <h3>Output</h3>
+      <div class="example-layout">
+        <div class="example-images">
+          <crt-display id="zelda-title" src="zelda-title.png" pixel-aspect="snes" output="2x"></crt-display>
+          <crt-display id="zelda-dungeon" src="zelda-dungeon.png" pixel-aspect="snes" output="2x"></crt-display>
+        </div>
+        <div class="example-code">
+          <pre><code>&lt;crt-display
+  src="zelda-title.png"
+  <mark>pixel-aspect="snes"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;crt-display
+  src="zelda-dungeon.png"
+  <mark>pixel-aspect="snes"</mark>
+  output="2x"&gt;
+&lt;/crt-display&gt;
+&lt;script type="module"&gt;
+  import "./crt-display.js";
+&lt;/script&gt;</code></pre>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section>
+    <h2>7. CRT-Geom Deluxe controls</h2>
+    <p>CRT-Geom Deluxe's settings are attributes and properties with a <code>crt-geom-deluxe-</code> prefix, in MAME's
+      units. Color is MAME's Color Saturation, and Contrast and Brightness are its Screen Contrast and Screen Brightness;
+      1 leaves the picture's colors as they are. The tube's curvature and nine of the preset's sliders are settings
+      too.</p>
+    <section>
+      <h3>Input RGB</h3>
+      <img src="zelda-bridge.png" width="256" height="224" alt="The Legend of Zelda: A Link to the Past, Link fighting on a bridge">
+    </section>
+    <section id="deluxe-demo">
+      <h3>Output</h3>
+      <form id="deluxe-controls" class="controls">
+        <label>
+          <svg width="16" height="16" aria-hidden="true">
+            <use href="monitor-controls.svg#color"></use>
+          </svg>
+          <span>Color</span>
+          <input name="crtGeomDeluxeSaturation" type="range" min="0" max="4" step="0.01" value="1">
+        </label>
+        <label>
+          <svg width="16" height="16" aria-hidden="true">
+            <use href="monitor-controls.svg#contrast"></use>
+          </svg>
+          <span>Contrast</span>
+          <input name="crtGeomDeluxeContrast" type="range" min="0.1" max="2" step="0.05" value="1">
+        </label>
+        <label>
+          <svg width="16" height="16" aria-hidden="true">
+            <use href="monitor-controls.svg#brightness"></use>
+          </svg>
+          <span>Brightness</span>
+          <input name="crtGeomDeluxeBrightness" type="range" min="0.1" max="2" step="0.01" value="1">
+        </label>
+        <button type="reset">Reset</button>
+      </form>
+      <div class="example-layout">
+        <div class="example-images">
+          <crt-display id="deluxe" src="zelda-bridge.png" pixel-aspect="snes" output="2x"></crt-display>
+        </div>
+        <div class="example-code">
+          <pre><code id="deluxe-code"></code></pre>
+        </div>
+      </div>
+      <script type="module" id="deluxe-script">
+        import "../JavaScript/dist/crt-display.js";
+
+        const form = document.querySelector("#deluxe-controls");
+        const image = document.querySelector("#deluxe");
+        form.addEventListener("input", event => {
+          image[event.target.name] = event.target.valueAsNumber;
+        });
+        form.addEventListener("reset", () => {
+          image.settings = {};
+        });
+      </script>
+    </section>
   </section>
 
   <script>
