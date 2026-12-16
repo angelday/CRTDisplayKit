@@ -89,7 +89,7 @@ The tests and the viewer read these variables:
 `crtdisplaykit` is the Swift package's command-line tool built on the C++ core. It takes the same commands and options and writes the same files and report lines, with the same defaults, output names, and exit statuses: 64 for a usage error and 1 for a failure. [The Swift guide](../USAGE.md#command-line-tool) describes them. It renders on the CPU. Its usage text and `config` output are the Swift tool's byte for byte, and its renders and palettes are the C++ renderers' outputs, which the [Exactness](#exactness) section compares with Swift's. Two differences remain:
 
 - When C64 import refuses a picture, the error names the reason in words, as in `error: 218 colors, more than sixteen`, where the Swift tool prints the error's case, `error: tooManyColors(count: 218, maximum: 16)`.
-- An indexed PNG has the Swift tool's pixels, palette, and transparency, but lodepng compresses it rather than ImageIO, so the file's size and its `bytes:` line differ.
+- An indexed PNG has the Swift tool's pixels, palette, and transparency, but lodepng compresses it rather than ImageIO, so the file's size and its `bytes:` line differ. A PAM output is the Swift tool's byte for byte.
 
 Arguments and paths are UTF-8. On Windows the tool reads its arguments as UTF-16, and it writes UTF-16 to a console and UTF-8 to a file or pipe, so paths outside the ANSI code page keep their letters. `-DCRTDISPLAYKIT_STATIC_CLI=ON` links the tool statically on Linux, as one file that loads no shared libraries.
 

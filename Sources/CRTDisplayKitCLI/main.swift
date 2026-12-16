@@ -35,12 +35,24 @@ private func run(_ command: RenderCommand) throws {
         let input = try loadC64Input(at: command.inputURL)
         let outputURL = try resolvedOutputURL(inputURL: command.inputURL, outputPath: command.outputPath,
                                               defaultSuffix: "c64-indexed")
-        let pngData = try C64IndexedPNGEncoder.encode(input.image,
-                                                       transparentPixels: input.transparentPixels)
-        try writePNGData(pngData, to: outputURL)
-        print("output: canonical indexed PNG")
-        print("transparency: \(input.transparentPixels.contains(true) ? "palette entry 16" : "none")")
-        print("bytes: \(pngData.count)")
+        let transparent = input.transparentPixels.contains(true)
+        if isPAM(outputURL) {
+            // The indices the PNG holds, 16 where it is transparent.
+            let indices = zip(input.image.indices, input.transparentPixels).map { $1 ? 16 : $0 }
+            let data = pamData(width: input.image.width, height: input.image.height, depth: 1,
+                               tupleType: "GRAYSCALE", samples: indices)
+            try writeOutputData(data, to: outputURL)
+            print("output: canonical indexed PAM")
+            print("transparency: \(transparent ? "index 16" : "none")")
+            print("bytes: \(data.count)")
+        } else {
+            let pngData = try C64IndexedPNGEncoder.encode(input.image,
+                                                           transparentPixels: input.transparentPixels)
+            try writeOutputData(pngData, to: outputURL)
+            print("output: canonical indexed PNG")
+            print("transparency: \(transparent ? "palette entry 16" : "none")")
+            print("bytes: \(pngData.count)")
+        }
         print("wrote: \(outputURL.path)")
 
     case .render(let options):
@@ -128,7 +140,7 @@ private func runRender(_ command: RenderCommand, options: RenderOptions) throws 
     if options.squarePixels { print("pixels: square") }
     let outputURL = try resolvedOutputURL(inputURL: command.inputURL, outputPath: command.outputPath,
                                           defaultSuffix: options.defaultSuffix(for: renderer))
-    try writeRenderedPNG(rendered, to: outputURL, colorSpace: colorSpace)
+    try writeRendered(rendered, to: outputURL, colorSpace: colorSpace)
     print("scale: \(options.scale.label)")
     print("output: \(rendered.width)x\(rendered.height) RGBA")
     print("bytes: \(rendered.rgba.count)")
@@ -179,7 +191,7 @@ private func runPalette(_ command: PaletteCommand) throws {
     let image = CRTRenderedImage(width: palette.count * swatchWidth,
                                  height: swatchHeight,
                                  rgba: rgba)
-    try writeRenderedPNG(image, to: command.outputURL)
+    try writeRendered(image, to: command.outputURL)
     print("crtdisplaykit")
     print("output: display palette \(image.width)x\(image.height) RGBA")
     print("wrote: \(command.outputURL.path)")
@@ -629,16 +641,40 @@ private func transparentPixelMask(from sourceImage: RGBAImage) -> [Bool] {
     stride(from: 3, to: sourceImage.rgba.count, by: 4).map { sourceImage.rgba[$0] == 0 }
 }
 
-private func writePNGData(_ data: Data, to url: URL) throws {
+/// Whether an output path names a PAM, which the tool writes instead of a PNG.
+private func isPAM(_ url: URL) -> Bool {
+    url.pathExtension.lowercased() == "pam"
+}
+
+/// A Netpbm PAM: a text header, then 8-bit samples, the top row first, uncompressed, so that a program can read the
+/// pixels without a PNG decoder.
+private func pamData(width: Int, height: Int, depth: Int, tupleType: String, samples: [UInt8]) -> Data {
+    var data = Data("P7\nWIDTH \(width)\nHEIGHT \(height)\nDEPTH \(depth)\nMAXVAL 255\nTUPLTYPE \(tupleType)\nENDHDR\n".utf8)
+    data.append(contentsOf: samples)
+    return data
+}
+
+private func writeOutputData(_ data: Data, to url: URL) throws {
     do {
         try data.write(to: url, options: .atomic)
     } catch {
-        throw CLIError.couldNotWritePNG(url.path)
+        throw isPAM(url) ? CLIError.couldNotWritePAM(url.path) : CLIError.couldNotWritePNG(url.path)
     }
 }
 
-private func writeRenderedPNG(_ image: CRTRenderedImage, to url: URL,
-                              colorSpace: CGColorSpace = CGColorSpaceCreateDeviceRGB()) throws {
+/// Rendered pixels as an RGBA PAM, or as a PNG tagged with the color space.
+private func writeRendered(_ image: CRTRenderedImage, to url: URL,
+                           colorSpace: CGColorSpace = CGColorSpaceCreateDeviceRGB()) throws {
+    if isPAM(url) {
+        try writeOutputData(pamData(width: image.width, height: image.height, depth: 4, tupleType: "RGB_ALPHA",
+                                    samples: image.rgba),
+                            to: url)
+    } else {
+        try writeRenderedPNG(image, to: url, colorSpace: colorSpace)
+    }
+}
+
+private func writeRenderedPNG(_ image: CRTRenderedImage, to url: URL, colorSpace: CGColorSpace) throws {
     guard let provider = CGDataProvider(data: Data(image.rgba) as CFData),
           let cgImage = CGImage(width: image.width,
                                 height: image.height,
@@ -706,6 +742,11 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     and contrast), independent of display settings.
     --palette writes VICE's colors without CRT effects as a PNG, 16x20 pixels
     per color, for the same configuration and model as --render.
+
+    An output path ending in .pam writes a Netpbm PAM instead of a PNG, with
+    the same pixels uncompressed: RGBA for renders and palettes, and one
+    sample per pixel for indexed output, its canonical index, or 16 where
+    the pixel is transparent.
 
     Options:
       --render 2x|3x
@@ -775,6 +816,7 @@ enum CLIError: Error, CustomStringConvertible {
     case couldNotCreateCGImage
     case couldNotCreateImageDestination(String)
     case couldNotWritePNG(String)
+    case couldNotWritePAM(String)
 
     var description: String {
         switch self {
@@ -832,6 +874,8 @@ enum CLIError: Error, CustomStringConvertible {
             return "could not create PNG destination at \(path)"
         case .couldNotWritePNG(let path):
             return "could not write PNG at \(path)"
+        case .couldNotWritePAM(let path):
+            return "could not write PAM at \(path)"
         }
     }
 
@@ -863,7 +907,8 @@ enum CLIError: Error, CustomStringConvertible {
              .couldNotCreateBitmapContext,
              .couldNotCreateCGImage,
              .couldNotCreateImageDestination,
-             .couldNotWritePNG:
+             .couldNotWritePNG,
+             .couldNotWritePAM:
             return 1
         }
     }

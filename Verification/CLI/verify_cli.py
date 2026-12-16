@@ -108,6 +108,19 @@ def decode_png(path):
     return width, height, bytes(rgba), chunks
 
 
+def decode_pam(path):
+    data = path.read_bytes()
+    end = data.index(b"\nENDHDR\n") + len(b"\nENDHDR\n")
+    lines = data[:end].decode("ascii").split("\n")
+    assert lines[0] == "P7" and lines[-2:] == ["ENDHDR", ""], path
+    fields = dict(line.split(" ", 1) for line in lines[1:-2])
+    assert list(fields) == ["WIDTH", "HEIGHT", "DEPTH", "MAXVAL", "TUPLTYPE"] and fields["MAXVAL"] == "255", path
+    width, height, depth = (int(fields[key]) for key in ("WIDTH", "HEIGHT", "DEPTH"))
+    samples = data[end:]
+    assert len(samples) == width * height * depth, path
+    return width, height, depth, fields["TUPLTYPE"], samples
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
@@ -195,6 +208,31 @@ def main():
         invoke(["--palette", work / "rejected-palette.png", *arguments], code=64)
     results.append({"case": "palette, configuration and model, rejected options", "passed": True, "referenceMatch": reference is not None})
 
+    # A .pam output holds the PNG's pixels uncompressed: RGBA for renders and palettes, canonical indices for export.
+    def pam_case(name, arguments, png):
+        output = work / f"{name}.pam"
+        invoke([*arguments, output])
+        decoded = decode_pam(output)
+        if reference:
+            other = work / f"reference-{name}.pam"
+            invoke([*arguments, other], binary=reference)
+            assert other.read_bytes() == output.read_bytes(), name
+        width, height, rgba, _ = decode_png(png)
+        assert decoded[:2] == (width, height), name
+        return decoded, rgba
+
+    for name, arguments in (("render-3x", ["--render", "3x", source]), ("square-2x", ["--render", "2x", "--square-pixels", source]),
+                            ("palette", ["--palette"])):
+        (_, _, depth, kind, samples), rgba = pam_case(name, arguments, work / f"{name}.png")
+        assert (depth, kind) == (4, "RGB_ALPHA") and samples == rgba, name
+    (_, _, depth, kind, samples), rgba = pam_case("indexed", [source], work / "indexed.png")
+    assert (depth, kind) == (1, "GRAYSCALE") and max(samples) < 16
+    assert bytes(value for index in samples for value in PALETTE[index * 3:index * 3 + 3] + b"\xff") == rgba
+    occupied = work / "occupied.pam"
+    occupied.mkdir(exist_ok=True)
+    assert "could not write PAM" in invoke(["--render", "2x", source, occupied], code=1).stderr
+    results.append({"case": "PAM renders, palette, and indexed export", "passed": True, "referenceMatch": reference is not None})
+
     transparent = work / "transparent-input.png"
     write_rgba(transparent, [(129, 51, 56, 255), (46, 44, 155, 0), (255, 255, 255, 255)])
     indexed = work / "transparent-indexed.png"
@@ -202,6 +240,9 @@ def main():
     _, _, _, chunks = decode_png(indexed)
     assert chunks[b"IHDR"][8:10] == bytes([8, 3])
     assert chunks[b"PLTE"][:48] == PALETTE and chunks[b"tRNS"] == bytes([255] * 16 + [0])
+    invoke([transparent, work / "transparent-indexed.pam"])
+    width, height, depth, _, samples = decode_pam(work / "transparent-indexed.pam")
+    assert (width, height, depth) == (3, 1, 1) and samples[1] == 16 and max(samples[0], samples[2]) < 16
     assert "transparency" in invoke(["--render", "3x", transparent, work / "rejected.png"], code=1).stderr
     results.append({"case": "binary transparency export and render rejection", "passed": True})
 

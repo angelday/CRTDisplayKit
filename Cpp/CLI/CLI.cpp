@@ -67,6 +67,11 @@ and contrast), independent of display settings.
 --palette writes VICE's colors without CRT effects as a PNG, 16x20 pixels
 per color, for the same configuration and model as --render.
 
+An output path ending in .pam writes a Netpbm PAM instead of a PNG, with
+the same pixels uncompressed: RGBA for renders and palettes, and one
+sample per pixel for indexed output, its canonical index, or 16 where
+the pixel is transparent.
+
 Options:
   --render 2x|3x
       Write a 2x or 3x CRT-filtered PNG.
@@ -144,8 +149,12 @@ std::optional<std::vector<std::uint8_t>> readFile(const fs::path& path) {
     return bytes;
 }
 
+/// Whether an output path names a PAM, which the tool writes instead of a PNG.
+bool isPAM(const fs::path& path) { return lowercased(utf8(path.extension())) == ".pam"; }
+
 /// Writes next to the destination, then renames, so that a reader never sees part of the file.
 void writeFile(const std::vector<std::uint8_t>& bytes, const fs::path& path) {
+    const std::string format = isPAM(path) ? "PAM" : "PNG";
     fs::path partial = path;
     partial += ".partial";
     {
@@ -154,7 +163,7 @@ void writeFile(const std::vector<std::uint8_t>& bytes, const fs::path& path) {
         if (!out) {
             std::error_code ignored;
             fs::remove(partial, ignored);
-            failure("could not write PNG at " + utf8(path));
+            failure("could not write " + format + " at " + utf8(path));
         }
     }
     std::error_code error;
@@ -162,7 +171,7 @@ void writeFile(const std::vector<std::uint8_t>& bytes, const fs::path& path) {
     if (error) {
         std::error_code ignored;
         fs::remove(partial, ignored);
-        failure("could not write PNG at " + utf8(path));
+        failure("could not write " + format + " at " + utf8(path));
     }
 }
 
@@ -191,6 +200,22 @@ std::vector<std::uint8_t> encodeRGBA(const CRTRenderedImage& image, const fs::pa
         failure("could not write PNG at " + utf8(path));
     }
     return png;
+}
+
+/// A Netpbm PAM: a text header, then 8-bit samples, the top row first, uncompressed, so that a program can read the
+/// pixels without a PNG decoder.
+std::vector<std::uint8_t> encodePAM(int width, int height, int depth, std::string_view tupleType,
+                                    const std::vector<std::uint8_t>& samples) {
+    std::string header = "P7\nWIDTH " + std::to_string(width) + "\nHEIGHT " + std::to_string(height) + "\nDEPTH "
+                       + std::to_string(depth) + "\nMAXVAL 255\nTUPLTYPE " + std::string(tupleType) + "\nENDHDR\n";
+    std::vector<std::uint8_t> bytes(header.begin(), header.end());
+    bytes.insert(bytes.end(), samples.begin(), samples.end());
+    return bytes;
+}
+
+/// Rendered pixels as an RGBA PAM, or as a PNG.
+std::vector<std::uint8_t> encodeRendered(const CRTRenderedImage& image, const fs::path& path) {
+    return isPAM(path) ? encodePAM(image.width, image.height, 4, "RGB_ALPHA", image.rgba) : encodeRGBA(image, path);
 }
 
 CRTRGBImage decodeInput(const fs::path& path) {
@@ -483,12 +508,24 @@ void runIndexed(const RenderCommand& command, std::string& out) {
     out += "input: " + std::to_string(image.width) + "x" + std::to_string(image.height) + " indexed C64 pixels\n";
     std::vector<bool> transparent = transparentPixelMask(decoded);
     fs::path output = resolvedOutputPath(command.input, command.outputPath, "c64-indexed");
-    std::vector<std::uint8_t> png = C64IndexedPNGEncoder::encode(image, transparent);
-    writeFile(png, output);
     bool anyTransparent = std::find(transparent.begin(), transparent.end(), true) != transparent.end();
-    out += "output: canonical indexed PNG\n";
-    out += std::string("transparency: ") + (anyTransparent ? "palette entry 16" : "none") + "\n";
-    out += "bytes: " + std::to_string(png.size()) + "\n";
+    std::vector<std::uint8_t> bytes;
+    if (isPAM(output)) {
+        // The indices the PNG holds, 16 where it is transparent.
+        std::vector<std::uint8_t> indices = image.indices;
+        for (std::size_t i = 0; i < indices.size(); ++i) {
+            if (transparent[i]) indices[i] = 16;
+        }
+        bytes = encodePAM(image.width, image.height, 1, "GRAYSCALE", indices);
+        out += "output: canonical indexed PAM\n";
+        out += std::string("transparency: ") + (anyTransparent ? "index 16" : "none") + "\n";
+    } else {
+        bytes = C64IndexedPNGEncoder::encode(image, transparent);
+        out += "output: canonical indexed PNG\n";
+        out += std::string("transparency: ") + (anyTransparent ? "palette entry 16" : "none") + "\n";
+    }
+    writeFile(bytes, output);
+    out += "bytes: " + std::to_string(bytes.size()) + "\n";
     out += "wrote: " + utf8(output) + "\n";
 }
 
@@ -579,7 +616,7 @@ void runRender(const RenderCommand& command, const RenderOptions& options, std::
     }
     if (options.squarePixels) out += "pixels: square\n";
     fs::path outputPath = resolvedOutputPath(command.input, command.outputPath, options.defaultSuffix(renderer));
-    writeFile(encodeRGBA(rendered, outputPath), outputPath);
+    writeFile(encodeRendered(rendered, outputPath), outputPath);
     out += "scale: " + std::to_string(options.scale) + "x\n";
     out += "output: " + std::to_string(rendered.width) + "x" + std::to_string(rendered.height) + " RGBA\n";
     out += "bytes: " + std::to_string(rendered.rgba.size()) + "\n";
@@ -630,7 +667,7 @@ void runPalette(const std::vector<std::string>& arguments, std::string& out) {
             image.rgba[offset + 3] = 255;
         }
     }
-    writeFile(encodeRGBA(image, output), output);
+    writeFile(encodeRendered(image, output), output);
     out += "crtdisplaykit\n";
     out += "output: display palette " + std::to_string(image.width) + "x" + std::to_string(image.height) + " RGBA\n";
     out += "wrote: " + utf8(output) + "\n";
