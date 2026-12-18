@@ -7,7 +7,6 @@ import {
 } from "./import.js";
 import { inspectPNGHeader } from "./import/png-metadata.js";
 import { validateLimits, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
-export { encodeIndexedPNG, encodeIndexedPNGBytes, encodeRenderedPNG } from "./png/encode.js";
 // Keep original PNG bytes and metadata together, independent of browser decoding.
 const sources = new WeakMap();
 

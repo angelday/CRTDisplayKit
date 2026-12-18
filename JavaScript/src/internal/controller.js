@@ -10,7 +10,6 @@ import { crtGeomDeluxeDisplayPalette, renderCRTGeomDeluxeDisplay } from "./crt-g
 import { renderCRTGeomDeluxeWebGLDisplay } from "./crt-geom-deluxe/webgl.js";
 import { colorAdjustment } from "./crt-geom-deluxe/parameters.js";
 import { DEFAULT_PIXEL_ASPECT, outputGeometry, pixelAspectValue } from "./geometry.js";
-import { encodeIndexedPNG, encodeRenderedPNG } from "./png.js";
 import { preparePicture, preparePNGPicture, pictureValues } from "./picture.js";
 import { createPaletteMappingState, C64ImportError } from "./import.js";
 import { importValueKinds, validateLimits, ownColor, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
@@ -294,9 +293,6 @@ export function createDisplayController(options = {}) {
       throw controllerError("disposed");
     }
   };
-
-  const currentFrameName = () =>
-    source?.kind === "related" && mode === "display" ? phase : "intent";
 
   const shouldAnimate = () =>
     !disposed && source?.kind === "related" && mode === "display" && playing;
@@ -702,21 +698,6 @@ export function createDisplayController(options = {}) {
     return { width: frame.width, height: frame.height, rgba: new Uint8ClampedArray(frame.rgba) };
   }
 
-  function exportIndexedPNG(options = {}) {
-    requireActive();
-    if (!source) {
-      throw controllerError("noImage");
-    }
-    if (source.pictureKind === "rgb") {
-      throw controllerError("noIndexedImage");
-    }
-    return encodeIndexedPNG(source.values[currentFrameName()], options);
-  }
-
-  function exportRenderedPNG(options = {}) {
-    return encodeRenderedPNG(readback(), options);
-  }
-
   function dispose() {
     if (disposed) {
       return;
@@ -776,8 +757,6 @@ export function createDisplayController(options = {}) {
     pause,
     setPhaseDuration,
     readback,
-    exportIndexedPNG,
-    exportRenderedPNG,
     dispose,
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),

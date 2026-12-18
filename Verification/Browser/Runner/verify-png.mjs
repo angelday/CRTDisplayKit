@@ -28,19 +28,13 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
           try{prepared=await api.preparePNG(new Blob([Uint8Array.from(fixture.bytes)],{type:"image/png"}));}
           catch(error){observations.push({id:fixture.id,status:"rejected",domain:error.domain,code:error.code});require(!fixture.native,`expected rejection ${fixture.id}: ${error.domain}/${error.code} ${error.message}`);require(active.size===before,`URL cleanup ${fixture.id}`);continue;}
           require(Boolean(fixture.native),`expected acceptance ${fixture.id}`);
-          const accepted=prepared.accept(),preview=Array.from(accepted.canonicalPreview().rgba);
+          const accepted=prepared.accept();
           observations.push({id:fixture.id,status:"accepted",width:prepared.sourceImage.width,height:prepared.sourceImage.height,colorCount:prepared.sourceColorCount,sourceColors:prepared.sourceColors,metadata:prepared.pngMetadata});
           const own=api.prepareImageImport(prepared.sourceImage,{metadata:prepared.pngMetadata}).accept();require(equal(Array.from(accepted.indexedImage.indices),Array.from(own.indexedImage.indices)),`explicit-core agreement ${fixture.id}`);
           const n=fixture.native,b=prepared.sourceImage.rgba;let maxRGB=0,alphaMismatches=0;
           const sameDimensions=n.width===prepared.sourceImage.width&&n.height===prepared.sourceImage.height;
           if(sameDimensions)for(let i=0;i<b.length;i++){if(i%4===3)alphaMismatches+=b[i]!==n.rgba[i]?1:0;else maxRGB=Math.max(maxRGB,Math.abs(b[i]-n.rgba[i]));}
           nativeDifferences.push({id:fixture.id,sameDimensions,maxRGB,alphaMismatches});
-          const exported=await api.encodeIndexedPNG(accepted),metadata=api.readPNGMetadata(new Uint8Array(await exported.arrayBuffer()));
-          require(metadata.declaresCanonicalC64Palette,`canonical export palette ${fixture.id}`);
-          require(metadata.paletteEntryCount===(accepted.hasTransparency?17:16),`export transparency shape ${fixture.id}`);
-          const reopened=await api.decodePNG(exported);require(equal(Array.from(reopened.image.rgba),preview),`indexed PNG decoded pixels ${fixture.id}`);
-          require(reopened.image.width===prepared.sourceImage.width&&reopened.image.height===prepared.sourceImage.height,`original dimensions ${fixture.id}`);
-          {const frame=api.renderVICE(accepted.indexedImage,{settings:api.DEFAULT_VICE_SETTINGS,chipRevision:"vicii-normal",output:"2x",aspectCorrection:true}),blob=await api.encodeRenderedPNG(frame),back=await api.decodePNG(blob);require(equal(Array.from(back.image.rgba),Array.from(frame.rgba)),`rendered export pixels ${fixture.id}`);}
           require(active.size===before,`URL cleanup ${fixture.id}`);
         }
         require(observations.filter(x=>x.status==="accepted").length===9,"nine valid PNGs accepted");
@@ -54,9 +48,6 @@ try{for(const name of ["chromium","webkit"]){let browser;const run={engine:name,
         let fullReads=0;class Counted extends Blob{async arrayBuffer(){fullReads++;return super.arrayBuffer();}}
         try{await api.preparePNG(new Counted([good]),{limits:{maximumPixelCount:1}});throw Error("size check did not reject");}catch(e){require(e.code==="imageTooLarge","limits before full Blob/decode allocation");}
         require(fullReads===0,"oversized Blob never read fully");
-        // Odd widths and clear samples export correctly with the uncompressed fallback.
-        const compression=globalThis.CompressionStream;globalThis.CompressionStream=undefined;
-        try{const blob=await api.encodeIndexedPNG({width:3,height:2,indices:Uint8Array.of(2,1,6,7,8,9)},{transparentPixels:Uint8Array.of(0,1,0,0,0,1)}),back=await api.decodePNG(blob);const opaque=index=>{const c=api.CANONICAL_PALETTE[index];return [c.r,c.g,c.b,255];};require(equal(Array.from(back.image.rgba),[...opaque(2),0,0,0,0,...opaque(6),...opaque(7),...opaque(8),0,0,0,0]),"stored fallback and odd-row alpha pixels");}finally{globalThis.CompressionStream=compression;}
         require(active.size===0,"all temporary decode URLs released");
       }finally{URL.createObjectURL=create;URL.revokeObjectURL=revoke;}
       return {status:"passed",checks,observations,nativeDifferences};

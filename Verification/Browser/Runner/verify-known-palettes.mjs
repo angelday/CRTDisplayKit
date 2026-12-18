@@ -74,8 +74,6 @@ try {
               const indices = new Uint8Array(source.length / 4);
               for (let i = 0; i < indices.length; i++) indices[i] = expected.get([source[i * 4], source[i * 4 + 1], source[i * 4 + 2]].join(","));
               require(equal(accepted.indexedImage.indices, indices), name + " every accepted pixel");
-              const exported = await api.encodeIndexedPNG(accepted), decoded = await api.decodePNG(exported);
-              require(equal(decoded.image.rgba, accepted.canonicalPreview().rgba), name + " indexed PNG round trip");
               const frame = api.renderVICE({width: prepared.sourceImage.width, height: prepared.sourceImage.height, indices},
                 {settings: api.DEFAULT_VICE_SETTINGS, chipRevision: "vicii-normal", output: "3x", aspectCorrection: true});
               const display = engine.createDisplayController({output: "3x", aspectCorrection: true});

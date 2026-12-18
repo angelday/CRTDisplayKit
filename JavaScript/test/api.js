@@ -1,7 +1,7 @@
 // Internal test helpers; not part of the distributed package.
 export * from "../src/internal/contract.js";
 export * from "../src/internal/import.js";
-export {readPNGSource,decodePNG,preparePNG,encodeIndexedPNG,encodeIndexedPNGBytes,encodeRenderedPNG} from "../src/internal/png.js";
+export {readPNGSource,decodePNG,preparePNG} from "../src/internal/png.js";
 export {createDisplayController,displayPalette} from "../src/internal/controller.js";
 export {DEFAULT_VICE_SETTINGS,normalizeVICESettings,viceResourceSettings} from "../src/internal/vice/settings.js";
 export {DEFAULT_DISPLAY_SETTINGS,normalizeDisplaySettings,viceSettings,crtGeomDeluxeSettings} from "../src/internal/settings.js";

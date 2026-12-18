@@ -52,10 +52,8 @@ export async function runControllerChecks(api, fixtures) {
     d.resetSettings();frame(d,expected(accepted,{output:d.state.output}),"explicit reset restores defaults");
     const snapshot=d.readback(),snapshotBytes=Array.from(snapshot.rgba);snapshot.rgba.fill(0);require(!equal(Array.from(d.readback().rgba),Array.from(snapshot.rgba)),"readback owns bytes");
     ctx.fillStyle="red";ctx.fillRect(0,0,target.width,target.height);require(equal(Array.from(d.readback().rgba),snapshotBytes),"output edits do not alter readback");
-    d.updateSettings({contrast:88});const exported=d.exportRenderedPNG(),indexed=d.exportIndexedPNG(),exportFrame=held(d),exportPreview=accepted.canonicalPreview();
+    d.updateSettings({contrast:88});
     const nextRaw=raster(8,3,2);await d.setImage(nextRaw);
-    const decoded=(await api.decodePNG(await exported)).image;require(equal(Array.from(decoded.rgba),exportFrame.rgba),"rendered export snapshot survives replacement");
-    const back=(await api.decodePNG(await indexed)).image;require(equal(Array.from(back.rgba),Array.from(exportPreview.rgba)),"indexed export snapshot survives replacement");
     require(d.state.settings.contrast===88&&d.state.output==="2x","image replacement retains display parameters");
     frame(d,expected(prep(nextRaw).accept(),{settings:d.state.settings,output:d.state.output}),"replacement parity");
     const before=held(d),stateBefore=d.state;
@@ -77,7 +75,6 @@ export async function runControllerChecks(api, fixtures) {
     const separate=display();await separate.setImage(raw);d.updateSettings({brightness:70});frame(separate,expected(accepted),"independent settings/output");
     const pixelStill=display({mode:"pixels"});await pixelStill.setImage(accepted);
     require(pixelStill.state.output==="3x","Pixels uses the shared 3x default");
-    const stillPreview=accepted.canonicalPreview();
     for(const output of ["3x","2x"]){
       pixelStill.setOutput(output);frame(pixelStill,pixelExpected(accepted,{output}),`still Pixels ${output} exact corrected scaling`);
     }
@@ -85,11 +82,7 @@ export async function runControllerChecks(api, fixtures) {
     frame(pixelStill,pixelExpected(accepted,{output:"2x",settings:pixelStill.state.settings}),"Pixels uses adjusted palette colors at the selected scale");
     const paletteFrame=held(pixelStill);pixelStill.updateSettings({blur:0,scanlineShade:10,oddLineOffset:30,uOnlyDelayLine:true});
     require(equal(held(pixelStill),paletteFrame),"Pixels ignores spatial CRT effects while preserving adjusted palette colors");
-    const scaledExport=pixelStill.exportRenderedPNG(),canonicalExport=pixelStill.exportIndexedPNG(),heldExport=held(pixelStill);
     pixelStill.setOutput("3x");
-    const scaledPNG=(await api.decodePNG(await scaledExport)).image,canonicalPNG=(await api.decodePNG(await canonicalExport)).image;
-    require(scaledPNG.width===heldExport.width&&scaledPNG.height===heldExport.height&&equal(Array.from(scaledPNG.rgba),heldExport.rgba),"Pixels rendered export owns the selected 2x frame");
-    require(canonicalPNG.width===7&&canonicalPNG.height===5&&equal(Array.from(canonicalPNG.rgba),Array.from(stillPreview.rgba)),"Pixels indexed export keeps unscaled canonical data");
     pixelStill.setMode("display");frame(pixelStill,expected(accepted,{output:"3x",settings:pixelStill.state.settings}),"Pixels-to-Display retains scale and applies CRT controls");
     pixelStill.setMode("pixels");frame(pixelStill,pixelExpected(accepted,{settings:pixelStill.state.settings}),"Display-to-Pixels restores adjusted corrected 3x frame");
     pixelStill.resetSettings();frame(pixelStill,pixelExpected(accepted),"Pixels reset restores canonical palette and retains scale");
@@ -100,8 +93,6 @@ export async function runControllerChecks(api, fixtures) {
       const paletteSettings=pixelStill.state.settings;
       frame(pixelStill,pixelExpected(accepted,{output,settings:paletteSettings,aspectCorrection}),`Pixels aspect=${aspectCorrection} ${output}`);
       const pixelSize=[pixelStill.canvas.width,pixelStill.canvas.height];
-      const exported=(await api.decodePNG(await pixelStill.exportRenderedPNG())).image;
-      require(equal(Array.from(exported.rgba),held(pixelStill).rgba)&&equal([exported.width,exported.height],pixelSize),"Pixels export retains selected aspect correction");
       pixelStill.setMode("display");
       frame(pixelStill,expected(accepted,{output,settings:paletteSettings,aspectCorrection}),`Display aspect=${aspectCorrection} ${output}`);
       require(equal([pixelStill.canvas.width,pixelStill.canvas.height],pixelSize)&&equal(pixelStill.state.settings,paletteSettings),"mode switch retains dimensions and palette controls");
@@ -133,15 +124,14 @@ export async function runControllerChecks(api, fixtures) {
     lace.pause();const paused=held(lace),phase=lace.state.phase;require(!lace.state.animating&&!lace.state.playing,"pause cancels clock");advance(100);require(equal(held(lace),paused)&&lace.state.phase===phase,"paused frame held");
     lace.updateSettings({brightness:66,uOnlyDelayLine:true});frame(lace,expected(acceptedPair[phase],{output:"2x",settings:lace.state.settings}),"paused phase setting update");
     lace.play();require(lace.state.animating&&lace.state.phase===phase,"resume holds phase and schedules");advance(20);require(lace.state.phase!==phase,"resume advances after a full interval");
-    lace.setMode("pixels");const preview=acceptedPair.intent.canonicalPreview();frame(lace,pixelExpected(acceptedPair.intent,{output:"2x",settings:lace.state.settings}),"Pixels mode reconstructs intent with retained palette settings");require(!lace.state.animating&&lace.state.playing&&lace.state.phase===null,"Pixels stops loop but retains play preference");
+    lace.setMode("pixels");frame(lace,pixelExpected(acceptedPair.intent,{output:"2x",settings:lace.state.settings}),"Pixels mode reconstructs intent with retained palette settings");require(!lace.state.animating&&lace.state.playing&&lace.state.phase===null,"Pixels stops loop but retains play preference");
     advance(200);frame(lace,pixelExpected(acceptedPair.intent,{output:"2x",settings:lace.state.settings}),"Pixels intent stays still");
-    const intentExport=(await api.decodePNG(await lace.exportIndexedPNG())).image;require(equal(Array.from(intentExport.rgba),Array.from(preview.rgba)),"Pixels indexed export uses intent");
     for(const output of ["3x","2x"]){
       lace.setOutput(output);frame(lace,pixelExpected(acceptedPair.intent,{output,settings:lace.state.settings}),`laced intent ${output} exact corrected scaling`);
       require(!lace.state.animating&&lace.state.phase===null,"scaled reconstructed intent stays static");
     }
     lace.setMode("display");require(lace.state.animating,"Display resumes retained playing state");frame(lace,expected(acceptedPair[lace.state.phase],{output:"2x",settings:lace.state.settings}),"Display returns to held phase");
-    const currentPhase=lace.state.phase,phaseExport=(await api.decodePNG(await lace.exportIndexedPNG())).image;require(equal(Array.from(phaseExport.rgba),Array.from(acceptedPair[currentPhase].canonicalPreview().rgba)),"Display indexed export uses current phase");
+    const currentPhase=lace.state.phase;
     lace.setPhaseDuration(10);advance(9);require(lace.state.phase===currentPhase,"changed phase duration starts fresh interval");advance(1);require(lace.state.phase!==currentPhase,"changed phase duration advances correctly");
     await lace.setImage(acceptedPair);frame(lace,expected(acceptedPair.phaseA,{output:"2x",settings:lace.state.settings}),"accepted pair reused without rematching");
     await reject(()=>lace.setImage(acceptedPair,{mapping}),"controller","invalidMapping","accepted pair rejects remapping");require(lace.state.animating,"failed pair replacement keeps playback");
@@ -212,9 +202,7 @@ export async function runControllerChecks(api, fixtures) {
     await full.setImage(fullPair);frame(full,expected(fullAccepted.phaseA),"320x200 laced phase A at 900x600");
     full.play();advance(20);frame(full,expected(fullAccepted.phaseB),"320x200 laced phase B at 900x600");
     full.setMode("pixels");frame(full,pixelExpected(fullAccepted.intent),"320x200 reconstructed Pixels intent at default 3x");full.dispose();
-    const clear={width:3,height:1,rgba:Uint8Array.of(255,255,255,255,0,0,0,0,0,0,0,255)},transparent=display({mode:"pixels"});await transparent.setImage(clear);const clearAccepted=prep(clear).accept(),canonical=clearAccepted.canonicalPreview();frame(transparent,pixelExpected(clearAccepted),"Pixels mode retains binary transparency at default 3x");
-    await reject(()=>transparent.exportRenderedPNG(),"pngExport","nonOpaqueRenderedPixel","transparent Pixels rendered export retains encoder policy");
-    const indexedClear=(await api.decodePNG(await transparent.exportIndexedPNG())).image;require(equal(Array.from(indexedClear.rgba),Array.from(canonical.rgba)),"transparent Pixels indexed export preserves mask");
+    const clear={width:3,height:1,rgba:Uint8Array.of(255,255,255,255,0,0,0,0,0,0,0,255)},transparent=display({mode:"pixels"});await transparent.setImage(clear);const clearAccepted=prep(clear).accept();frame(transparent,pixelExpected(clearAccepted),"Pixels mode retains binary transparency at default 3x");
     const iframe=document.createElement("iframe");document.body.append(iframe);try{const other=display({canvas:iframe.contentDocument.createElement("canvas"),playing:false});await other.setImage(acceptedPair);frame(other,expected(acceptedPair.phaseA),"iframe output exact pixels");other.dispose();}finally{iframe.remove();}
     // Pictures in their own colors: CRT-Geom Deluxe draws them by default and VICE on request, with their pixel aspect.
     // Readback is the CPU's frame; a WebGL canvas stays within the tolerance of the CPU's device pixels.
@@ -239,8 +227,6 @@ export async function runControllerChecks(api, fixtures) {
     require(own.state.pictureKind==="rgb"&&own.state.activeRenderer==="crt-geom-deluxe"&&own.state.renderer==="auto","a picture in its own colors draws with CRT-Geom Deluxe");
     deluxeFrame(own,deluxeExpected(rgb,{output:"2x"}),"CRT-Geom Deluxe square-pixel picture");
     require(own.sourcePalette===null,"a picture in its own colors has no source palette");
-    await reject(()=>own.exportIndexedPNG(),"controller","noIndexedImage","a picture in its own colors has no indexed export");
-    const decodedRender=(await api.decodePNG(await own.exportRenderedPNG())).image;require(equal(Array.from(decodedRender.rgba),held(own).rgba),"rendered export is the CPU's frame");
     let count=ownRenders;own.updateSettings({brightness:150,saturation:20});require(ownRenders===count,"VICE's settings do not redraw a CRT-Geom Deluxe frame");
     own.updateSettings({crtGeomDeluxeHalation:0.2,crtGeomDeluxeCurvature:true});require(ownRenders===count+1,"CRT-Geom Deluxe's settings redraw it");
     deluxeFrame(own,deluxeExpected(rgb,{output:"2x",settings:own.state.settings}),"moved CRT-Geom Deluxe sliders, curved");

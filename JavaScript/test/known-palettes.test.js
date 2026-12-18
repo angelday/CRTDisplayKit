@@ -219,14 +219,11 @@ test("indexed decoder association reports a verified profile without trusting ar
 });
 
 
-test("Pepto indexed PNG remains recognized and exports the new canonical palette", async () => {
+test("Pepto indexed PNG remains recognized with its original indices", async () => {
   const {readPNGPixels} = await import("./png-pixels.js");
-  const {encodeIndexedPNGBytes} = await import("../src/internal/png.js");
   const image = readPNGPixels(new URL("../../Tests/CRTDisplayKitTests/Resources/PaletteMappings/pepto-default.png", import.meta.url));
   const prepared = prepareImageImport(image);
   assert.equal(prepared.sourcePaletteRecognition.kind, "known");
   assert.ok(prepared.sourcePaletteRecognition.paletteIDs.includes("pepto-default"));
   assert.deepEqual([...prepared.accept().indexedImage.indices], targets);
-  const bytes = await encodeIndexedPNGBytes(prepared.accept());
-  assert.deepEqual(readPNGMetadata(bytes).palette, CANONICAL_PALETTE);
 });

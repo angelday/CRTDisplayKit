@@ -30,7 +30,7 @@ With the package installed, the import is `import { createDisplayController } fr
 
 | Export | What it is |
 |---|---|
-| `createDisplayController(options?)` | A display that prepares a picture, renders it, plays laced pairs, and exports PNGs; see [The Display Controller](#the-display-controller). |
+| `createDisplayController(options?)` | A display that prepares a picture, renders it into a canvas, and plays laced pairs; see [The Display Controller](#the-display-controller). |
 | `preparePicture(input, options?)` | Prepares decoded RGBA, or `{width, height, rgba}`, as C64 art when it is and in its own colors otherwise. |
 | `preparePNGPicture(input, options?)` | The same for PNG bytes, a `Blob`, or an `ArrayBuffer`. Async. |
 | `preparePNG(input, options?)` | Decodes a PNG and prepares it for C64 import review, with its proposed mapping, palette recognition, and mapping state. Async. |
@@ -76,19 +76,17 @@ Nothing else is exported; files under `src/internal/` are not part of the interf
 | `setRenderer`, `setOutput`, `setMode`, `setAspectCorrection`, `setPixelAspect`, `setDeviceScale` | Change one parameter. A change the visible frame depends on redraws it. |
 | `play()`, `pause()`, `setPhaseDuration(milliseconds)` | Control laced playback. |
 | `readback()` | An owned `{width, height, rgba}` copy of the visible frame at one pixel per CSS pixel; `rgba` is a `Uint8ClampedArray`. |
-| `exportRenderedPNG(options?)` | A `Promise<Blob>` of the visible frame as a PNG. The frame must be opaque. |
-| `exportIndexedPNG(options?)` | A `Promise<Blob>` of the C64 art as a canonical indexed PNG at its own size, keeping transparency; a picture in its own colors rejects with `controller/noIndexedImage`. |
 | `dispose()` | Stops playback, aborts loading, and releases the picture. Any later call throws `controller/disposed`. |
 | `canvas`, `state`, `frameSize`, `sourceSize`, `sourcePalette` | The canvas; a frozen snapshot of the parameters, `pictureKind`, `activeRenderer`, `phase`, `loading`, `animating`, and `accelerated`; the visible frame's size in CSS pixels; the picture's size; and, for C64 art, the picture's own color at each of the sixteen indices, or `null` for an index it does not use. |
 | `addEventListener(type, listener)`, `removeEventListener` | `render` after the visible frame changes, with `detail.reason`: `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, `pixelAspect`, `phase`, or `devicePixelRatio`. `statechange` after `state` changes. `error` when laced playback fails, with `detail.error`. Every `detail` carries `state`. |
 
 The canvas holds `deviceScale` device pixels per CSS pixel in Display mode; size it with CSS at `frameSize`. A display that should stay sharp on a high-density screen passes `Math.round(devicePixelRatio)` and updates it with `setDeviceScale` when the ratio changes.
 
-Both export methods take `{signal, limits}`; indexed export also takes `transparentPixels`, one 0 or 1 per source pixel, row by row, where 1 marks a transparent pixel. For a laced pair in Display mode, readback and export capture the current phase; in Pixels mode, the reconstructed intent.
+For a laced pair in Display mode, readback captures the current phase; in Pixels mode, the reconstructed intent.
 
 ### Errors
 
-Every error is a `C64ImportError` with `domain`, `code`, `details`, and sometimes `cause`. Check the fields, not the message. The controller's own are in the `controller` domain, such as `invalidOptions`, `invalidSettings`, `invalidInput`, `invalidMapping`, `aborted`, `superseded`, `noImage`, `noIndexedImage`, `renderFailed`, and `disposed`. Errors from PNG decoding (`pngMetadata`, `pngAdapter`), import (`preparation`, `mapping`, `relatedPhase`), and export (`pngExport`) keep their own domains.
+Every error is a `C64ImportError` with `domain`, `code`, `details`, and sometimes `cause`. Check the fields, not the message. The controller's own are in the `controller` domain, such as `invalidOptions`, `invalidSettings`, `invalidInput`, `invalidMapping`, `aborted`, `superseded`, `noImage`, `renderFailed`, and `disposed`. Errors from PNG decoding (`pngMetadata`, `pngAdapter`) and import (`preparation`, `mapping`, `relatedPhase`) keep their own domains.
 
 ## Pictures And Color Mapping
 
@@ -133,7 +131,7 @@ CRT-Geom Deluxe draws MAME 0.289's CRT-Geom Deluxe preset as the native `CRTRend
 
 ### WebGL And The CPU
 
-Display mode draws with WebGL 2 where the browser has it, so a slider can change its settings at the display's frame rate, and in JavaScript on the CPU otherwise. The first time each renderer draws, the engine draws small test pictures with WebGL and compares them with the CPU's output. VICE must match byte for byte. CRT-Geom Deluxe computes its source-sized passes on the CPU, once per picture and color setting, and draws its final pass on the GPU, which must stay within the tolerance the native Metal renderer meets: every channel within 1 with the preset's nine CRT sliders, curved or flat, with any colors; otherwise at most 0.1% of pixels more than 1 apart in some channel and a mean difference of at most 0.03 per channel. A renderer that fails its check draws on the CPU, as both do when WebGL 2 is missing, its context is lost, or a frame is larger than the GPU's textures. `readback()` and rendered export always come from the CPU, which renders them when first requested, so they never depend on a graphics driver. `state.accelerated` reports whether the visible frame was drawn with WebGL. One WebGL context serves every display and both renderers in the page. Pixels mode draws on the CPU, one pixel per CSS pixel. On the CPU, a still image renders once per change, and a laced pair once per phase.
+Display mode draws with WebGL 2 where the browser has it, so a slider can change its settings at the display's frame rate, and in JavaScript on the CPU otherwise. The first time each renderer draws, the engine draws small test pictures with WebGL and compares them with the CPU's output. VICE must match byte for byte. CRT-Geom Deluxe computes its source-sized passes on the CPU, once per picture and color setting, and draws its final pass on the GPU, which must stay within the tolerance the native Metal renderer meets: every channel within 1 with the preset's nine CRT sliders, curved or flat, with any colors; otherwise at most 0.1% of pixels more than 1 apart in some channel and a mean difference of at most 0.03 per channel. A renderer that fails its check draws on the CPU, as both do when WebGL 2 is missing, its context is lost, or a frame is larger than the GPU's textures. `readback()` always comes from the CPU, which renders it when first requested, so it never depends on a graphics driver. `state.accelerated` reports whether the visible frame was drawn with WebGL. One WebGL context serves every display and both renderers in the page. Pixels mode draws on the CPU, one pixel per CSS pixel. On the CPU, a still image renders once per change, and a laced pair once per phase.
 
 At a device scale above 1, VICE filters its frame directly into the display's pixels, so its window on a Retina display is not the standard-density window enlarged, and CRT-Geom Deluxe draws its tube at the display's resolution. VICE's window can be up to a CSS pixel wider than the image; the canvas's outermost device-pixel columns can then fall outside the image, and the engine leaves them transparent.
 
