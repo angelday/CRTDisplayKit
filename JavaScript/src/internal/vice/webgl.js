@@ -3,8 +3,8 @@
 // rows and the double-size frame reproduce the CPU's integer arithmetic; the
 // presentation filters each device pixel with the CPU's bicubic taps, in the
 // CPU's order. It draws with the page's shared context, and each frame is
-// copied into the element's own 2D canvas, so the component's canvas stays a
-// 2D canvas.
+// copied into the controller's own 2D canvas, so the canvas a caller gives it
+// stays a 2D canvas.
 //
 // The CPU renderer stays the reference. It draws whenever WebGL 2 is missing,
 // lost, fails its check, or cannot hold a frame, and it produces readback and

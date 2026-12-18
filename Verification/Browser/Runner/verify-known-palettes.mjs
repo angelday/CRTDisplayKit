@@ -20,7 +20,7 @@ const consumer = resolve(output, "consumer-" + archive.shasum.slice(0, 12));
 await mkdir(consumer, {recursive: true});
 await writeFile(resolve(consumer, "package.json"), JSON.stringify({private: true, type: "module"}));
 command("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", resolve(output, archive.filename)], consumer);
-const packed = resolve(consumer, "node_modules/@crtdisplaykit/canvas");
+const packed = resolve(consumer, "node_modules/crtdisplaykit");
 const fixtureRoot = resolve(root, "Tests/CRTDisplayKitTests/Resources/PaletteMappings");
 const fixtures = await Promise.all(paletteFixtures.map(async record => ({
   name: record.name, record, bytes: Array.from(await readFile(resolve(fixtureRoot, record.source)))
@@ -32,9 +32,9 @@ try {
       try {
         const path = new URL(req.url, "http://localhost").pathname;
         if (path === "/") { res.setHeader("Content-Type", "text/html"); res.end("<!doctype html><title>Known palette verification</title>"); return; }
-        if (!(path.startsWith("/src/internal/") || path === "/test/api.js" || path === "/src/component.js") || path.includes("..")) { res.writeHead(404); res.end(); return; }
+        if (!(path.startsWith("/src/internal/") || path === "/test/api.js" || path === "/src/crtdisplaykit.js") || path.includes("..")) { res.writeHead(404); res.end(); return; }
         res.setHeader("Content-Type", "text/javascript");
-        const file = path === "/src/component.js" ? resolve(runtime, variant === "checkout" ? "src/component.js" : "dist/crt-display.js") : resolve(root, "JavaScript", "." + path);
+        const file = path === "/src/crtdisplaykit.js" ? resolve(runtime, variant === "checkout" ? "src/crtdisplaykit.js" : "dist/crtdisplaykit.js") : resolve(root, "JavaScript", "." + path);
         res.end(await readFile(file));
       } catch (error) { res.writeHead(500); res.end(String(error)); }
     });
@@ -51,7 +51,7 @@ try {
           await page.goto(origin + "/");
           const checks = await page.evaluate(async fixtures => {
             const api = await import("/test/api.js");
-            await import("/src/component.js");
+            const engine = await import("/src/crtdisplaykit.js");
             const checks = [];
             const require = (condition, label) => { if (!condition) throw Error(label); checks.push(label); };
             const equal = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -78,11 +78,9 @@ try {
               require(equal(decoded.image.rgba, accepted.canonicalPreview().rgba), name + " indexed PNG round trip");
               const frame = api.renderVICE({width: prepared.sourceImage.width, height: prepared.sourceImage.height, indices},
                 {settings: api.DEFAULT_VICE_SETTINGS, chipRevision: "vicii-normal", output: "3x", aspectCorrection: true});
-              const element = document.createElement("crt-display");
-              element.image = Uint8Array.from(bytes);
-              document.body.append(element);
-              try { await element.ready; require(equal(element.readback().rgba, frame.rgba), name + " component exact rendered frame"); }
-              finally { element.remove(); }
+              const display = engine.createDisplayController({output: "3x", aspectCorrection: true});
+              try { await display.setImage(Uint8Array.from(bytes)); require(equal(display.readback().rgba, frame.rgba), name + " controller exact rendered frame"); }
+              finally { display.dispose(); }
             }
             return checks;
           }, fixtures);

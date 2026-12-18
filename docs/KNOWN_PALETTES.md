@@ -34,7 +34,7 @@ Total: nine distinct tables. No current table repeats an RGB. For a future table
 
 Indexed PNGs may use original PLTE RGBs when each visible decoded color associates uniquely within squared RGB distance 48. Ties, collisions, or out-of-bound colors reject this route. Identical PLTE entries coalesce; unused entries do not add visible colors. Truecolor/raw input compares decoded RGB directly. Ordering alone retains encounter-order ties; recognition requires uniqueness.
 
-Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecognition` reports canonical/known/inferred and agreeing IDs. Accepted `preparedImport`, current mappings, and `usesProposedMapping` support review without decoding. Phase-only recognized targets must remain available after reserving intent assignments. See [Swift review](../USAGE.md#recognition-and-reopening-review). Browser mapping review remains internal; the web component accepts the proposed mapping automatically.
+Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecognition` reports canonical/known/inferred and agreeing IDs. Accepted `preparedImport`, current mappings, and `usesProposedMapping` support review without decoding. Phase-only recognized targets must remain available after reserving intent assignments. See [Swift review](../USAGE.md#recognition-and-reopening-review). In the browser, `preparePNG` offers the same review, and the display controller accepts the proposed mapping unless given another.
 
 ## Fixture Evidence
 

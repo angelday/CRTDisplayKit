@@ -1,13 +1,13 @@
-// Bundle and minify the component and its dependencies into dist/crt-display.js.
+// Bundle the engine, src/crtdisplaykit.js, and everything it uses into dist/crtdisplaykit.js, an ES module.
 // Run with npm run build. Options:
 //   --outfile=/absolute/path.js  keeps build output elsewhere
-//   --format=esm|iife            esm (default) is the ES module; iife is a classic
-//                                script that registers <crt-display> when it runs
 //
-// Every bundle starts with a banner. Its first line names the package version
-// and the commit it was built from, marked "modified" when the bundled sources
-// had uncommitted changes, so a copy can always be traced back to its source.
-// The renderers' credits follow it: VICE's, then CRT-Geom Deluxe's.
+// The bundle is not minified: products bundle it into their own builds, and a product that keeps a copy can read
+// what changed between two copies.
+//
+// Every bundle starts with a banner. Its first line names the package version and the commit it was built from,
+// marked "modified" when the bundled sources had uncommitted changes, so a copy can always be traced back to its
+// source. The renderers' credits follow it: VICE's, then CRT-Geom Deluxe's.
 import {build} from "esbuild";
 import {execFileSync} from "node:child_process";
 import {readFile} from "node:fs/promises";
@@ -15,15 +15,13 @@ import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const options = {outfile: resolve(root, "dist/crt-display.js"), format: "esm"};
+const options = {outfile: resolve(root, "dist/crtdisplaykit.js")};
 for (const argument of process.argv.slice(2)) {
   const [name, value] = argument.split(/=(.*)/s, 2);
   if (name === "--outfile" && value) {
     options.outfile = resolve(value);
-  } else if (name === "--format" && ["esm", "iife"].includes(value)) {
-    options.format = value;
   } else {
-    throw new Error("Usage: node scripts/build.mjs [--outfile=/absolute/path.js] [--format=esm|iife]");
+    throw new Error("Usage: node scripts/build.mjs [--outfile=/absolute/path.js]");
   }
 }
 
@@ -37,11 +35,11 @@ const credits = [
 
 await build({
   absWorkingDir: root,
-  entryPoints: ["src/component.js"],
+  entryPoints: ["src/crtdisplaykit.js"],
   outfile: options.outfile,
   bundle: true,
-  minify: true,
-  format: options.format,
+  minify: false,
+  format: "esm",
   platform: "browser",
   target: "es2022",
   legalComments: "inline",

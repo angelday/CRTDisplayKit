@@ -1,13 +1,13 @@
 {
-  "name": "@crtdisplaykit/canvas",
+  "name": "crtdisplaykit",
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Commodore 64 image display web component",
+  "description": "CRTDisplayKit's JavaScript engine: C64 import and the VICE and CRT-Geom Deluxe renderers, on the CPU and in WebGL 2",
   "license": "GPL-2.0-or-later",
-  "exports": "./dist/crt-display.js",
+  "exports": "./dist/crtdisplaykit.js",
   "files": [
-    "dist/crt-display.js",
+    "dist/crtdisplaykit.js",
     "LICENSE"
   ],
   "scripts": {

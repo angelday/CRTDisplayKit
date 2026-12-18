@@ -19,7 +19,7 @@ Then open `http://127.0.0.1:8765/Spikes/nso-crt/`. The page loads the example so
 
 `renderer.js` is the renderer alone, a pure function from RGBA bytes to RGBA bytes with no DOM, so Node can run it.
 
-`compare.mjs` puts this renderer beside the package's two. It draws pictures in their own colors with VICE, CRT-Geom Deluxe, and this renderer at their default settings, in the window the component draws them in, at one and two device pixels per point, and writes a page that flips between them:
+`compare.mjs` puts this renderer beside the package's two. It draws pictures in their own colors with VICE, CRT-Geom Deluxe, and this renderer at their default settings, in the window the display controller draws them in, at one and two device pixels per point, and writes a page that flips between them:
 
 ```sh
 node Spikes/nso-crt/compare.mjs --out /tmp/crt-compare Examples/zelda-title.png Examples/metal-slug-title.png

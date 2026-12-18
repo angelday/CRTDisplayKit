@@ -288,7 +288,7 @@ enum class RendererChoice { vice, crtGeomDeluxe };
 
 const char* rawValue(RendererChoice renderer) { return renderer == RendererChoice::vice ? "vice" : "crt-geom-deluxe"; }
 
-/// CRT-Geom Deluxe's color sliders, under the web component's attribute names, in MAME's units.
+/// CRT-Geom Deluxe's color sliders, under the names of <crt-monitor>'s attributes, in MAME's units.
 struct ColorOption {
     const char* name;
     const char* label;

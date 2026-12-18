@@ -15,7 +15,7 @@ const vectors = JSON.parse(readFileSync(new URL("VICE/renderer-vectors.json", re
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const hex = (rgb) => [...rgb].map((v) => v.toString(16).padStart(2, "0")).join("");
 
-// Imported through the package's own path, as the component receives them.
+// Imported through the package's own path, as the controller receives them.
 const images = Object.fromEntries(
   Object.entries(vectors.images).map(([name, path]) => [
     name,

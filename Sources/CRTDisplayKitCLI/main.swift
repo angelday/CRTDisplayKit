@@ -467,7 +467,7 @@ private struct RenderOptions {
     }
 }
 
-/// CRT-Geom Deluxe's color sliders, under the web component's attribute names, in MAME's units. Computed: a stored
+/// CRT-Geom Deluxe's color sliders, under the names of <crt-monitor>'s attributes, in MAME's units. Computed: a stored
 /// global declared below main.swift's top-level code is not yet initialized when that code runs.
 private var crtGeomDeluxeColorOptions: [(name: String, setting: CRTGeomDeluxeSettings.Setting)] {
     [("crt-geom-deluxe-brightness", .brightness),

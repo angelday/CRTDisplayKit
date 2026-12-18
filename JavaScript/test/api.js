@@ -3,7 +3,6 @@ export * from "../src/internal/contract.js";
 export * from "../src/internal/import.js";
 export {readPNGSource,decodePNG,preparePNG,encodeIndexedPNG,encodeIndexedPNGBytes,encodeRenderedPNG} from "../src/internal/png.js";
 export {createDisplayController,displayPalette} from "../src/internal/controller.js";
-export {DEFAULT_COMPONENT_SETTINGS,normalizeComponentSettings,controllerSettings} from "../src/internal/component/settings.js";
 export {DEFAULT_VICE_SETTINGS,normalizeVICESettings,viceResourceSettings} from "../src/internal/vice/settings.js";
 export {DEFAULT_DISPLAY_SETTINGS,normalizeDisplaySettings,viceSettings,crtGeomDeluxeSettings} from "../src/internal/settings.js";
 export {DEFAULT_CRT_GEOM_DELUXE_SETTINGS,normalizeCRTGeomDeluxeSettings} from "../src/internal/crt-geom-deluxe/settings.js";

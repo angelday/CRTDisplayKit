@@ -1,5 +1,5 @@
 // Renders pictures in their own colors with VICE, CRT-Geom Deluxe, and the NSO-inspired spike at their default
-// settings, in the window the component draws them in, at one and two device pixels per point, and writes a page that
+// settings, in the window the display controller draws them in, at one and two device pixels per point, and writes a page that
 // flips between them.
 //
 //   node compare.mjs --out DIR [--output 2x|3x] [--pixel-aspect NAME|NUMBER] picture.png ...
@@ -193,7 +193,7 @@ function page(entries, output) {
   </div>
 </header>
 <main>
-  <p class="note">Each picture is drawn in its own colors at every engine's default settings, in the window the component draws it in at ${output}, with one image pixel per device pixel at 1x zoom (renders at one and two device pixels per point). Source is the picture scaled with nearest-neighbor sampling, as Pixels mode shows it. Times are one CPU render in Node at two device pixels per point.</p>
+  <p class="note">Each picture is drawn in its own colors at every engine's default settings, in the window the display controller draws it in at ${output}, with one image pixel per device pixel at 1x zoom (renders at one and two device pixels per point). Source is the picture scaled with nearest-neighbor sampling, as Pixels mode shows it. Times are one CPU render in Node at two device pixels per point.</p>
 ${figures}
 </main>
 <script>
