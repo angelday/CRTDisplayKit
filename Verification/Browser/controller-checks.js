@@ -6,13 +6,13 @@ export async function runControllerChecks(api, fixtures) {
   const held=d=>{const f=d.readback();return {...f,rgba:Array.from(f.rgba)};};
   const display=options=>{const d=api.createDisplayController(options);displays.push(d);return d;};
   // The CPU renderer's frame for an accepted image. Controllers here draw one pixel per CSS pixel, so it is also the canvas.
-  const expected=(accepted,{settings={},output="3x",aspectCorrection=true}={})=>{
+  const expected=(accepted,{settings={},output="2x",aspectCorrection=true}={})=>{
     const values=api.normalizeDisplaySettings(settings);
     const f=api.renderVICE(accepted.indexedImage,{settings:values,chipRevision:values.chipRevision,output,aspectCorrection});
     return {...f,rgba:Array.from(f.rgba)};
   };
   // Pixels mode: the indices through VICE's CRT-off palette at VICE's window size.
-  const pixelExpected=(accepted,{settings={},output="3x",aspectCorrection=true}={})=>{
+  const pixelExpected=(accepted,{settings={},output="2x",aspectCorrection=true}={})=>{
     const f=api.renderPixels(accepted.indexedImage,{palette:api.displayPalette(api.normalizeDisplaySettings(settings)),
       ...api.viceOutputDimensions(output,accepted.indexedImage,aspectCorrection),transparentPixels:accepted.transparentPixelMask});
     return {...f,rgba:Array.from(f.rgba)};
@@ -74,7 +74,7 @@ export async function runControllerChecks(api, fixtures) {
     const rawCopy=raster(3,2),rawExpected=expected(prep(rawCopy).accept()),ownedInput=display();const owning=ownedInput.setImage(rawCopy);rawCopy.rgba.fill(255);await owning;frame(ownedInput,rawExpected,"source pixels snapshotted before asynchronous commit");ownedInput.dispose();
     const separate=display();await separate.setImage(raw);d.updateSettings({brightness:70});frame(separate,expected(accepted),"independent settings/output");
     const pixelStill=display({mode:"pixels"});await pixelStill.setImage(accepted);
-    require(pixelStill.state.output==="3x","Pixels uses the shared 3x default");
+    require(pixelStill.state.output==="2x","Pixels uses the shared 2x default");
     for(const output of ["3x","2x"]){
       pixelStill.setOutput(output);frame(pixelStill,pixelExpected(accepted,{output}),`still Pixels ${output} exact corrected scaling`);
     }
@@ -84,8 +84,8 @@ export async function runControllerChecks(api, fixtures) {
     require(equal(held(pixelStill),paletteFrame),"Pixels ignores spatial CRT effects while preserving adjusted palette colors");
     pixelStill.setOutput("3x");
     pixelStill.setMode("display");frame(pixelStill,expected(accepted,{output:"3x",settings:pixelStill.state.settings}),"Pixels-to-Display retains scale and applies CRT controls");
-    pixelStill.setMode("pixels");frame(pixelStill,pixelExpected(accepted,{settings:pixelStill.state.settings}),"Display-to-Pixels restores adjusted corrected 3x frame");
-    pixelStill.resetSettings();frame(pixelStill,pixelExpected(accepted),"Pixels reset restores canonical palette and retains scale");
+    pixelStill.setMode("pixels");frame(pixelStill,pixelExpected(accepted,{output:"3x",settings:pixelStill.state.settings}),"Display-to-Pixels restores adjusted corrected 3x frame");
+    pixelStill.resetSettings();frame(pixelStill,pixelExpected(accepted,{output:"3x"}),"Pixels reset restores canonical palette and retains scale");
     require(equal(api.displayPalette(pixelStill.state.settings).map(rgb=>Array.from(rgb)),api.CANONICAL_PALETTE.map(c=>[c.r,c.g,c.b])),"VICE's factory palette is the canonical palette");
     pixelStill.updateSettings({brightness:64,contrast:87,saturation:32});
     for(const aspectCorrection of [false,true]) for(const output of ["2x","3x"]) {
@@ -199,16 +199,16 @@ export async function runControllerChecks(api, fixtures) {
       const aspectPairReads=generated;advance(20);advance(20);require(generated===aspectPairReads,"square phases remain cached after regeneration");
     } finally {window.Int32Array=Int32;cached.dispose();}
     const fullPair=api.prepareRelatedPhases({phaseA:prep(raster(320,200)),phaseB:prep(raster(320,200,1))}),fullAccepted=fullPair.accept(),full=display({playing:false});
-    await full.setImage(fullPair);frame(full,expected(fullAccepted.phaseA),"320x200 laced phase A at 900x600");
-    full.play();advance(20);frame(full,expected(fullAccepted.phaseB),"320x200 laced phase B at 900x600");
-    full.setMode("pixels");frame(full,pixelExpected(fullAccepted.intent),"320x200 reconstructed Pixels intent at default 3x");full.dispose();
-    const clear={width:3,height:1,rgba:Uint8Array.of(255,255,255,255,0,0,0,0,0,0,0,255)},transparent=display({mode:"pixels"});await transparent.setImage(clear);const clearAccepted=prep(clear).accept();frame(transparent,pixelExpected(clearAccepted),"Pixels mode retains binary transparency at default 3x");
+    await full.setImage(fullPair);frame(full,expected(fullAccepted.phaseA),"320x200 laced phase A at 600x400");
+    full.play();advance(20);frame(full,expected(fullAccepted.phaseB),"320x200 laced phase B at 600x400");
+    full.setMode("pixels");frame(full,pixelExpected(fullAccepted.intent),"320x200 reconstructed Pixels intent at default 2x");full.dispose();
+    const clear={width:3,height:1,rgba:Uint8Array.of(255,255,255,255,0,0,0,0,0,0,0,255)},transparent=display({mode:"pixels"});await transparent.setImage(clear);const clearAccepted=prep(clear).accept();frame(transparent,pixelExpected(clearAccepted),"Pixels mode retains binary transparency at default 2x");
     const iframe=document.createElement("iframe");document.body.append(iframe);try{const other=display({canvas:iframe.contentDocument.createElement("canvas"),playing:false});await other.setImage(acceptedPair);frame(other,expected(acceptedPair.phaseA),"iframe output exact pixels");other.dispose();}finally{iframe.remove();}
     // Pictures in their own colors: CRT-Geom Deluxe draws them by default and VICE on request, with their pixel aspect.
     // Readback is the CPU's frame; a WebGL canvas stays within the tolerance of the CPU's device pixels.
     const gradient=(width,height)=>({width,height,rgba:Uint8Array.from(Array.from({length:width*height},(_,i)=>{const x=i%width,y=Math.floor(i/width);return [(x*6)&255,(y*10)&255,((x+y)*13)&255,255];}).flat())});
     const pictureOf=raw=>({width:raw.width,height:raw.height,rgba:raw.rgba});
-    const deluxeExpected=(picture,{settings={},output="3x",aspectCorrection=true,pixelAspect=1,deviceScale=1}={})=>{
+    const deluxeExpected=(picture,{settings={},output="2x",aspectCorrection=true,pixelAspect=1,deviceScale=1}={})=>{
       const values=api.crtGeomDeluxeSettings(api.normalizeDisplaySettings(settings));
       const {width,height}=api.outputGeometry(output,picture,aspectCorrection,pixelAspect);
       const f=api.renderCRTGeomDeluxe(picture,values,width*deviceScale,height*deviceScale);
@@ -255,8 +255,8 @@ export async function runControllerChecks(api, fixtures) {
     const retina=display({output:"3x",deviceScale:2,pixelAspect:"snes"});await retina.setImage(rgbPNG);
     const decodedRGB=(await api.decodePNG(rgbPNG)).image,rgbPicture=pictureOf({width:decodedRGB.width,height:decodedRGB.height,rgba:decodedRGB.rgba});
     require(retina.state.pictureKind==="rgb","PNG bytes in their own colors prepare as such");
-    deluxeFrame(retina,deluxeExpected(rgbPicture,{pixelAspect:api.PIXEL_ASPECT_PRESETS.snes}),"device scale 2 reports the window at one pixel per point",
-      deluxeExpected(rgbPicture,{pixelAspect:api.PIXEL_ASPECT_PRESETS.snes,deviceScale:2}));
+    deluxeFrame(retina,deluxeExpected(rgbPicture,{output:"3x",pixelAspect:api.PIXEL_ASPECT_PRESETS.snes}),"device scale 2 reports the window at one pixel per point",
+      deluxeExpected(rgbPicture,{output:"3x",pixelAspect:api.PIXEL_ASPECT_PRESETS.snes,deviceScale:2}));
     const c64PNG=new Uint8Array(await (await fetch("/Tests/CRTDisplayKitTests/Resources/CRTGeomDeluxe/c64-40x25.png")).arrayBuffer());
     await retina.setImage(c64PNG);require(retina.state.pictureKind==="c64"&&retina.state.activeRenderer==="vice","canonical PNG bytes prepare as C64 art");
     retina.dispose();own.dispose();

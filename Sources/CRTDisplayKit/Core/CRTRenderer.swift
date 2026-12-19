@@ -52,7 +52,7 @@ public enum CRTRenderer: Equatable, Hashable, Sendable {
     ///
     /// A picture in its own colors is drawn over black. VICE leaves the outermost device columns transparent where
     /// its window is wider than its picture at device scales above one; every other pixel is opaque.
-    public func render(_ picture: CRTPicture, output: CRTDisplayOutput = .presentation3x,
+    public func render(_ picture: CRTPicture, output: CRTDisplayOutput = .presentation2x,
                        deviceScale: Int = 1) throws -> CRTRenderedImage {
         switch self {
         case .vice(let settings):

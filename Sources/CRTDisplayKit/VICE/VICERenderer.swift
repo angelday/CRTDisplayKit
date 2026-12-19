@@ -46,7 +46,7 @@ public struct VICERenderer {
     /// its background; those pixels are transparent, so the host's background shows there. Every other pixel is
     /// opaque. Presentation is computed on the CPU and matches VICE's window on an Apple GPU within 1 per channel.
     public func render(_ picture: CRTPicture, settings: VICESettings = .default,
-                       output: CRTDisplayOutput = .presentation3x, deviceScale: Int = 1) throws -> CRTRenderedImage {
+                       output: CRTDisplayOutput = .presentation2x, deviceScale: Int = 1) throws -> CRTRenderedImage {
         let presentation = try Self.presentation(for: output, pixelAspect: picture.pixelAspect,
                                                  deviceScale: deviceScale)
         let frame = try renderFrame(picture, settings: settings)

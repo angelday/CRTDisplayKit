@@ -103,7 +103,7 @@ The renderers consume indices `0...15` or RGB pixels and produce opaque output, 
 | 2x presentation | 600x400 |
 | 3x presentation | 900x600 |
 
-Presentation corrects C64 pixel proportions at VICE's own window sizes, and an RGB picture's proportions by its pixel aspect at the same scales. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes and both renderers default to `3x` with aspect correction enabled. `aspectCorrection: false` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. WebGPU, layered documents, and general animation timelines are outside the implemented scope.
+Presentation corrects C64 pixel proportions at VICE's own window sizes, and an RGB picture's proportions by its pixel aspect at the same scales. Native APIs also offer square-pixel output and other integer scales, and render into device pixels at a display's scale. In the browser, both modes and both renderers default to `2x`, VICE's window at double size, with aspect correction enabled. `aspectCorrection: false` selects square-pixel dimensions in either mode; Pixels mode uses nearest-neighbor sampling without spatial CRT effects. Shared geometry keeps artwork the same size when switching between playback and reconstructed intent. WebGPU, layered documents, and general animation timelines are outside the implemented scope.
 
 ## Versioning
 

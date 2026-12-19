@@ -124,7 +124,7 @@ public:
     /// The picture as VICE shows it at an output size, in a window of VICE's on a display with `deviceScale` device
     /// pixels per point.
     CRTRenderedImage render(const CRTPicture& picture, const VICESettings& settings = {},
-                            CRTDisplayOutput output = CRTDisplayOutput::presentation3x(), int deviceScale = 1) const;
+                            CRTDisplayOutput output = CRTDisplayOutput::presentation2x(), int deviceScale = 1) const;
 
     /// The size, in pixels, that `render` produces for a picture of the given size and pixel aspect.
     static CRTImageSize renderedSize(CRTDisplayOutput output, int width, int height,

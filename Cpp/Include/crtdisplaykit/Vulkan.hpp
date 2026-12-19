@@ -134,7 +134,7 @@ public:
 
     /// Renders and waits, returning the output's RGBA bytes.
     CRTRenderedImage render(const CRTPicture& picture, const CRTRenderer& renderer,
-                            CRTDisplayOutput output = CRTDisplayOutput::presentation3x(), int deviceScale = 1);
+                            CRTDisplayOutput output = CRTDisplayOutput::presentation2x(), int deviceScale = 1);
 
     /// Records a render into `commandBuffer`, which must belong to the context's queue family, and returns the output
     /// size. The output's RGBA bytes, row by row with no padding, go to `destination`, a storage buffer of at least

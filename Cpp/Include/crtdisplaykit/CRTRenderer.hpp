@@ -35,7 +35,7 @@ public:
 
     /// Renders on the CPU. A picture in its own colors is drawn over black. VICE leaves the outermost device columns
     /// transparent where its window is wider than its picture at device scales above one; every other pixel is opaque.
-    CRTRenderedImage render(const CRTPicture& picture, CRTDisplayOutput output = CRTDisplayOutput::presentation3x(),
+    CRTRenderedImage render(const CRTPicture& picture, CRTDisplayOutput output = CRTDisplayOutput::presentation2x(),
                             int deviceScale = 1) const;
 
     friend bool operator==(const CRTRenderer&, const CRTRenderer&) = default;

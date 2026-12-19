@@ -40,9 +40,9 @@ test("variable raster dimensions retain every index within the canvas limits", (
   }
 });
 
-test("outputs are VICE's 2x and 3x windows, 3x by default", () => {
+test("outputs are VICE's 2x and 3x windows, 2x by default", () => {
   assert.deepEqual(OUTPUTS, ["2x", "3x"]);
-  assert.equal(DEFAULT_OUTPUT, "3x");
+  assert.equal(DEFAULT_OUTPUT, "2x");
   for (const output of OUTPUTS) assert.equal(validateOutput(output), output);
   for (const output of [undefined, "signal-rgb", "4x", "square-pixels", "presentation-2x", "presentation-3x"]) {
     assert.throws(() => validateOutput(output), RangeError);

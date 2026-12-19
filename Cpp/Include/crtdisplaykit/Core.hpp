@@ -52,7 +52,7 @@ struct CRTDisplayOutput {
         squarePixels,
     };
 
-    Kind kind = Kind::presentation3x;
+    Kind kind = Kind::presentation2x;
     /// The scale of `presentation` and `squarePixels`.
     int scale = 0;
 

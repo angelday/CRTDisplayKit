@@ -43,7 +43,7 @@ With the package installed, the import is `import { createDisplayController } fr
 | `RENDERERS`, `DEFAULT_RENDERER` | `["auto", "vice", "crt-geom-deluxe"]` and `"auto"`. |
 | `activeRenderer(renderer, pictureKind)` | The renderer that draws a `"c64"` or `"rgb"` picture for a choice. |
 | `displayPalette(settings, renderer?)` | The sixteen colors a renderer draws C64 indices in with its CRT effects off, which Pixels mode uses. |
-| `OUTPUTS`, `DEFAULT_OUTPUT`, `validateOutput(output)` | `["2x", "3x"]`, `"3x"`, and its check. |
+| `OUTPUTS`, `DEFAULT_OUTPUT`, `validateOutput(output)` | `["2x", "3x"]`, `"2x"`, and its check. |
 | `DEFAULT_DISPLAY_SETTINGS`, `normalizeDisplaySettings(overrides?)` | Every renderer setting at its default, and a complete, checked settings object from a partial one. |
 | `DEFAULT_CRT_GEOM_DELUXE_SETTINGS` | CRT-Geom Deluxe's defaults under their own names. |
 | `PIXEL_ASPECT_PRESETS`, `DEFAULT_PIXEL_ASPECT`, `pixelAspectValue(value)` | The pixel aspect presets, `"square"`, and the number a preset name or ratio stands for. |
@@ -60,7 +60,7 @@ Nothing else is exported; files under `src/internal/` are not part of the interf
 | `canvas` | An `HTMLCanvasElement` to draw into; it stays a 2D canvas. | A new canvas. |
 | `renderer` | `auto`, `vice`, or `crt-geom-deluxe` | `auto`: VICE for C64 art, CRT-Geom Deluxe otherwise |
 | `settings` | A partial settings object; see [Settings](#settings). | `DEFAULT_DISPLAY_SETTINGS` |
-| `output` | `2x` or `3x` | `3x` |
+| `output` | `2x` or `3x` | `2x` |
 | `mode` | `display`, with the CRT, or `pixels`, sharp pixels at the same size | `display` |
 | `aspectCorrection` | `true` draws pixels at their aspect; `false` draws square pixels. | `true` |
 | `pixelAspect` | A preset name or a ratio from 0.25 to 4, for pictures in their own colors | `square` |

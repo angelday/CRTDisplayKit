@@ -33,7 +33,7 @@ final class VICEMetalSession {
     /// `deviceScale`, and returns that size.
     @discardableResult
     func encodeRender(settings: VICESettings = .default,
-                      output: CRTDisplayOutput = .presentation3x,
+                      output: CRTDisplayOutput = .presentation2x,
                       deviceScale: Int = 1,
                       into texture: MTLTexture,
                       commandBuffer: MTLCommandBuffer) throws -> CRTImageSize {
@@ -114,7 +114,7 @@ struct VICEMetalRenderer {
     /// `VICERenderer.render(_:settings:output:deviceScale:)` describes.
     func render(_ picture: CRTPicture,
                 settings: VICESettings = .default,
-                output: CRTDisplayOutput = .presentation3x,
+                output: CRTDisplayOutput = .presentation2x,
                 deviceScale: Int = 1) throws -> CRTRenderedImage {
         switch picture {
         case .c64(let image):
@@ -148,7 +148,7 @@ struct VICEMetalRenderer {
     }
 
     /// A private `.rgba8Unorm` texture of the output's size at `deviceScale` for an image.
-    func makeTexture(for image: C64IndexedImage, output: CRTDisplayOutput = .presentation3x,
+    func makeTexture(for image: C64IndexedImage, output: CRTDisplayOutput = .presentation2x,
                      deviceScale: Int = 1) throws -> MTLTexture {
         try image.validate()
         let size = try VICERenderer.renderedSize(for: output, width: image.width, height: image.height,
@@ -172,7 +172,7 @@ struct VICEMetalRenderer {
 
     func renderTexture(_ image: C64IndexedImage,
                        settings: VICESettings = .default,
-                       output: CRTDisplayOutput = .presentation3x,
+                       output: CRTDisplayOutput = .presentation2x,
                        deviceScale: Int = 1) throws -> MetalRenderedTexture {
         try renderTexture(image, settings: settings, output: output, deviceScale: deviceScale,
                           into: makeTexture(for: image, output: output, deviceScale: deviceScale))
@@ -180,7 +180,7 @@ struct VICEMetalRenderer {
 
     func renderTexture(_ image: C64IndexedImage,
                        settings: VICESettings = .default,
-                       output: CRTDisplayOutput = .presentation3x,
+                       output: CRTDisplayOutput = .presentation2x,
                        deviceScale: Int = 1,
                        into texture: MTLTexture) throws -> MetalRenderedTexture {
         let resources = try makeResources(for: image)
@@ -200,7 +200,7 @@ struct VICEMetalRenderer {
     @discardableResult
     func encodeRender(_ image: C64IndexedImage,
                       settings: VICESettings = .default,
-                      output: CRTDisplayOutput = .presentation3x,
+                      output: CRTDisplayOutput = .presentation2x,
                       deviceScale: Int = 1,
                       into texture: MTLTexture,
                       commandBuffer: MTLCommandBuffer) throws -> CRTImageSize {

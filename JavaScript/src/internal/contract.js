@@ -3,9 +3,10 @@
 export const MAX_CANVAS_PIXELS = 16_777_216;
 export const MAX_CANVAS_DIMENSION = 16_384;
 
-// VICE renders its CRT only at double size: 2x is its window at double size and 3x the same frame enlarged.
+// VICE renders its CRT only at double size: 2x, the default, is its window at double size and 3x the same frame
+// enlarged.
 export const OUTPUTS = Object.freeze(["2x", "3x"]);
-export const DEFAULT_OUTPUT = "3x";
+export const DEFAULT_OUTPUT = "2x";
 
 export function validateOutput(output) {
   if (!OUTPUTS.includes(output)) {

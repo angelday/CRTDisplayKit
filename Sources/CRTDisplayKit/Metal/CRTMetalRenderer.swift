@@ -51,7 +51,7 @@ public final class CRTMetalRenderer: @unchecked Sendable {
 
     /// Renders and waits, returning the bytes `CRTRenderer.render(_:output:deviceScale:)` returns. For repeated
     /// rendering, encode through a session instead.
-    public func render(_ picture: CRTPicture, renderer: CRTRenderer, output: CRTDisplayOutput = .presentation3x,
+    public func render(_ picture: CRTPicture, renderer: CRTRenderer, output: CRTDisplayOutput = .presentation2x,
                        deviceScale: Int = 1) throws -> CRTRenderedImage {
         switch renderer {
         case .vice(let settings):
@@ -102,7 +102,7 @@ public final class CRTMetalSession {
     @discardableResult
     public func encodeRender(_ picture: CRTPicture,
                              renderer: CRTRenderer,
-                             output: CRTDisplayOutput = .presentation3x,
+                             output: CRTDisplayOutput = .presentation2x,
                              deviceScale: Int = 1,
                              into texture: MTLTexture,
                              commandBuffer: MTLCommandBuffer) throws -> CRTImageSize {
