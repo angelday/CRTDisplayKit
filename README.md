@@ -56,7 +56,7 @@ document.body.append(display.canvas);
 await display.setImage(pngBytes);  // C64 art through VICE, anything else through CRT-Geom Deluxe
 ```
 
-The engine prepares, maps, renders, and plays laced pairs of C64 art, and draws any other picture in its own colors at its pixel aspect, into a canvas. `npm ci --prefix JavaScript && npm run build --prefix JavaScript` writes it as one unminified ES module, `JavaScript/dist/crtdisplaykit.js`. [The JavaScript guide](JavaScript/README.md) covers its exports, the display controller, import review, and rendering; the private local package is named `crtdisplaykit` and is not published to a registry. For a web component with attributes, an inspector, and laced playback built in, use `<crt-monitor>` from the CRT Monitor repository.
+The engine prepares, maps, renders, and plays laced pairs of C64 art and animated GIFs, and draws any other picture in its own colors at its pixel aspect, into a canvas. `npm ci --prefix JavaScript && npm run build --prefix JavaScript` writes it as one unminified ES module, `JavaScript/dist/crtdisplaykit.js`. [The JavaScript guide](JavaScript/README.md) covers its exports, the display controller, import review, and rendering; the private local package is named `crtdisplaykit` and is not published to a registry. For a web component with attributes, an inspector, and laced and GIF playback built in, use `<crt-monitor>` from the CRT Monitor repository.
 
 ## Color
 

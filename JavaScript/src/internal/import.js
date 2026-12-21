@@ -599,11 +599,26 @@ export function prepareImageImport(
     fail("preparation", "invalidPNGMetadata");
   }
   const ownedMetadata = metadata;
-  const colors = orderSourceColors(scan.colors, ownedMetadata),
-    canonical = colors.every((c) => canonicalLookup.has(colorKey(c)));
+  const colors = orderSourceColors(scan.colors, ownedMetadata);
+  const { recognition, mappings } = proposeImport(colors, ownedMetadata);
+  return new PreparedImageImport({
+    sourceImage,
+    metadata: ownedMetadata,
+    colors,
+    mappings,
+    mask: transparencyMask(raw),
+    status: recognition.kind === "canonical" ? "alreadyCanonical" : "needsMapping",
+    recognition,
+  });
+}
+
+// How an import's colors are recognized, and the mapping it proposes: canonical colors to their own indices, a known
+// palette's to its indices, and any others by perceptual matching.
+function proposeImport(colors, metadata) {
+  const canonical = colors.every((c) => canonicalLookup.has(colorKey(c)));
   const known = canonical
     ? null
-    : (matchDeclaredPalette(colors, ownedMetadata) ?? matchKnownPalette(colors, targetIndices));
+    : (matchDeclaredPalette(colors, metadata) ?? matchKnownPalette(colors, targetIndices));
   const recognition = Object.freeze({
     kind: canonical ? "canonical" : known ? "known" : "inferred",
     isRecognized: canonical || known !== null,
@@ -621,18 +636,93 @@ export function prepareImageImport(
           colors.map((sourceColor, i) => ({ sourceColor, targetIndex: known.targets[i] })),
         )
       : proposeAvailableMappings(colors);
+  return { recognition, mappings };
+}
+
+function transparencyMask(raw) {
   const mask = new Uint8Array(raw.width * raw.height);
   for (let i = 0; i < mask.length; i++) {
     mask[i] = raw.rgba[i * 4 + 3] === 0 ? 1 : 0;
   }
-  return new PreparedImageImport({
-    sourceImage,
-    metadata: ownedMetadata,
-    colors,
-    mappings,
-    mask,
-    status: canonical ? "alreadyCanonical" : "needsMapping",
-    recognition,
+  return mask;
+}
+
+// Prepares pictures that share one mapping, such as an animation's frames. Each keeps its own colors and transparency,
+// and proposes the mapping that the colors of all of them together propose, so a color maps to the same index in every
+// picture whichever others it appears with. A picture may be fully clear; together they need a visible pixel, no
+// partially transparent pixel, and at most sixteen colors. The result's sourceColors, proposedMappings, and
+// sourcePaletteRecognition describe the colors together, and pictures holds each picture's prepared import.
+export function prepareSharedImports(
+  inputs,
+  { diagnosticColorLimit = 256, limits = DEFAULT_IMPORT_LIMITS } = {},
+) {
+  if (!Number.isSafeInteger(diagnosticColorLimit) || diagnosticColorLimit < 16) {
+    fail("preparation", "invalidDiagnosticColorLimit", { limit: diagnosticColorLimit });
+  }
+  const union = new Map();
+  const exceeded = () =>
+    fail("preparation", "tooManyColors", {
+      count: Object.freeze({ kind: "exceeds", value: diagnosticColorLimit }),
+      maximum: 16,
+    });
+  const scanned = inputs.map((input) => {
+    validateLimits(input.width, input.height, limits);
+    const sourceImage = asDecodedImage(input),
+      raw = decodedStorage.get(sourceImage);
+    let colors = Object.freeze([]);
+    try {
+      const scan = scanSourceColors(raw.rgba, { stoppingAfter: diagnosticColorLimit });
+      if (scan.exceededLimit) {
+        exceeded();
+      }
+      colors = scan.colors;
+    } catch (error) {
+      if (error.code === "partiallyTransparentPixel") {
+        fail("preparation", error.code, error.details);
+      }
+      if (error.code !== "noPixels") {
+        throw error;
+      }
+    }
+    for (const color of colors) {
+      union.set(colorKey(color), color);
+    }
+    if (union.size > diagnosticColorLimit) {
+      exceeded();
+    }
+    return { sourceImage, raw, colors };
+  });
+  if (!union.size) {
+    fail("preparation", "noVisiblePixels");
+  }
+  if (union.size > 16) {
+    fail("preparation", "tooManyColors", {
+      count: Object.freeze({ kind: "exact", value: union.size }),
+      maximum: 16,
+    });
+  }
+  const sourceColors = Object.freeze([...union.values()]);
+  const { recognition, mappings } = proposeImport(sourceColors, null);
+  const targets = new Map(mappings.map((m) => [colorKey(m.sourceColor), m.targetIndex]));
+  const pictures = scanned.map(
+    ({ sourceImage, raw, colors }) =>
+      new PreparedImageImport({
+        sourceImage,
+        metadata: null,
+        colors,
+        mappings: immutableMappings(
+          colors.map((sourceColor) => ({ sourceColor, targetIndex: targets.get(colorKey(sourceColor)) })),
+        ),
+        mask: transparencyMask(raw),
+        status: recognition.kind === "canonical" ? "alreadyCanonical" : "needsMapping",
+        recognition,
+      }),
+  );
+  return Object.freeze({
+    sourceColors,
+    proposedMappings: mappings,
+    sourcePaletteRecognition: recognition,
+    pictures: Object.freeze(pictures),
   });
 }
 

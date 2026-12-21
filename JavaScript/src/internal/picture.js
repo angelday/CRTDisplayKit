@@ -49,6 +49,12 @@ export function pictureValues(picture) {
   return storage.get(picture);
 }
 
+// A picture from its values: { kind: "c64", width, height, prepared } or { kind: "rgb", width, height, straight,
+// premultiplied }, for the engine's own preparations, such as an animation's frames.
+export function createPicture(values) {
+  return new PreparedPicture(values);
+}
+
 function rgbPicture(decoded) {
   const { width, height, alphaMode } = decoded;
   const bytes = decoded.rgba;

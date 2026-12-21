@@ -1,4 +1,4 @@
-// Owns prepared pictures, rendered frame caches, and the laced playback clock.
+// Owns prepared pictures, rendered frame caches, and the playback clock of laced pairs and animations.
 import { validateOutput as validateOutputName, validateDimensions, DEFAULT_OUTPUT } from "./contract.js";
 import { renderPixels, renderRGBPixels } from "./pixels.js";
 import { normalizeDisplaySettings, viceSettings, crtGeomDeluxeSettings } from "./settings.js";
@@ -9,9 +9,10 @@ import { crtGeomDeluxeDisplayPalette, renderCRTGeomDeluxeDisplay } from "./crt-g
 import { renderCRTGeomDeluxeWebGLDisplay } from "./crt-geom-deluxe/webgl.js";
 import { colorAdjustment } from "./crt-geom-deluxe/parameters.js";
 import { DEFAULT_PIXEL_ASPECT, activePixelAspect, outputGeometry, pixelAspectValue } from "./geometry.js";
-import { preparePicture, preparePNGPicture, pictureValues } from "./picture.js";
+import { preparePicture, pictureValues } from "./picture.js";
+import { prepareImageFile, animationValues } from "./animation.js";
 import { createPaletteMappingState, hasC64Colors, C64ImportError } from "./import.js";
-import { importValueKinds, validateLimits, ownColor, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
+import { importValueKinds, validateLimits, ownColor, colorKey, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
 
 function controllerError(code, details = {}, cause) {
   const error = new C64ImportError("controller", code, details);
@@ -162,16 +163,75 @@ function rgbSource(picture, { mapping, limits }) {
     images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
     straight: Object.freeze({ width, height, rgba: straight }),
     frameKey: null,
-    displayFrames: {},
+    displayFrames: new Map(),
   };
+}
+
+// An animation: each frame's images, accepted with one mapping when it is C64 art, and the time each frame shows. A
+// caller's mapping covers the colors of every frame.
+function animationSource(animation, { mapping, limits }) {
+  const { width, height } = animation;
+  validateLimits(width, height, limits);
+  let targets = null;
+  if (animation.kind === "rgb") {
+    if (mapping !== undefined) {
+      throw controllerError("invalidMapping", { reason: "notC64Art" });
+    }
+  } else if (mapping !== undefined) {
+    const state = createPaletteMappingState({ sourceColors: animationValues(animation).sourceColors, mappings: mapping });
+    targets = new Map(state.mappings.map((m) => [colorKey(m.sourceColor), m.targetIndex]));
+  }
+  const frames = animation.frames.map(({ picture }) => {
+    if (picture.kind === "rgb") {
+      const { straight, premultiplied } = pictureValues(picture);
+      return {
+        values: {},
+        images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
+        straight: Object.freeze({ width, height, rgba: straight }),
+      };
+    }
+    const prepared = picture.preparedImport;
+    const accepted = prepared.accept(
+      targets
+        ? prepared.sourceColors.map((sourceColor) => ({ sourceColor, targetIndex: targets.get(colorKey(sourceColor)) }))
+        : undefined,
+    );
+    return { values: { intent: accepted }, images: { intent: accepted.indexedImage } };
+  });
+  const durations = animation.frames.map((frame) => frame.durationMilliseconds);
+  return {
+    kind: "animation",
+    pictureKind: animation.kind,
+    hasC64Colors: animation.hasC64Colors,
+    frames,
+    durations,
+    cycle: durations.reduce((sum, duration) => sum + duration, 0),
+    iterations: animation.iterations,
+    frameKey: null,
+    displayFrames: new Map(),
+  };
+}
+
+// What a source shows at a playback position: an animation's frame, or the source itself.
+function shownAt(candidate, position) {
+  return candidate.kind === "animation" ? candidate.frames[position] : candidate;
+}
+
+// The display frames an animation keeps for later plays: the most recently shown, within this many bytes of pixels.
+const ANIMATION_CACHE_BYTES = 134_217_728;
+
+// A display frame's bytes, with its device pixels where it has them. A WebGL frame holds far less until it is read, so
+// this bounds the CPU's frames and overstates WebGL's.
+function displayFrameBytes(rendered) {
+  return 4 * (rendered.width * rendered.height + (rendered.device ? rendered.device.width * rendered.device.height : 0));
 }
 
 async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, signal) {
   let kind = importValueKinds.get(input);
   let accepted,
     related = false;
-  if (kind !== "picture" && kind !== "prepared" && kind !== "accepted" && kind !== "relatedAccepted" && kind !== "relatedPrepared") {
-    // Decoded or encoded pictures are C64 art when they are, and in their own colors otherwise.
+  if (!["picture", "animation", "prepared", "accepted", "relatedAccepted", "relatedPrepared"].includes(kind)) {
+    // Decoded or encoded pictures are C64 art when they are, and in their own colors otherwise; a GIF is an animation.
     if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
       input = withControllerError("invalidInput", () => preparePicture(input, { limits, diagnosticColorLimit }));
     } else if (
@@ -179,10 +239,18 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
       input instanceof Uint8Array ||
       input instanceof ArrayBuffer
     ) {
-      input = await preparePNGPicture(input, { signal, limits, diagnosticColorLimit });
+      input = await prepareImageFile(input, { signal, limits, diagnosticColorLimit });
     } else {
       throw controllerError("invalidInput");
     }
+    kind = importValueKinds.get(input);
+  }
+  if (kind === "animation") {
+    // A single frame is a still.
+    if (input.frames.length > 1) {
+      return animationSource(input, { mapping, limits });
+    }
+    input = input.frames[0].picture;
     kind = "picture";
   }
   if (kind === "picture") {
@@ -224,7 +292,7 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
     values,
     images,
     frameKey: null,
-    displayFrames: {},
+    displayFrames: new Map(),
   };
 }
 
@@ -291,6 +359,10 @@ export function createDisplayController(options = {}) {
     accelerated = false,
     phase = "phaseA",
     disposed = false;
+  // An animation's shown frame, the plays it has completed, and whether a finite one has ended on its last frame.
+  let frameIndex = 0,
+    plays = 0,
+    ended = false;
   let revision = 0,
     pending = null,
     animation = null,
@@ -302,8 +374,14 @@ export function createDisplayController(options = {}) {
     }
   };
 
+  // A laced pair plays in Display mode; an animation plays in both modes until a finite one ends.
   const shouldAnimate = () =>
-    !disposed && source?.kind === "related" && mode === "display" && playing;
+    !disposed &&
+    playing &&
+    ((source?.kind === "related" && mode === "display") || (source?.kind === "animation" && !ended));
+
+  // The shown playback position: an animation's frame index, or a laced pair's phase.
+  const position = () => (source?.kind === "animation" ? frameIndex : phase);
 
   const state = () =>
     Object.freeze({
@@ -322,6 +400,9 @@ export function createDisplayController(options = {}) {
       playing,
       phase: source?.kind === "related" && mode === "display" ? phase : null,
       phaseDurationMilliseconds,
+      frameIndex: source?.kind === "animation" ? frameIndex : null,
+      frameCount: source?.kind === "animation" ? source.frames.length : null,
+      ended: source?.kind === "animation" ? ended : null,
       loading: pending !== null,
       animating: animation !== null,
       accelerated,
@@ -385,19 +466,20 @@ export function createDisplayController(options = {}) {
 
   // Sharp pixels at the window size: C64 indices through the drawing renderer's palette, or a picture's own colors,
   // through CRT-Geom Deluxe's color sliders when it draws them.
-  function renderPixelMode(candidate, next) {
-    const image = candidate.images.intent;
+  function renderPixelMode(candidate, next, at) {
+    const shown = shownAt(candidate, at);
+    const image = shown.images.intent;
     const { width, height } = windowSize(candidate, image, next);
     const drawing = activeRenderer(next.renderer, candidate.pictureKind);
     if (candidate.pictureKind === "rgb") {
       const adjust = drawing === "crt-geom-deluxe" ? colorAdjustment(crtGeomDeluxeSettings(next.settings)) : null;
-      return renderRGBPixels(candidate.straight, { width, height, adjust });
+      return renderRGBPixels(shown.straight, { width, height, adjust });
     }
     return renderPixels(image, {
       palette: displayPalette(next.settings, drawing),
       width,
       height,
-      transparentPixels: candidate.values.intent.transparentPixelMask,
+      transparentPixels: shown.values.intent.transparentPixelMask,
     });
   }
 
@@ -449,26 +531,44 @@ export function createDisplayController(options = {}) {
     return outputKey(candidate, { ...next, mode: "display" });
   }
 
-  function renderFrame(candidate, next, nextPhase) {
-    const key = candidate.kind === "related" && next.mode === "display" ? nextPhase : "intent";
+  // Renders a source at a playback position: a laced pair's phase or an animation's frame index, which a still ignores.
+  function renderFrame(candidate, next, at) {
     if (next.mode === "pixels") {
-      return withControllerError("renderFailed", () => renderPixelMode(candidate, next));
+      return withControllerError("renderFailed", () => renderPixelMode(candidate, next, at));
     }
+    const key = candidate.kind === "still" ? "intent" : at;
     const frameKey = displayFrameKey(candidate, next);
-    if (candidate.frameKey === frameKey && candidate.displayFrames[key]) {
-      return candidate.displayFrames[key];
+    const cache = candidate.displayFrames;
+    if (candidate.frameKey === frameKey && cache.has(key)) {
+      const cached = cache.get(key);
+      // Most recently shown last.
+      cache.delete(key);
+      cache.set(key, cached);
+      return cached;
     }
-    const rendered = withControllerError("renderFailed", () =>
-      renderDisplayMode(candidate, candidate.images[key], next),
-    );
-    // Cache at most one still frame or the two related phases for one parameter
-    // set. A failed draw preserves the prior cache and visible frame. Playback
-    // reuses these owned pixels; controls invalidate them after a valid draw.
+    const image = candidate.kind === "related" ? candidate.images[key] : shownAt(candidate, at).images.intent;
+    const rendered = withControllerError("renderFailed", () => renderDisplayMode(candidate, image, next));
+    // Cache one still frame, the two related phases, or an animation's recently shown frames within its byte budget,
+    // for one parameter set. A failed draw preserves the prior cache and visible frame. Playback reuses these owned
+    // pixels; controls invalidate them after a valid draw.
     if (candidate.frameKey !== frameKey) {
       candidate.frameKey = frameKey;
-      candidate.displayFrames = {};
+      candidate.displayFrames = new Map();
     }
-    candidate.displayFrames[key] = rendered;
+    candidate.displayFrames.set(key, rendered);
+    if (candidate.kind === "animation") {
+      let bytes = 0;
+      for (const cached of candidate.displayFrames.values()) {
+        bytes += displayFrameBytes(cached);
+      }
+      for (const [oldest, cached] of candidate.displayFrames) {
+        if (bytes <= ANIMATION_CACHE_BYTES || oldest === key) {
+          break;
+        }
+        candidate.displayFrames.delete(oldest);
+        bytes -= displayFrameBytes(cached);
+      }
+    }
     return rendered;
   }
 
@@ -492,26 +592,80 @@ export function createDisplayController(options = {}) {
     frame = next;
   }
 
+  function advancePhases(timestamp) {
+    const elapsed = Math.max(0, timestamp - epoch),
+      steps = Math.floor(elapsed / phaseDurationMilliseconds);
+    if (steps > 0) {
+      epoch += steps * phaseDurationMilliseconds;
+    }
+    if (steps % 2 === 1) {
+      const nextPhase = phase === "phaseA" ? "phaseB" : "phaseA";
+      const next = renderFrame(source, parameters(), nextPhase);
+      commit(next);
+      phase = nextPhase;
+      scheduleLoop();
+      emit("render", { reason: "phase" });
+    } else {
+      scheduleLoop();
+    }
+  }
+
+  // Shows the frame the elapsed time reaches, skipping frames and whole plays it missed rather than catching up on them.
+  // A finite animation ends on its last frame once that frame's time has passed in its last play.
+  function advanceFrames(timestamp) {
+    const { durations, cycle, iterations } = source;
+    const last = durations.length - 1;
+    let elapsed = Math.max(0, timestamp - epoch),
+      index = frameIndex,
+      completed = plays,
+      finished = false;
+    if (elapsed >= cycle) {
+      // A whole play from any frame returns to it, completing one play; a finite animation keeps its last play.
+      const cycles = Math.min(Math.floor(elapsed / cycle), Math.max(0, iterations - 1 - completed));
+      elapsed -= cycles * cycle;
+      completed += cycles;
+    }
+    while (elapsed >= durations[index]) {
+      if (index === last && completed + 1 >= iterations) {
+        finished = true;
+        break;
+      }
+      elapsed -= durations[index];
+      index = index === last ? 0 : index + 1;
+      if (index === 0) {
+        completed++;
+      }
+    }
+    const changed = index !== frameIndex;
+    if (changed) {
+      commit(renderFrame(source, parameters(), index));
+    }
+    frameIndex = index;
+    plays = completed;
+    epoch = timestamp - elapsed;
+    if (finished) {
+      ended = true;
+    } else {
+      scheduleLoop();
+    }
+    if (changed) {
+      emit("render", { reason: "frame" });
+    }
+    if (finished) {
+      emit("statechange");
+    }
+  }
+
   function advancePlayback(timestamp) {
     animation = null;
     if (!shouldAnimate()) {
       return;
     }
     try {
-      const elapsed = Math.max(0, timestamp - epoch),
-        steps = Math.floor(elapsed / phaseDurationMilliseconds);
-      if (steps > 0) {
-        epoch += steps * phaseDurationMilliseconds;
-      }
-      if (steps % 2 === 1) {
-        const nextPhase = phase === "phaseA" ? "phaseB" : "phaseA";
-        const next = renderFrame(source, parameters(), nextPhase);
-        commit(next);
-        phase = nextPhase;
-        scheduleLoop();
-        emit("render", { reason: "phase" });
+      if (source.kind === "animation") {
+        advanceFrames(timestamp);
       } else {
-        scheduleLoop();
+        advancePhases(timestamp);
       }
     } catch (error) {
       playing = false;
@@ -550,11 +704,14 @@ export function createDisplayController(options = {}) {
       requireCurrentRequest(request);
       const candidate = await acceptSource(input, sourceParameters, request.abort.signal);
       requireCurrentRequest(request);
-      const next = renderFrame(candidate, parameters(), "phaseA");
+      const next = renderFrame(candidate, parameters(), candidate.kind === "animation" ? 0 : "phaseA");
       requireCurrentRequest(request);
       commit(next);
       source = candidate;
       phase = "phaseA";
+      frameIndex = 0;
+      plays = 0;
+      ended = false;
       pending = null;
       restartLoop();
       emit("render", { reason: "source" });
@@ -596,7 +753,7 @@ export function createDisplayController(options = {}) {
     if (Object.keys(next).every((key) => (key === "settings" ? sameValues(settings, next.settings) : next[key] === current[key]))) {
       return canvas;
     }
-    const rendered = source && changesOutput(next) ? renderFrame(source, next, phase) : null;
+    const rendered = source && changesOutput(next) ? renderFrame(source, next, position()) : null;
     if (rendered) {
       withControllerError("renderFailed", () => commit(rendered));
     }
@@ -674,9 +831,20 @@ export function createDisplayController(options = {}) {
     );
   }
 
+  // Plays a paused source, or an animation that has ended again from its first frame.
   function play() {
     requireActive();
-    if (!playing) {
+    if (source?.kind === "animation" && ended) {
+      const rendered = renderFrame(source, parameters(), 0);
+      withControllerError("renderFailed", () => commit(rendered));
+      frameIndex = 0;
+      plays = 0;
+      ended = false;
+      playing = true;
+      restartLoop();
+      emit("render", { reason: "frame" });
+      emit("statechange");
+    } else if (!playing) {
       playing = true;
       restartLoop();
       emit("statechange");
@@ -690,6 +858,35 @@ export function createDisplayController(options = {}) {
       cancelLoop();
       emit("statechange");
     }
+  }
+
+  // Shows an animation's frame. Playback, when it plays, continues from that frame within the current play, so a
+  // finite animation that has ended plays on to its last frame again.
+  function setFrameIndex(value) {
+    requireActive();
+    if (source?.kind !== "animation") {
+      throw controllerError("noAnimation");
+    }
+    const frameCount = source.frames.length;
+    if (!Number.isSafeInteger(value) || value < 0 || value >= frameCount) {
+      throw controllerError("invalidFrameIndex", { frameIndex: value, frameCount });
+    }
+    if (value === frameIndex && !ended) {
+      return canvas;
+    }
+    const changed = value !== frameIndex;
+    if (changed) {
+      const rendered = renderFrame(source, parameters(), value);
+      withControllerError("renderFailed", () => commit(rendered));
+    }
+    frameIndex = value;
+    ended = false;
+    restartLoop();
+    if (changed) {
+      emit("render", { reason: "frame" });
+    }
+    emit("statechange");
+    return canvas;
   }
 
   function setPhaseDuration(value) {
@@ -735,17 +932,20 @@ export function createDisplayController(options = {}) {
       return frame ? { width: frame.width, height: frame.height } : null;
     },
     get sourceSize() {
-      const image = source?.images.intent;
+      const image = source && shownAt(source, position()).images.intent;
       return image ? { width: image.width, height: image.height } : null;
     },
     // The visible image's own color for each of the 16 indices it is drawn with, or null for an index it does not
-    // use; null without C64 art. A laced pair's phases and intent share one mapping, so they agree on each index.
+    // use; null without C64 art. A laced pair's phases and intent share one mapping, and so do an animation's frames,
+    // so they agree on each index; an animation's palette covers every frame.
     get sourcePalette() {
       if (!source || source.pictureKind !== "c64") {
         return null;
       }
       const palette = Array(16).fill(null);
-      for (const value of Object.values(source.values)) {
+      const values =
+        source.kind === "animation" ? source.frames.map((shown) => shown.values.intent) : Object.values(source.values);
+      for (const value of values) {
         for (const { sourceColor, targetIndex } of value.acceptedMappings) {
           palette[targetIndex] ??= Uint8ClampedArray.of(sourceColor.r, sourceColor.g, sourceColor.b);
         }
@@ -764,6 +964,7 @@ export function createDisplayController(options = {}) {
     setPixelAspect,
     play,
     pause,
+    setFrameIndex,
     setPhaseDuration,
     readback,
     dispose,

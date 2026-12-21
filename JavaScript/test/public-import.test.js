@@ -26,6 +26,8 @@ test("the package exposes the engine through one entry, with nothing that needs 
     "importValueKind",
     "normalizeDisplaySettings",
     "pixelAspectValue",
+    "prepareGIFAnimation",
+    "prepareImageFile",
     "preparePNG",
     "preparePNGPicture",
     "preparePicture",

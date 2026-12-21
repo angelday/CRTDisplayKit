@@ -265,6 +265,79 @@ export async function runControllerChecks(api, fixtures) {
     const c64PNG=new Uint8Array(await (await fetch("/Tests/CRTDisplayKitTests/Resources/CRTGeomDeluxe/c64-40x25.png")).arrayBuffer());
     await retina.setImage(c64PNG);require(retina.state.pictureKind==="c64"&&retina.state.activeRenderer==="vice","canonical PNG bytes prepare as C64 art");
     retina.dispose();own.dispose();
+    // Animations: a GIF's frames share one mapping and play by their own durations in both modes, skipping missed frames
+    // and whole plays; a finite animation ends on its last frame, and play starts it again.
+    const {gif:writeGIF}=await import("/JavaScript/test/gif-writer.js");
+    const canonical=api.CANONICAL_PALETTE.map(({r,g,b})=>(r<<16)|(g<<8)|b);
+    const animated=writeGIF({width:7,height:5,palette:canonical,loop:0,frames:[i=>i%4,i=>i%8,i=>(i*7)%16].map((index,f)=>({width:7,height:5,indices:Array.from({length:35},(_,i)=>index(i)),delay:[4,6,2][f]}))});
+    const movieAnimation=await api.prepareGIFAnimation(animated),acceptedFrames=movieAnimation.frames.map(f=>f.picture.preparedImport.accept());
+    const movie=display({output:"2x"}),movieEvents=[];movie.addEventListener("render",e=>movieEvents.push(e.detail));
+    await movie.setImage(animated);
+    require(movie.state.sourceKind==="animation"&&movie.state.frameIndex===0&&movie.state.frameCount===3&&movie.state.ended===false&&movie.state.animating&&
+      movie.state.pictureKind==="c64"&&movie.state.activeRenderer==="vice"&&movie.state.hasC64Colors===true&&movie.state.phase===null,"GIF bytes play as a C64 animation from its first frame");
+    frame(movie,expected(acceptedFrames[0]),"animation frame 0");
+    require(equal(movie.sourcePalette.map(c=>Array.from(c)),api.CANONICAL_PALETTE.map(c=>[c.r,c.g,c.b])),"the source palette covers the colors of every frame");
+    require(equal(movie.sourceSize,{width:7,height:5}),"an animation's source size is its frames'");
+    advance(39);require(movie.state.frameIndex===0,"a frame shows for its duration");
+    advance(1);require(movie.state.frameIndex===1&&movieEvents.at(-1).reason==="frame"&&movieEvents.at(-1).state.frameIndex===1,"the next frame follows with a render notification");
+    frame(movie,expected(acceptedFrames[1]),"animation frame 1");
+    advance(80);require(movie.state.frameIndex===0,"missed frames are skipped");frame(movie,expected(acceptedFrames[0]),"a cached frame shows again");
+    const movieRenders=movieEvents.length;advance(120*50+50);require(movie.state.frameIndex===1&&movieEvents.length===movieRenders+1,"whole missed plays are skipped without bursts");
+    movie.pause();advance(1000);require(movie.state.frameIndex===1&&!movie.state.animating&&!movie.state.playing,"pause holds the frame");
+    movie.play();advance(59);require(movie.state.frameIndex===1,"resume shows the held frame for its duration");advance(1);require(movie.state.frameIndex===2,"resume advances");
+    movie.updateSettings({brightness:70});frame(movie,expected(acceptedFrames[2],{settings:movie.state.settings}),"a settings change redraws the shown frame");
+    movie.setMode("pixels");require(movie.state.animating,"an animation plays in Pixels mode");frame(movie,pixelExpected(acceptedFrames[2],{settings:movie.state.settings}),"Pixels mode shows the frame's pixels");
+    advance(20);require(movie.state.frameIndex===0,"Pixels mode follows the frames");frame(movie,pixelExpected(acceptedFrames[0],{settings:movie.state.settings}),"Pixels mode shows the next frame's pixels");
+    movie.setMode("display");movie.resetSettings();
+    // Stepping: a paused animation shows a chosen frame and holds it; playback continues from a chosen frame.
+    movie.pause();const beforeStep=movieEvents.length;let stepChanges=0;const countStep=()=>stepChanges++;movie.addEventListener("statechange",countStep);
+    movie.setFrameIndex(2);require(movie.state.frameIndex===2&&!movie.state.animating&&movieEvents.length===beforeStep+1&&movieEvents.at(-1).reason==="frame"&&movieEvents.at(-1).state.frameIndex===2&&stepChanges===1,
+      "a paused animation shows a chosen frame with a render notification");
+    frame(movie,expected(acceptedFrames[2]),"the chosen frame draws");
+    advance(1000);require(movie.state.frameIndex===2,"a paused animation holds a chosen frame");
+    movie.setFrameIndex(2);require(movieEvents.length===beforeStep+1&&stepChanges===1,"choosing the shown frame changes nothing");
+    movie.setMode("pixels");movie.setFrameIndex(1);frame(movie,pixelExpected(acceptedFrames[1],{settings:movie.state.settings}),"Pixels mode shows a chosen frame");movie.setMode("display");
+    frame(movie,expected(acceptedFrames[1]),"Display mode shows the frame chosen in Pixels mode");
+    movie.play();advance(59);require(movie.state.frameIndex===1,"playback shows a chosen frame for its duration");advance(1);require(movie.state.frameIndex===2,"and continues from it");
+    advance(10);movie.setFrameIndex(0);advance(39);require(movie.state.frameIndex===0,"choosing a frame while playing shows it for its whole duration");advance(1);require(movie.state.frameIndex===1,"and plays on");
+    movie.removeEventListener("statechange",countStep);
+    for(const bad of [-1,3,1.5,"1",Number.NaN,null])await reject(()=>movie.setFrameIndex(bad),"controller","invalidFrameIndex",`frame index ${String(bad)} is rejected`);
+    require(movie.state.frameIndex===1,"a rejected frame index keeps the shown frame");
+    await reject(()=>display({output:"2x"}).setFrameIndex(0),"controller","noAnimation","choosing a frame needs an animation");
+    const offByOne=movieAnimation.frames[2].picture.preparedImport.sourceColors.map(sourceColor=>({sourceColor,targetIndex:(api.CANONICAL_PALETTE.findIndex(c=>c.r===sourceColor.r&&c.g===sourceColor.g&&c.b===sourceColor.b)+1)%16}));
+    await movie.setImage(movieAnimation,{mapping:offByOne});
+    const firstColors=movieAnimation.frames[0].picture.preparedImport.sourceColors.map(c=>c.r*65536+c.g*256+c.b);
+    frame(movie,expected(movieAnimation.frames[0].picture.preparedImport.accept(offByOne.filter(m=>firstColors.includes(m.sourceColor.r*65536+m.sourceColor.g*256+m.sourceColor.b)))),"a caller's mapping applies to every frame");
+    require(movie.state.frameIndex===0&&movie.state.animating,"a new animation starts from its first frame");
+    await reject(()=>movie.setImage(movieAnimation,{mapping:offByOne.slice(1)}),"mapping","missingSourceColor","a mapping covers the colors of every frame");
+    const twoFrames=loop=>writeGIF({width:2,height:1,palette:canonical,loop,frames:[{width:2,height:1,indices:[0,1],delay:2},{width:2,height:1,indices:[1,0],delay:2}]});
+    const finite=display({output:"2x"});let finiteChanges=0;finite.addEventListener("statechange",()=>finiteChanges++);
+    await finite.setImage(twoFrames());advance(20);require(finite.state.frameIndex===1,"a finite animation advances");
+    const changesBefore=finiteChanges;advance(20);
+    require(finite.state.ended===true&&!finite.state.animating&&finite.state.playing&&finite.state.frameIndex===1&&finiteChanges===changesBefore+1,"a GIF without a loop count plays once and ends on its last frame");
+    advance(100);require(finite.state.frameIndex===1,"an ended animation holds its last frame");
+    finite.play();require(finite.state.frameIndex===0&&finite.state.ended===false&&finite.state.animating,"play starts an ended animation again");
+    await finite.setImage(twoFrames(1));advance(20);advance(20);require(finite.state.frameIndex===0&&!finite.state.ended,"a loop count of one plays twice");
+    advance(20);advance(20);require(finite.state.ended&&finite.state.frameIndex===1,"and then ends");
+    await finite.setImage(twoFrames(1));advance(1000);require(finite.state.ended&&finite.state.frameIndex===1,"a long wait ends a finite animation on its last frame");
+    finite.pause();finite.play();require(finite.state.frameIndex===0&&finite.state.animating,"play after pause starts an ended animation again");
+    await finite.setImage(twoFrames());advance(20);advance(20);require(finite.state.ended&&finite.state.frameIndex===1,"a finite animation ends before choosing a frame");
+    finite.setFrameIndex(0);require(finite.state.frameIndex===0&&!finite.state.ended&&finite.state.animating,"choosing a frame of an ended animation plays on from it");
+    advance(20);advance(20);require(finite.state.ended&&finite.state.frameIndex===1,"to its last frame, where it ends again");
+    finite.pause();finite.setFrameIndex(1);require(finite.state.frameIndex===1&&!finite.state.ended&&!finite.state.animating,"a paused ended animation can show its last frame without ending");
+    // Twenty colors across two frames: an animation in its own colors, through CRT-Geom Deluxe.
+    const palette20=Array.from({length:20},(_,i)=>i*0x0b0d0f);
+    const rgbGIF=writeGIF({width:8,height:3,palette:palette20,loop:0,frames:[0,4].map(offset=>({width:8,height:3,indices:Array.from({length:24},(_,i)=>(i+offset)%20),delay:5}))});
+    const gifRGB=api.decodeGIF(rgbGIF),colorful=display({output:"2x"});await colorful.setImage(new Blob([rgbGIF]));
+    require(colorful.state.sourceKind==="animation"&&colorful.state.pictureKind==="rgb"&&colorful.state.activeRenderer==="crt-geom-deluxe"&&colorful.state.hasC64Colors===null&&colorful.sourcePalette===null,
+      "a GIF Blob in its own colors plays with CRT-Geom Deluxe");
+    deluxeFrame(colorful,deluxeExpected({width:8,height:3,rgba:gifRGB.frames[0].rgba}),"CRT-Geom Deluxe draws an animation's first frame");
+    advance(50);deluxeFrame(colorful,deluxeExpected({width:8,height:3,rgba:gifRGB.frames[1].rgba}),"CRT-Geom Deluxe draws an animation's next frame");
+    await reject(()=>colorful.setImage(rgbGIF,{mapping:[]}),"controller","invalidMapping","a mapping does not apply to an animation in its own colors");
+    const single=display({output:"2x"});await single.setImage(writeGIF({width:2,height:1,palette:canonical,frames:[{width:2,height:1,indices:[0,1]}]}));
+    require(single.state.sourceKind==="still"&&single.state.frameIndex===null&&single.state.frameCount===null&&!single.state.animating,"a single-frame GIF is a still");
+    await reject(()=>single.setFrameIndex(0),"controller","noAnimation","a still has no frames to choose");
+    movie.dispose();finite.dispose();colorful.dispose();single.dispose();
     d.dispose();target.remove();
   } finally {for(const d of displays)d.dispose();window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;if(ownNow)Object.defineProperty(performance,"now",ownNow);else delete performance.now;}
   require(scheduled.size===0,"all controller-owned animation requests canceled");

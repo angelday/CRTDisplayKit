@@ -14,5 +14,7 @@ export {renderVICE,viceOutputDimensions} from "../src/internal/vice/renderer.js"
 export {inspectVICEWebGL} from "../src/internal/vice/webgl.js";
 export {inspectCRTGeomDeluxeWebGL} from "../src/internal/crt-geom-deluxe/webgl.js";
 export {preparePicture,preparePNGPicture} from "../src/internal/picture.js";
+export {prepareGIFAnimation,prepareImageFile,gifFrameDuration} from "../src/internal/animation.js";
+export {decodeGIF,isGIF,MAXIMUM_ANIMATION_PIXEL_COUNT} from "../src/internal/gif.js";
 export {createVICEPalette} from "../src/internal/vice/palette.js";
 export {renderPixels,renderRGBPixels} from "../src/internal/pixels.js";
