@@ -1,11 +1,14 @@
-// What the display draws, as CRTPicture(data:) decides it: C64 art, which the import maps to C64 indices, or any other
-// picture in its own colors. A picture is C64 art when it has at most sixteen colors, no partially transparent pixel,
-// and C64 colors: canonical, a known palette's, or each within C64_COLOR_TOLERANCE of the color the proposal maps it to.
+// What the display draws: C64 art, which the import maps to C64 indices, or a picture in its own colors. The caller
+// names the kind, or leaves it to be recognized as CRTPicture(data:) does: a picture is C64 art when it has at most
+// sixteen colors, no partially transparent pixel, and C64 colors: canonical, a known palette's, or each within
+// C64_COLOR_TOLERANCE of the color the proposal maps it to.
 import { prepareImageImport, hasC64Colors, createDecodedRGBAImage, C64ImportError } from "./import.js";
 import { decodePNG } from "./png.js";
-import { importValueKinds } from "./import/shared.js";
+import { importValueKinds, validateLimits } from "./import/shared.js";
 
 const storage = new WeakMap();
+
+export const PICTURE_KINDS = Object.freeze(["c64", "rgb"]);
 
 class PreparedPicture {
   constructor(values) {
@@ -31,6 +34,13 @@ class PreparedPicture {
   get preparedImport() {
     return storage.get(this).prepared ?? null;
   }
+
+  // Whether C64 art's own colors are C64 colors, which a caller who named the kind may still want to know; null for a
+  // picture in its own colors.
+  get hasC64Colors() {
+    const prepared = this.preparedImport;
+    return prepared && hasC64Colors(prepared);
+  }
 }
 
 // The values the controller draws a picture from: the prepared import, or an RGB picture's straight and premultiplied
@@ -44,8 +54,10 @@ function rgbPicture(decoded) {
   const bytes = decoded.rgba;
   const straight = new Uint8Array(bytes.length);
   const premultiplied = new Uint8Array(bytes.length);
+  let visible = false;
   for (let o = 0; o < bytes.length; o += 4) {
     const alpha = bytes[o + 3];
+    visible ||= alpha !== 0;
     straight[o + 3] = premultiplied[o + 3] = alpha;
     for (let c = o; c < o + 3; c++) {
       if (alphaMode === "premultiplied") {
@@ -57,20 +69,32 @@ function rgbPicture(decoded) {
       }
     }
   }
+  if (!visible) {
+    throw new C64ImportError("preparation", "noVisiblePixels");
+  }
   return new PreparedPicture({ kind: "rgb", width, height, straight, premultiplied });
 }
 
-// Prepares decoded RGBA, or a { width, height, rgba } description of it, as C64 art when it is, and in its own colors
-// otherwise. A picture without a visible pixel, or beyond the limits, fails as its import does.
-export function preparePicture(input, { metadata = null, limits, diagnosticColorLimit = 256 } = {}) {
+// Prepares decoded RGBA, or a { width, height, rgba } description of it, as the kind of picture named. "c64" maps any
+// picture of at most sixteen colors to C64 indices, whatever its colors, and fails as the import does for one it can't
+// map; "rgb" keeps the picture's own colors. Without a kind, the picture is C64 art when it has C64 colors, and in its
+// own colors otherwise. A picture without a visible pixel, or beyond the limits, fails either way.
+export function preparePicture(input, { kind, metadata = null, limits, diagnosticColorLimit = 256 } = {}) {
+  if (kind !== undefined && !PICTURE_KINDS.includes(kind)) {
+    throw new C64ImportError("preparation", "invalidPictureKind", { kind });
+  }
   const decoded = importValueKinds.get(input) === "decoded" ? input : createDecodedRGBAImage(input);
+  if (kind === "rgb") {
+    validateLimits(decoded.width, decoded.height, limits);
+    return rgbPicture(decoded);
+  }
   try {
     const prepared = prepareImageImport(decoded, { metadata, limits, diagnosticColorLimit });
-    if (hasC64Colors(prepared)) {
+    if (kind === "c64" || hasC64Colors(prepared)) {
       return new PreparedPicture({ kind: "c64", width: decoded.width, height: decoded.height, prepared });
     }
   } catch (error) {
-    if (!(error instanceof C64ImportError) || !["tooManyColors", "partiallyTransparentPixel"].includes(error.code)) {
+    if (kind === "c64" || !(error instanceof C64ImportError) || !["tooManyColors", "partiallyTransparentPixel"].includes(error.code)) {
       throw error;
     }
   }
@@ -78,10 +102,10 @@ export function preparePicture(input, { metadata = null, limits, diagnosticColor
 }
 
 // Decodes PNG bytes, a Blob, or an ArrayBuffer and prepares the picture.
-export async function preparePNGPicture(input, { signal, limits, diagnosticColorLimit = 256 } = {}) {
+export async function preparePNGPicture(input, { kind, signal, limits, diagnosticColorLimit = 256 } = {}) {
   const decoded = await decodePNG(input, { signal, limits });
   if (signal?.aborted) {
     throw new C64ImportError("pngAdapter", "aborted");
   }
-  return preparePicture(decoded.image, { metadata: decoded.metadata, limits, diagnosticColorLimit });
+  return preparePicture(decoded.image, { kind, metadata: decoded.metadata, limits, diagnosticColorLimit });
 }

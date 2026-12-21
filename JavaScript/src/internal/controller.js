@@ -5,13 +5,12 @@ import { normalizeDisplaySettings, viceSettings, crtGeomDeluxeSettings } from ".
 import { viceResourceSettings } from "./vice/settings.js";
 import { renderVICEAcceleratedDisplay, renderVICEDisplay } from "./vice/renderer.js";
 import { createVICEPalette } from "./vice/palette.js";
-import { PAL_PIXEL_ASPECT } from "./vice/presentation.js";
 import { crtGeomDeluxeDisplayPalette, renderCRTGeomDeluxeDisplay } from "./crt-geom-deluxe/renderer.js";
 import { renderCRTGeomDeluxeWebGLDisplay } from "./crt-geom-deluxe/webgl.js";
 import { colorAdjustment } from "./crt-geom-deluxe/parameters.js";
-import { DEFAULT_PIXEL_ASPECT, outputGeometry, pixelAspectValue } from "./geometry.js";
+import { DEFAULT_PIXEL_ASPECT, activePixelAspect, outputGeometry, pixelAspectValue } from "./geometry.js";
 import { preparePicture, preparePNGPicture, pictureValues } from "./picture.js";
-import { createPaletteMappingState, C64ImportError } from "./import.js";
+import { createPaletteMappingState, hasC64Colors, C64ImportError } from "./import.js";
 import { importValueKinds, validateLimits, ownColor, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
 
 function controllerError(code, details = {}, cause) {
@@ -77,7 +76,7 @@ function validateRenderer(value) {
   return value;
 }
 
-// A pixel aspect preset's name or a number, kept as given.
+// "auto", a pixel aspect preset's name, or a number, kept as given.
 function validatePixelAspect(value) {
   withControllerError("invalidPixelAspect", () => pixelAspectValue(value));
   return value;
@@ -158,6 +157,7 @@ function rgbSource(picture, { mapping, limits }) {
   return {
     kind: "still",
     pictureKind: "rgb",
+    hasC64Colors: null,
     values: {},
     images: { intent: Object.freeze({ width, height, rgba: premultiplied }) },
     straight: Object.freeze({ width, height, rgba: straight }),
@@ -217,7 +217,15 @@ async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, si
     validateLimits(image.width, image.height, limits);
     images[key] = image;
   }
-  return { kind: related ? "related" : "still", pictureKind: "c64", values, images, frameKey: null, displayFrames: {} };
+  return {
+    kind: related ? "related" : "still",
+    pictureKind: "c64",
+    hasC64Colors: Object.values(values).every((value) => hasC64Colors(value.preparedImport)),
+    values,
+    images,
+    frameKey: null,
+    displayFrames: {},
+  };
 }
 
 export function createDisplayController(options = {}) {
@@ -237,7 +245,7 @@ export function createDisplayController(options = {}) {
   // VICE's settings in its dialog units, the chip revision, and CRT-Geom Deluxe's settings in MAME's units.
   let settings = withControllerError("invalidSettings", () => normalizeDisplaySettings(options.settings));
   let renderer = validateRenderer(options.renderer === undefined ? DEFAULT_RENDERER : options.renderer);
-  // The pixel aspect of pictures in their own colors; C64 art has the PAL C64's.
+  // "auto" draws C64 art with the PAL C64's pixels and other pictures with square ones.
   let pixelAspect = validatePixelAspect(options.pixelAspect === undefined ? DEFAULT_PIXEL_ASPECT : options.pixelAspect);
   let output = validateOutput(options.output === undefined ? DEFAULT_OUTPUT : options.output);
   let mode = validateMode(options.mode === undefined ? "display" : options.mode);
@@ -302,9 +310,11 @@ export function createDisplayController(options = {}) {
       hasImage: source !== null,
       sourceKind: source?.kind ?? null,
       pictureKind: source?.pictureKind ?? null,
+      hasC64Colors: source?.hasC64Colors ?? null,
       renderer,
       activeRenderer: source ? activeRenderer(renderer, source.pictureKind) : null,
       pixelAspect,
+      activePixelAspect: source ? activePixelAspect(pixelAspect, source.pictureKind) : null,
       settings,
       output,
       mode,
@@ -346,9 +356,8 @@ export function createDisplayController(options = {}) {
   // The current display parameters; changes build a modified copy.
   const parameters = () => ({ settings, output, mode, aspectCorrection, deviceScale, renderer, pixelAspect });
 
-  // The pixel aspect a picture is drawn with: the PAL C64's for C64 art, and the chosen one otherwise.
-  const pixelAspectOf = (candidate, next) =>
-    candidate.pictureKind === "rgb" ? pixelAspectValue(next.pixelAspect) : PAL_PIXEL_ASPECT;
+  // The pixel aspect a picture is drawn with.
+  const pixelAspectOf = (candidate, next) => pixelAspectValue(next.pixelAspect, candidate?.pictureKind);
 
   // The device scale a Display frame draws at: the requested one while its canvas stays within the output limits,
   // otherwise one pixel per CSS pixel, which the browser enlarges.
@@ -416,8 +425,8 @@ export function createDisplayController(options = {}) {
     return (webgl && renderVICEAcceleratedDisplay(image, options)) || renderVICEDisplay(image, options);
   }
 
-  // Everything the visible frame depends on: the drawing renderer and its settings, the output, and, for a picture in
-  // its own colors, its pixel aspect; a Display frame also depends on the device scale.
+  // Everything the visible frame depends on: the drawing renderer and its settings, the output, and the pixel aspect; a
+  // Display frame also depends on the device scale.
   function outputKey(candidate, next) {
     const drawing = activeRenderer(next.renderer, candidate?.pictureKind);
     const relevant =
@@ -430,7 +439,7 @@ export function createDisplayController(options = {}) {
       next.aspectCorrection,
       drawing,
       relevant,
-      candidate?.pictureKind === "rgb" ? pixelAspectValue(next.pixelAspect) : null,
+      pixelAspectOf(candidate, next),
       next.mode === "display" ? next.deviceScale : null,
     ]);
   }

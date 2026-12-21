@@ -34,4 +34,4 @@ export { validateLimits } from "./internal/import/shared.js";
 export { OUTPUTS, DEFAULT_OUTPUT, validateOutput } from "./internal/contract.js";
 export { DEFAULT_DISPLAY_SETTINGS, normalizeDisplaySettings } from "./internal/settings.js";
 export { DEFAULT_CRT_GEOM_DELUXE_SETTINGS } from "./internal/crt-geom-deluxe/settings.js";
-export { PIXEL_ASPECT_PRESETS, DEFAULT_PIXEL_ASPECT, pixelAspectValue } from "./internal/geometry.js";
+export { PIXEL_ASPECT_PRESETS, DEFAULT_PIXEL_ASPECT, activePixelAspect, pixelAspectValue } from "./internal/geometry.js";

@@ -1,5 +1,6 @@
 // Pixel aspects and the window both renderers draw a picture in, as CRTPixelAspect and VICERenderer.renderedSize
-// compute them: VICE's window at 2x or 3x, with the C64's PAL pixel aspect for C64 art and a picture's own otherwise.
+// compute them: VICE's window at 2x or 3x, at the picture's pixel aspect. Unlike the native library, a caller may give C64
+// art another pixel aspect than the PAL C64's.
 import { validateOutput } from "./contract.js";
 import { PAL_PIXEL_ASPECT, windowSize } from "./vice/presentation.js";
 
@@ -19,16 +20,24 @@ export const PIXEL_ASPECT_PRESETS = Object.freeze({
   vga: f(5 / 6),
 });
 
-export const DEFAULT_PIXEL_ASPECT = "square";
+// The default choice: the PAL C64's pixels for C64 art and square pixels for a picture in its own colors.
+export const DEFAULT_PIXEL_ASPECT = "auto";
 
-// A preset's name or a width-over-height number from 1/4 to 4, as the float32 the geometry uses.
-export function pixelAspectValue(value) {
+// The preset or number a kind of picture, "c64" or "rgb", is drawn at for a choice.
+export function activePixelAspect(value, pictureKind) {
+  return value !== "auto" ? value : pictureKind === "c64" ? "c64" : "square";
+}
+
+// "auto", a preset's name, or a width-over-height number from 1/4 to 4, as the float32 the geometry uses for a kind of
+// picture.
+export function pixelAspectValue(choice, pictureKind) {
+  const value = activePixelAspect(choice, pictureKind);
   if (typeof value === "string" && Object.hasOwn(PIXEL_ASPECT_PRESETS, value)) {
     return PIXEL_ASPECT_PRESETS[value];
   }
   const aspect = typeof value === "number" ? f(value) : NaN;
   if (!Number.isFinite(aspect) || aspect < 0.25 || aspect > 4) {
-    throw new RangeError(`pixel aspect must be ${Object.keys(PIXEL_ASPECT_PRESETS).join(", ")}, or a number from 0.25 through 4`);
+    throw new RangeError(`pixel aspect must be auto, ${Object.keys(PIXEL_ASPECT_PRESETS).join(", ")}, or a number from 0.25 through 4`);
   }
   return aspect;
 }

@@ -1,6 +1,6 @@
 # CRTDisplayKit JavaScript Engine
 
-CRTDisplayKit's engine for the browser: C64 import and color mapping, and the VICE and CRT-Geom Deluxe renderers on the CPU and in WebGL 2, behind one display controller that draws into a canvas. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both.
+CRTDisplayKit's engine for the browser: C64 import and color mapping, and the VICE and CRT-Geom Deluxe renderers on the CPU and in WebGL 2, behind one display controller that draws into a canvas. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both, and a caller who knows what a picture is can say so instead of having it recognized.
 
 The engine has no user interface. Products build theirs on it: the `<crt-monitor>` web component in the [CRT Monitor](https://github.com/angelday/crt-monitor) repository is one, and keeps a built copy of this engine.
 
@@ -31,7 +31,7 @@ With the package installed, the import is `import { createDisplayController } fr
 | Export | What it is |
 |---|---|
 | `createDisplayController(options?)` | A display that prepares a picture, renders it into a canvas, and plays laced pairs; see [The Display Controller](#the-display-controller). |
-| `preparePicture(input, options?)` | Prepares decoded RGBA, or `{width, height, rgba}`, as C64 art when it is and in its own colors otherwise. |
+| `preparePicture(input, options?)` | Prepares decoded RGBA, or `{width, height, rgba}`, as the `kind` in the options: `"c64"` for C64 art or `"rgb"` for its own colors. Without one, as C64 art when it is and in its own colors otherwise. The prepared picture's `hasC64Colors` tells whether C64 art's colors are C64 colors, and is `null` for a picture in its own colors. See [Pictures And Color Mapping](#pictures-and-color-mapping). |
 | `preparePNGPicture(input, options?)` | The same for PNG bytes, a `Blob`, or an `ArrayBuffer`. Async. |
 | `preparePNG(input, options?)` | Decodes a PNG and prepares it for C64 import review, with its proposed mapping, palette recognition, and mapping state. Async. |
 | `createDecodedRGBAImage({width, height, rgba, colorSpace?, alphaMode?})` | A checked, owned copy of decoded pixels. |
@@ -46,7 +46,9 @@ With the package installed, the import is `import { createDisplayController } fr
 | `OUTPUTS`, `DEFAULT_OUTPUT`, `validateOutput(output)` | `["2x", "3x"]`, `"2x"`, and its check. |
 | `DEFAULT_DISPLAY_SETTINGS`, `normalizeDisplaySettings(overrides?)` | Every renderer setting at its default, and a complete, checked settings object from a partial one. |
 | `DEFAULT_CRT_GEOM_DELUXE_SETTINGS` | CRT-Geom Deluxe's defaults under their own names. |
-| `PIXEL_ASPECT_PRESETS`, `DEFAULT_PIXEL_ASPECT`, `pixelAspectValue(value)` | The pixel aspect presets, `"square"`, and the number a preset name or ratio stands for. |
+| `PIXEL_ASPECT_PRESETS`, `DEFAULT_PIXEL_ASPECT` | The pixel aspect presets and `"auto"`. |
+| `activePixelAspect(pixelAspect, pictureKind)` | The preset or number a `"c64"` or `"rgb"` picture is drawn at for a choice: for `"auto"`, `"c64"` or `"square"`. |
+| `pixelAspectValue(pixelAspect, pictureKind)` | The number that choice stands for. |
 | `version` | The package version the bundle was built from, or `"source"` from unbundled source. |
 
 Nothing else is exported; files under `src/internal/` are not part of the interface.
@@ -63,7 +65,7 @@ Nothing else is exported; files under `src/internal/` are not part of the interf
 | `output` | `2x` or `3x` | `2x` |
 | `mode` | `display`, with the CRT, or `pixels`, sharp pixels at the same size | `display` |
 | `aspectCorrection` | `true` draws pixels at their aspect; `false` draws square pixels. | `true` |
-| `pixelAspect` | A preset name or a ratio from 0.25 to 4, for pictures in their own colors | `square` |
+| `pixelAspect` | `auto`, a preset name, or a ratio from 0.25 to 4 | `auto`: the PAL C64's for C64 art, square pixels otherwise |
 | `deviceScale` | Device pixels per CSS pixel that Display frames are drawn at | `1` |
 | `playing` | Whether a laced pair alternates its phases | `true` |
 | `phaseDurationMilliseconds` | How long each phase of a laced pair shows, at least 1 | `20` |
@@ -77,7 +79,7 @@ Nothing else is exported; files under `src/internal/` are not part of the interf
 | `play()`, `pause()`, `setPhaseDuration(milliseconds)` | Control laced playback. |
 | `readback()` | An owned `{width, height, rgba}` copy of the visible frame at one pixel per CSS pixel; `rgba` is a `Uint8ClampedArray`. |
 | `dispose()` | Stops playback, aborts loading, and releases the picture. Any later call throws `controller/disposed`. |
-| `canvas`, `state`, `frameSize`, `sourceSize`, `sourcePalette` | The canvas; a frozen snapshot of the parameters, `pictureKind`, `activeRenderer`, `phase`, `loading`, `animating`, and `accelerated`; the visible frame's size in CSS pixels; the picture's size; and, for C64 art, the picture's own color at each of the sixteen indices, or `null` for an index it does not use. |
+| `canvas`, `state`, `frameSize`, `sourceSize`, `sourcePalette` | The canvas; a frozen snapshot of the parameters, `pictureKind`, `hasC64Colors`, `activeRenderer`, `activePixelAspect`, `phase`, `loading`, `animating`, and `accelerated`; the visible frame's size in CSS pixels; the picture's size; and, for C64 art, the picture's own color at each of the sixteen indices, or `null` for an index it does not use. |
 | `addEventListener(type, listener)`, `removeEventListener` | `render` after the visible frame changes, with `detail.reason`: `source`, `settings`, `renderer`, `output`, `mode`, `aspectCorrection`, `pixelAspect`, `phase`, or `devicePixelRatio`. `statechange` after `state` changes. `error` when laced playback fails, with `detail.error`. Every `detail` carries `state`. |
 
 The canvas holds `deviceScale` device pixels per CSS pixel in Display mode; size it with CSS at `frameSize`. A display that should stay sharp on a high-density screen passes `Math.round(devicePixelRatio)` and updates it with `setDeviceScale` when the ratio changes.
@@ -90,9 +92,18 @@ Every error is a `C64ImportError` with `domain`, `code`, `details`, and sometime
 
 ## Pictures And Color Mapping
 
-A picture keeps its dimensions; import performs no quantization or resizing. It is C64 art when it has at most sixteen visible colors, no partially transparent pixel, and C64 colors: canonical colors, a known palette's, or each within a CIEDE2000 distance of 22 of the C64 color the mapping proposal gives it. Every known C64 palette is within that distance; sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, are not. C64 art maps to C64 indices: exact canonical colors take priority, followed by [known palette recognition](../docs/KNOWN_PALETTES.md) and then the perceptual one-to-one proposal. `setImage` accepts the proposal unless given a mapping.
+A picture keeps its dimensions; import performs no quantization or resizing. It is C64 art when it has at most sixteen visible colors, no partially transparent pixel, and C64 colors: canonical colors, a known palette's, or each within a CIEDE2000 distance of 22 of the C64 color the mapping proposal gives it. Every known C64 palette is within that distance; sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, are not. `hasC64Colors` reports that color test. C64 art maps to C64 indices: exact canonical colors take priority, followed by [known palette recognition](../docs/KNOWN_PALETTES.md) and then the perceptual one-to-one proposal. `setImage` accepts the proposal unless given a mapping.
 
 Any other picture keeps its own colors and is drawn at its pixel aspect. Display mode draws it over black, and Pixels mode keeps its alpha. A picture without a visible pixel is rejected either way. `{width, height, rgba}` takes tightly packed RGBA bytes from the top-left pixel, straight alpha and sRGB unless `createDecodedRGBAImage` says otherwise.
+
+That recognition serves a caller who doesn't know what a picture is. One who does names the kind, and the picture's colors no longer decide it:
+
+```js
+await display.setImage(await preparePNGPicture(bytes, { kind: "c64" })); // C64 indices, whatever the colors
+await display.setImage(await preparePNGPicture(bytes, { kind: "rgb" })); // its own colors, even C64 art's
+```
+
+`"c64"` maps unfamiliar colors with the perceptual proposal, and fails with `preparation/tooManyColors` or `preparation/partiallyTransparentPixel` for a picture the import can't map. The picture's `hasC64Colors`, and `state.hasC64Colors` once it is on screen, still tell whether its colors looked like the C64's.
 
 To review a C64 mapping before showing it, prepare the import yourself:
 
@@ -119,7 +130,7 @@ Input and output are limited to 16,384 pixels per side and 16,777,216 pixels in 
 
 ## Rendering
 
-Both renderers draw at the same window size, so switching renderers does not resize the artwork, and each keeps its own settings. `2x` and `3x` are VICE's window sizes: for a 320x200 image, 600x400 and 900x600 with aspect correction, or 640x400 and 960x600 without. A picture in its own colors gets its proportions from its pixel aspect at the same scales; C64 art always has the PAL C64's.
+Both renderers draw at the same window size, so switching renderers does not resize the artwork, and each keeps its own settings. `2x` and `3x` are VICE's window sizes: for a 320x200 image, 600x400 and 900x600 with aspect correction, or 640x400 and 960x600 without. Every picture gets its proportions from its pixel aspect at the same scales: with `pixelAspect: "auto"`, the PAL C64's for C64 art and square pixels otherwise. A chosen aspect applies to C64 art too, which the native library always draws with the PAL C64's.
 
 ### VICE
 

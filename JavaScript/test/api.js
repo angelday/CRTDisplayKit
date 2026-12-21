@@ -9,7 +9,7 @@ export {DEFAULT_CRT_GEOM_DELUXE_SETTINGS,normalizeCRTGeomDeluxeSettings} from ".
 export {renderCRTGeomDeluxe,crtGeomDeluxeDisplayPalette} from "../src/internal/crt-geom-deluxe/renderer.js";
 export {colorAdjustment} from "../src/internal/crt-geom-deluxe/parameters.js";
 export {CRT_GEOM_DELUXE_TOLERANCE,crtGeomDeluxeDifference,withinCRTGeomDeluxeTolerance} from "../src/internal/crt-geom-deluxe/tolerance.js";
-export {PIXEL_ASPECT_PRESETS,pixelAspectValue,outputGeometry} from "../src/internal/geometry.js";
+export {PIXEL_ASPECT_PRESETS,activePixelAspect,pixelAspectValue,outputGeometry} from "../src/internal/geometry.js";
 export {renderVICE,viceOutputDimensions} from "../src/internal/vice/renderer.js";
 export {inspectVICEWebGL} from "../src/internal/vice/webgl.js";
 export {inspectCRTGeomDeluxeWebGL} from "../src/internal/crt-geom-deluxe/webgl.js";

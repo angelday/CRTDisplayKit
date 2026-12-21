@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { CANONICAL_PALETTE, C64_COLOR_TOLERANCE, largestProposedColorDistance, prepareImageImport } from "../src/internal/import.js";
 import { KNOWN_PALETTE_DATA } from "../src/internal/import/known-palette-data.js";
 import { preparePicture, pictureValues } from "../src/internal/picture.js";
+import { PIXEL_ASPECT_PRESETS, activePixelAspect, pixelAspectValue } from "../src/internal/geometry.js";
 import { readPNGPixels } from "./png-pixels.js";
 
 const resources = new URL("../../Tests/CRTDisplayKitTests/Resources/", import.meta.url);
@@ -71,5 +72,41 @@ test("the renderer fixtures prepare as their kinds", () => {
     const picture = preparePicture(readPNGPixels(new URL(path, resources)));
     assert.equal(picture.kind, kind, path);
     assert.equal(picture.preparedImport === null, kind === "rgb", path);
+  }
+});
+
+// A caller who knows what a picture is names its kind, and its colors decide nothing.
+test("a named kind maps or keeps colors whatever they are", () => {
+  const spectrum = row(hex("000000 0000d7 d70000 d700d7 00d700 00d7d7 d7d700 d7d7d7 0000ff ff0000 ff00ff 00ff00 00ffff ffff00 ffffff"));
+  const mapped = preparePicture(spectrum, { kind: "c64" });
+  assert.equal(mapped.kind, "c64");
+  assert.equal(mapped.hasC64Colors, false);
+  assert.equal(new Set(mapped.preparedImport.accept().acceptedMappings.map((m) => m.targetIndex)).size, 15);
+
+  const canonical = row(CANONICAL_PALETTE.map(({ r, g, b }) => (r << 16) | (g << 8) | b));
+  assert.equal(preparePicture(canonical, { kind: "c64" }).hasC64Colors, true);
+  const kept = preparePicture(canonical, { kind: "rgb" });
+  assert.equal(kept.kind, "rgb");
+  assert.equal(kept.hasC64Colors, null);
+  assert.deepEqual([...pictureValues(kept).straight], [...canonical.rgba]);
+});
+
+test("a named kind fails where it can't be prepared, and never falls back to the other", () => {
+  const code = (expected) => (error) => error.domain === "preparation" && error.code === expected;
+  const seventeen = row([...CANONICAL_PALETTE.map(({ r, g, b }) => (r << 16) | (g << 8) | b), 0x123456]);
+  assert.throws(() => preparePicture(seventeen, { kind: "c64" }), code("tooManyColors"));
+  assert.throws(() => preparePicture(row(hex("ffffff"), () => 128), { kind: "c64" }), code("partiallyTransparentPixel"));
+  for (const kind of ["c64", "rgb"]) {
+    assert.throws(() => preparePicture(row(hex("ffffff"), () => 0), { kind }), code("noVisiblePixels"));
+    assert.throws(() => preparePicture(row(hex("ffffff 000000")), { kind, limits: { maximumDimension: 1, maximumPixelCount: 1 } }), code("imageTooLarge"));
+  }
+  assert.throws(() => preparePicture(row(hex("ffffff")), { kind: "nes" }), code("invalidPictureKind"));
+});
+
+test("the default pixel aspect follows the kind, and a chosen one applies to either", () => {
+  for (const [kind, name] of [["c64", "c64"], ["rgb", "square"]]) {
+    assert.equal(activePixelAspect("auto", kind), name);
+    assert.equal(pixelAspectValue("auto", kind), PIXEL_ASPECT_PRESETS[name]);
+    assert.equal(pixelAspectValue("neo-geo", kind), PIXEL_ASPECT_PRESETS["neo-geo"]);
   }
 });

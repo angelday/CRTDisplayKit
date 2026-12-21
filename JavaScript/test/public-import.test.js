@@ -17,6 +17,7 @@ test("the package exposes the engine through one entry, with nothing that needs 
     "OUTPUTS",
     "PIXEL_ASPECT_PRESETS",
     "RENDERERS",
+    "activePixelAspect",
     "activeRenderer",
     "createDecodedRGBAImage",
     "createDisplayController",

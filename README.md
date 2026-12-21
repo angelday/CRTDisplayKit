@@ -77,12 +77,12 @@ The JavaScript display controller, unlike the native library, owns its canvas an
 
 ## Input And Output
 
-`CRTPicture` is either C64 art, as C64 color indices, or RGB pixels with a pixel aspect. C64 art has at most sixteen visible colors, binary transparency, and C64 colors, each within CIEDE2000 22 of the C64 color it maps to; anything else, or anything given as RGB, is RGB. RGB pixels carry the aspect of the machine that drew them, as a pixel's width over its height: square by default, a preset, or any ratio from 0.25 to 4. C64 art always uses VICE's PAL aspect.
+`CRTPicture` is either C64 art, as C64 color indices, or RGB pixels with a pixel aspect. C64 art has at most sixteen visible colors, binary transparency, and C64 colors, each within CIEDE2000 22 of the C64 color it maps to; anything else, or anything given as RGB, is RGB. RGB pixels carry the aspect of the machine that drew them, as a pixel's width over its height: square by default, a preset, or any ratio from 0.25 to 4. C64 art always uses VICE's PAL aspect, except in the JavaScript engine, where a caller can choose another.
 
 | Preset | Machine and mode | Pixel aspect | A typical picture at 2x |
 |---|---|---|---|
 | `square` | Square pixels, the default | 1 | 320x200 → 640x400 |
-| `c64` | Commodore 64 on PAL, which C64 art always uses | 0.9365 | 320x200 → 600x400 |
+| `c64` | Commodore 64 on PAL, C64 art's own | 0.9365 | 320x200 → 600x400 |
 | `amiga-pal` | Amiga low resolution on PAL | 1.0396 | 320x256 → 666x512 |
 | `amiga-ntsc` | Amiga low resolution on NTSC | 6/7, 0.8571 | 320x200 → 549x400 |
 | `snes` | Super NES, and the Mega Drive's 256-pixel mode | 8/7, 1.1429 | 256x224 → 586x448 |

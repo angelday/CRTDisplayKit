@@ -37,7 +37,7 @@ export async function runControllerChecks(api, fixtures) {
     require(equal(pixels(target),initial)&&ctx.getTransform().toString()===transform&&ctx.globalAlpha===.4,"construction preserves supplied canvas");
     require(!d.state.hasImage&&!d.state.loading&&!d.state.animating,"initial controller state");
     await reject(()=>d.readback(),"controller","noImage","readback before source");
-    require(d.state.renderer==="auto"&&d.state.activeRenderer===null&&d.state.pictureKind===null&&d.state.pixelAspect==="square"&&
+    require(d.state.renderer==="auto"&&d.state.activeRenderer===null&&d.state.pictureKind===null&&d.state.hasC64Colors===null&&d.state.pixelAspect==="auto"&&d.state.activePixelAspect===null&&
       !Object.hasOwn(d.state,"viceSettings")&&d.state.settings.chipRevision==="vicii-normal"&&d.state.settings.crtGeomDeluxeHalation===0.1,
       "the state holds the renderer choice, the pixel aspect, both renderers' settings, and the chip revision");
     d.updateSettings({saturation:72});require(d.state.settings.brightness===55&&d.state.settings.saturation===72,"pre-source settings patch retained");
@@ -224,7 +224,7 @@ export async function runControllerChecks(api, fixtures) {
     const rgbRaw=gradient(40,25),rgb=pictureOf(rgbRaw),own=display({output:"2x"});
     let ownRenders=0;own.addEventListener("render",()=>ownRenders++);
     await own.setImage(rgbRaw);
-    require(own.state.pictureKind==="rgb"&&own.state.activeRenderer==="crt-geom-deluxe"&&own.state.renderer==="auto","a picture in its own colors draws with CRT-Geom Deluxe");
+    require(own.state.pictureKind==="rgb"&&own.state.activeRenderer==="crt-geom-deluxe"&&own.state.renderer==="auto"&&own.state.activePixelAspect==="square"&&own.state.hasC64Colors===null,"a picture in its own colors draws with CRT-Geom Deluxe");
     deluxeFrame(own,deluxeExpected(rgb,{output:"2x"}),"CRT-Geom Deluxe square-pixel picture");
     require(own.sourcePalette===null,"a picture in its own colors has no source palette");
     let count=ownRenders;own.updateSettings({brightness:150,saturation:20});require(ownRenders===count,"VICE's settings do not redraw a CRT-Geom Deluxe frame");
@@ -246,8 +246,13 @@ export async function runControllerChecks(api, fixtures) {
     frame(own,{width:adjusted.width,height:adjusted.height,rgba:Array.from(adjusted.rgba)},"CRT-Geom Deluxe's Pixels mode applies its color sliders");
     own.setMode("display");own.resetSettings();own.setPixelAspect("square");
     await reject(()=>own.setImage(rgbRaw,{mapping:[]}),"controller","invalidMapping","a mapping does not apply to a picture in its own colors");
-    // C64 art with CRT-Geom Deluxe keeps the PAL C64's pixel aspect, whatever the chosen one.
-    own.setPixelAspect("snes");await own.setImage(raw);require(own.state.pictureKind==="c64"&&own.state.activeRenderer==="crt-geom-deluxe","C64 art draws with the chosen renderer");
+    // C64 art takes a chosen pixel aspect in both renderers, and has the PAL C64's by default.
+    own.setPixelAspect("snes");await own.setImage(raw);require(own.state.pictureKind==="c64"&&own.state.activeRenderer==="crt-geom-deluxe"&&own.state.activePixelAspect==="snes"&&own.state.hasC64Colors===true,"C64 art draws with the chosen renderer");
+    deluxeFrame(own,deluxeExpected(accepted.indexedImage,{output:"2x",pixelAspect:api.PIXEL_ASPECT_PRESETS.snes}),"CRT-Geom Deluxe draws C64 art with a chosen pixel aspect");
+    own.setRenderer("vice");
+    const viceSNES=api.renderVICE(accepted.indexedImage,{settings:api.viceSettings(own.state.settings),chipRevision:"vicii-normal",output:"2x",aspectCorrection:true,pixelAspect:api.PIXEL_ASPECT_PRESETS.snes});
+    frame(own,{...viceSNES,rgba:Array.from(viceSNES.rgba)},"VICE draws C64 art with a chosen pixel aspect");
+    own.setRenderer("crt-geom-deluxe");own.setPixelAspect("auto");require(own.state.activePixelAspect==="c64","C64 art has the PAL C64's pixels by default");
     deluxeFrame(own,deluxeExpected(accepted.indexedImage,{output:"2x",pixelAspect:api.PIXEL_ASPECT_PRESETS.c64}),"CRT-Geom Deluxe draws C64 art with the PAL pixel aspect");
     own.setRenderer("auto");require(own.state.activeRenderer==="vice","auto draws C64 art with VICE");frame(own,expected(accepted,{output:"2x"}),"auto VICE frame");
     // A picture in its own colors from PNG bytes, and at two device pixels per point.
