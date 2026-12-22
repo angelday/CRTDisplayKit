@@ -579,6 +579,62 @@ void checkConfirmedMappings(const std::string& repository) {
     }
 }
 
+/// `decodePNGPicture` reads a picture as the kind named, whatever its colors, and never falls back to the other.
+void checkPictureKinds() {
+    auto encode = [](const std::vector<std::uint8_t>& rgba) {
+        std::vector<unsigned char> png;
+        lodepng::encode(png, rgba, static_cast<unsigned>(rgba.size() / 4), 1);
+        return png;
+    };
+    auto kind = [](const CRTPicture& picture) { return std::string(picture.c64Image() ? "c64" : "rgb"); };
+    Differences differences;
+    try {
+        // Four reds, more than the C64 has, and a clear pixel.
+        std::vector<std::uint8_t> reds =
+            encode({0xFF, 0, 0, 255, 0xE0, 0, 0, 255, 0xC0, 0, 0, 255, 0xA0, 0, 0, 255, 0, 0, 0, 0});
+        same(differences, "the reds' kind", kind(decodePNGPicture(reds)), std::string("rgb"));
+        CRTPicture mapped = decodePNGPicture(reds, CRTPicture::Kind::c64, CRTPixelAspect::snes());
+        same(differences, "the reds' kind when named C64 art", kind(mapped), std::string("c64"));
+        if (const C64IndexedImage* image = mapped.c64Image()) {
+            same(differences, "the mapped indices", image->indices,
+                 C64ImageImportPreparation::prepare(reds).accept().indexedImage.indices);
+        }
+        same(differences, "C64 art's pixel aspect", mapped.pixelAspect() == CRTPixelAspect::c64PAL(), true);
+
+        std::vector<std::uint8_t> pixels = {0, 0, 0, 255, 255, 255, 255, 255};
+        std::vector<std::uint8_t> blackAndWhite = encode(pixels);
+        same(differences, "black and white's kind", kind(decodePNGPicture(blackAndWhite)), std::string("c64"));
+        CRTPicture kept = decodePNGPicture(blackAndWhite, CRTPicture::Kind::rgb, CRTPixelAspect::snes());
+        same(differences, "black and white's kind when named RGB", kind(kept), std::string("rgb"));
+        if (const CRTRGBImage* image = kept.rgbImage()) {
+            same(differences, "the kept pixels", image->rgba(), pixels);
+        }
+        same(differences, "an RGB picture's pixel aspect", kept.pixelAspect() == CRTPixelAspect::snes(), true);
+    } catch (const std::exception& error) {
+        differences.push_back(std::string("threw ") + code(error));
+    }
+
+    std::vector<std::uint8_t> seventeen;
+    for (int i = 0; i < 17; ++i) {
+        seventeen.insert(seventeen.end(), {static_cast<std::uint8_t>(i * 15), 0, 0, 255});
+    }
+    auto refusal = [&](const std::vector<std::uint8_t>& rgba) -> std::optional<C64ImportError::Kind> {
+        try {
+            decodePNGPicture(encode(rgba), CRTPicture::Kind::c64);
+        } catch (const C64ImportError& error) {
+            return error.kind();
+        }
+        return std::nullopt;
+    };
+    if (refusal(seventeen) != C64ImportError::Kind::tooManyColors) {
+        differences.push_back("seventeen colors named C64 art were not refused");
+    }
+    if (refusal({255, 255, 255, 128}) != C64ImportError::Kind::partiallyTransparentPixel) {
+        differences.push_back("partial transparency named C64 art was not refused");
+    }
+    check(differences, "picture kinds");
+}
+
 void checkColorCases(const Json& cases) {
     for (const Json& entry : cases.items()) {
         std::vector<C64RGBColor> sourceColors = colors(entry["colors"]);
@@ -775,6 +831,7 @@ int run(const std::string& repository) {
         {"raw RGBA", [&] { checkRawCases(vectors["rawCases"]); }},
         {"PNG files", [&] { checkPNGCases(vectors["pngCases"], repository); }},
         {"confirmed mapping", [&] { checkConfirmedMappings(repository); }},
+        {"picture kind", [&] { checkPictureKinds(); }},
         {"color sets", [&] { checkColorCases(vectors["colorCases"]); }},
         {"mapping edits", [&] { checkStateCases(vectors["stateCases"]); }},
         {"related phases", [&] { checkPhaseCases(vectors["phaseCases"]); }},

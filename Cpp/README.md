@@ -21,6 +21,36 @@ The C++ code is CRTDisplayKit's renderer for Windows and Linux: a portable C++20
 | `Scripts/` | Shader compilation and the build-and-test scripts |
 | `ThirdParty/` | The Vulkan headers, volk, lodepng, and GLFW |
 
+## Adding It To A Project
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(CRTDisplayKit
+    GIT_REPOSITORY https://github.com/angelday/CRTDisplayKit.git
+    GIT_TAG 0.4.0
+    SOURCE_SUBDIR Cpp)
+FetchContent_MakeAvailable(CRTDisplayKit)
+
+target_link_libraries(myapp PRIVATE crtdisplaykit::crtdisplaykit)
+```
+
+With a copy of the repository in your project, `add_subdirectory(CRTDisplayKit/Cpp)` does the same. Either way your project gets two libraries:
+
+| Target | Contents |
+|---|---|
+| `crtdisplaykit::crtdisplaykit` | Both renderers on the CPU, PNG decoding, and C64 import |
+| `crtdisplaykit::vulkan` | The same, and both renderers in Vulkan |
+
+The targets that link them compile as C++20 or later. With MSVC, the libraries use the runtime your project chose. The command-line tool, the tests, and the viewer build by default only when `Cpp/` is the project being built; these options turn each on or off:
+
+| Option | Builds |
+|---|---|
+| `CRTDISPLAYKIT_CLI` | `crtdisplaykit`, and `crtdisplaykit-jobs` on Windows |
+| `CRTDISPLAYKIT_TESTS` | The tests |
+| `CRTDISPLAYKIT_VIEWER` | `crtdisplaykit-viewer` |
+
+## The API
+
 The API mirrors the Swift package's names:
 
 ```cpp
@@ -28,15 +58,21 @@ The API mirrors the Swift package's names:
 
 using namespace crtdisplaykit;
 
-CRTPicture picture = decodePNGPicture(pngBytes, CRTPixelAspect::snes());
-CRTRenderer renderer = picture.defaultRenderer();
+CRTPicture picture = decodePNGPicture(pngBytes, CRTPicture::Kind::rgb, CRTPixelAspect::snes());
+CRTRenderer renderer = CRTRenderer::crtGeomDeluxe();
 CRTImageSize size = renderer.renderedSize(CRTDisplayOutput::presentation3x(), picture, deviceScale);
 CRTRenderedImage output = renderer.render(picture, CRTDisplayOutput::presentation3x(), deviceScale);
 
-// The same render on a Vulkan device: link crtdisplaykit_vulkan.
+// The same render on a Vulkan device: link crtdisplaykit::vulkan.
 vulkan::Context context(vulkan::Context::optionsFromEnvironment());
 CRTVulkanRenderer gpu(context);
 CRTRenderedImage gpuOutput = gpu.render(picture, renderer, CRTDisplayOutput::presentation3x(), deviceScale);
+
+// C64 art through VICE, and a picture whose colors decide what it is and which renderer draws it.
+CRTPicture art = decodePNGPicture(c64Bytes, CRTPicture::Kind::c64);
+CRTRenderedImage screen = CRTRenderer::vice().render(art);
+CRTPicture either = decodePNGPicture(otherBytes);
+CRTRenderedImage shown = either.defaultRenderer().render(either);
 
 // C64 import with review: the proposal, an edit, and the accepted index plane and indexed PNG.
 C64PreparedImageImport prepared = C64ImageImportPreparation::prepare(pngBytes);
@@ -60,9 +96,9 @@ sh Cpp/Scripts/check.sh /tmp/crtdisplaykit-cpp-build
 powershell -ExecutionPolicy Bypass -File Cpp\Scripts\check.ps1
 ```
 
-`check.sh` builds and tests on Linux, first checking the compiled shaders when `glslangValidator` is installed. `check.ps1` builds and tests on Windows with MSVC and Ninja from Visual Studio 2022, which needs the C++ x64 tools and the C++ CMake tools; its build directory defaults to `%TEMP%\crtdisplaykit-cpp-build`. MSVC builds link the C++ runtime statically, so the programs need no Visual C++ Redistributable. Windows Smart App Control can block an unsigned test build when it cannot establish the build's reputation; the test then reports that its process did not start.
+`check.sh` builds and tests on Linux, first checking the compiled shaders when `glslangValidator` is installed. `check.ps1` builds and tests on Windows with MSVC and Ninja from Visual Studio 2022, which needs the C++ x64 tools and the C++ CMake tools; its build directory defaults to `%TEMP%\crtdisplaykit-cpp-build`. These builds link the C++ runtime statically, so the programs need no Visual C++ Redistributable. Windows Smart App Control can block an unsigned test build when it cannot establish the build's reputation; the test then reports that its process did not start.
 
-On Linux the viewer uses X11, which Wayland desktops and WSLg provide through XWayland. It needs the X11 development headers, on Ubuntu `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev`; without them CMake skips the viewer and says which headers are missing. `-DCRTDISPLAYKIT_VIEWER=OFF` skips it everywhere.
+On Linux the viewer uses X11, which Wayland desktops and WSLg provide through XWayland. It needs the X11 development headers, on Ubuntu `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev`; without them CMake skips the viewer and says which headers are missing. `-DCRTDISPLAYKIT_VIEWER=OFF` skips it on every system.
 
 `ctest` runs up to six tests. `renderers`, `c64-import`, and `cli` need no GPU, `job-runner` runs on Windows only, and `vulkan-renderers` and `vice-vulkan-stages` fail without a Vulkan device. `cli` runs `Verification/CLI/verify_cli.py` against the C++ tool and needs Python 3; without it CMake skips the test and says so.
 

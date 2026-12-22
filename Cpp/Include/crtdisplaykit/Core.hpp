@@ -218,6 +218,16 @@ class CRTRenderer;
 /// What a renderer draws: C64 art as color indices, or any other picture in its own colors.
 class CRTPicture {
 public:
+    /// How `decodePNGPicture` reads an image.
+    enum class Kind {
+        /// C64 art when it is, as `C64ImageImportPreparation::prepareC64Art` decides, and its own colors otherwise.
+        automatic,
+        /// C64 art, whatever its colors. One the import can't map throws its `C64ImportError`.
+        c64,
+        /// Its own colors, even C64 art's.
+        rgb,
+    };
+
     /// C64 art: VICE draws the indices as the VIC-II's colors, and presentation outputs apply `CRTPixelAspect::c64PAL`.
     static CRTPicture c64(C64IndexedImage image) { return CRTPicture(std::move(image)); }
     /// A picture in its own colors, with its own pixel aspect.

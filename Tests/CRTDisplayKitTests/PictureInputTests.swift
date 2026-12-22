@@ -145,6 +145,41 @@ final class PictureInputTests: XCTestCase {
         XCTAssertThrowsError(try CRTPicture(data: Data([1, 2, 3])))
     }
 
+    func testANamedKindReadsAPictureWhateverItsColors() throws {
+        // Four reds, more than the C64 has, and a clear pixel.
+        let reds = try Self.png(width: 5, height: 1, rgba: [0xFF, 0, 0, 255, 0xE0, 0, 0, 255, 0xC0, 0, 0, 255,
+                                                            0xA0, 0, 0, 255, 0, 0, 0, 0])
+        guard case .rgb = try CRTPicture(data: reds) else { return XCTFail("four reds are not C64 colors") }
+        let mapped = try CRTPicture(data: reds, kind: .c64, pixelAspect: .snes)
+        guard case .c64(let image) = mapped else { return XCTFail("a picture named C64 art is C64 art") }
+        XCTAssertEqual(image, try C64ImageImportPreparation.prepare(data: reds).accept().indexedImage)
+        XCTAssertEqual(mapped.pixelAspect, .c64PAL)
+
+        let blackAndWhite = try Self.png(width: 2, height: 1, rgba: [0, 0, 0, 255, 255, 255, 255, 255])
+        guard case .c64 = try CRTPicture(data: blackAndWhite) else { return XCTFail("black and white are C64 colors") }
+        let kept = try CRTPicture(data: blackAndWhite, kind: .rgb, pixelAspect: .snes)
+        guard case .rgb(let rgb) = kept else { return XCTFail("a picture named RGB keeps its colors") }
+        XCTAssertEqual(rgb.rgba, [0, 0, 0, 255, 255, 255, 255, 255])
+        XCTAssertEqual(kept.pixelAspect, .snes)
+
+        // A named kind never falls back to the other.
+        let seventeen = try Self.png(width: 17, height: 1, rgba: (0..<17).flatMap { [UInt8($0 * 15), 0, 0, 255] })
+        XCTAssertThrowsError(try CRTPicture(data: seventeen, kind: .c64)) { error in
+            guard case .tooManyColors = error as? C64ImagePreparationError else { return XCTFail("\(error)") }
+        }
+        let partial = try Self.png(width: 1, height: 1, rgba: [255, 255, 255, 128])
+        XCTAssertThrowsError(try CRTPicture(data: partial, kind: .c64)) { error in
+            guard case .partiallyTransparentPixel = error as? C64ImagePreparationError else {
+                return XCTFail("\(error)")
+            }
+        }
+    }
+
+    func testRenderersWithoutSettingsUseTheDefaults() {
+        XCTAssertEqual(CRTRenderer.vice(), .vice(.default))
+        XCTAssertEqual(CRTRenderer.crtGeomDeluxe(), .crtGeomDeluxe(.default))
+    }
+
     func testPictureValidationAndSize() throws {
         let image = C64IndexedImage(width: 3, height: 2, indices: [0, 1, 2, 3, 4, 16])
         XCTAssertEqual(CRTPicture.c64(image).width, 3)

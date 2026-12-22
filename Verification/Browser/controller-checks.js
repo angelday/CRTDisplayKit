@@ -72,6 +72,18 @@ export async function runControllerChecks(api, fixtures) {
     const immediately=new AbortController(),abortPromise=d.setImage(raw,{signal:immediately.signal});immediately.abort();
     await reject(()=>abortPromise,"controller","aborted","immediate RGBA abort");require(equal(held(d),before),"aborted raw source preserves frame");
     const rawCopy=raster(3,2),rawExpected=expected(prep(rawCopy).accept()),ownedInput=display();const owning=ownedInput.setImage(rawCopy);rawCopy.rgba.fill(255);await owning;frame(ownedInput,rawExpected,"source pixels snapshotted before asynchronous commit");ownedInput.dispose();
+    // A named kind decides how decoded and encoded pictures are read; a prepared one has its kind already.
+    const kinds=display({mode:"pixels",output:"2x"}),reds={width:4,height:1,rgba:Uint8Array.of(255,0,0,255,224,0,0,255,192,0,0,255,160,0,0,255)};
+    await kinds.setImage(reds);require(kinds.state.pictureKind==="rgb","four reds are not C64 colors");
+    await kinds.setImage(reds,{kind:"c64"});require(kinds.state.pictureKind==="c64"&&kinds.state.hasC64Colors===false&&kinds.state.activeRenderer==="vice","a picture named C64 art is C64 art");
+    await kinds.setImage(raw,{kind:"rgb"});require(kinds.state.pictureKind==="rgb"&&kinds.state.activeRenderer==="crt-geom-deluxe","C64 art named RGB keeps its colors");
+    await kinds.setImage(Uint8Array.from(fixtures[0].bytes),{kind:"rgb"});require(kinds.state.pictureKind==="rgb","a PNG named RGB keeps its colors");
+    await kinds.setImage(accepted,{kind:"c64"});require(kinds.state.pictureKind==="c64","an accepted import's own kind is allowed");
+    const kindsState=kinds.state,kindsPixels=held(kinds);
+    await reject(()=>kinds.setImage(accepted,{kind:"rgb"}),"controller","invalidOptions","an accepted import is not RGB");
+    await reject(()=>kinds.setImage(raw,{kind:"nes"}),"controller","invalidOptions","unknown picture kind");
+    await reject(()=>kinds.setImage({width:17,height:1,rgba:Uint8Array.from({length:68},(_,i)=>i%4===3?255:i%4===0?(i/4)*15:0)},{kind:"c64"}),"preparation","tooManyColors","seventeen colors named C64 art");
+    require(equal(held(kinds),kindsPixels)&&kinds.state.pictureKind===kindsState.pictureKind,"a refused kind keeps the frame");kinds.dispose();
     const separate=display();await separate.setImage(raw);d.updateSettings({brightness:70});frame(separate,expected(accepted),"independent settings/output");
     const pixelStill=display({mode:"pixels"});await pixelStill.setImage(accepted);
     require(pixelStill.state.output==="2x","Pixels uses the shared 2x default");

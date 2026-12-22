@@ -48,12 +48,23 @@ CRTRGBImage decodePNG(std::span<const std::uint8_t> data, CRTPixelAspect pixelAs
     return CRTRGBImage(decoded.width, decoded.height, std::move(decoded.rgba), pixelAspect);
 }
 
-CRTPicture decodePNGPicture(std::span<const std::uint8_t> data, CRTPixelAspect pixelAspect,
+CRTPicture decodePNGPicture(std::span<const std::uint8_t> data, CRTPicture::Kind kind, CRTPixelAspect pixelAspect,
                             const CRTImageLimits& limits) {
-    if (std::optional<C64PreparedImageImport> prepared = C64ImageImportPreparation::prepareC64Art(data, limits)) {
+    std::optional<C64PreparedImageImport> prepared;
+    if (kind == CRTPicture::Kind::automatic) {
+        prepared = C64ImageImportPreparation::prepareC64Art(data, limits);
+    } else if (kind == CRTPicture::Kind::c64) {
+        prepared = C64ImageImportPreparation::prepare(data, 256, limits);
+    }
+    if (prepared) {
         return CRTPicture::c64(prepared->accept().indexedImage);
     }
     return CRTPicture::rgb(decodePNG(data, pixelAspect, limits));
+}
+
+CRTPicture decodePNGPicture(std::span<const std::uint8_t> data, CRTPixelAspect pixelAspect,
+                            const CRTImageLimits& limits) {
+    return decodePNGPicture(data, CRTPicture::Kind::automatic, pixelAspect, limits);
 }
 
 } // namespace crtdisplaykit

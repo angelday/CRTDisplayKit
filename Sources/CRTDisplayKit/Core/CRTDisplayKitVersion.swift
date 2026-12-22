@@ -6,5 +6,5 @@
 /// `Cpp/Include/crtdisplaykit/Version.hpp` declare the same version, and
 /// `PackageVersionTests` keeps the three equal.
 public enum CRTDisplayKitVersion {
-    public static let current = "0.3.0"
+    public static let current = "0.4.0"
 }

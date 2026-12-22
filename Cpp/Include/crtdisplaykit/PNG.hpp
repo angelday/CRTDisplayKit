@@ -13,9 +13,13 @@ namespace crtdisplaykit {
 CRTRGBImage decodePNG(std::span<const std::uint8_t> data, CRTPixelAspect pixelAspect = CRTPixelAspect::square(),
                       const CRTImageLimits& limits = {});
 
-/// A decoded PNG as C64 art when it is: at most sixteen colors, no partial transparency, and C64 colors, which
-/// `C64ImageImportPreparation::prepareC64Art` decides. C64 art takes the proposed mapping, with fully transparent
-/// pixels drawn as index 0. Anything else is read in its own colors with `pixelAspect`.
+/// A decoded PNG, read as `kind` says. C64 art takes the proposed mapping, with fully transparent pixels drawn as index
+/// 0, and always has the C64's pixel aspect. Any other picture keeps its own colors and has `pixelAspect`.
+CRTPicture decodePNGPicture(std::span<const std::uint8_t> data, CRTPicture::Kind kind,
+                            CRTPixelAspect pixelAspect = CRTPixelAspect::square(), const CRTImageLimits& limits = {});
+
+/// As above, as C64 art when it is: at most sixteen colors, no partial transparency, and C64 colors, which
+/// `C64ImageImportPreparation::prepareC64Art` decides.
 CRTPicture decodePNGPicture(std::span<const std::uint8_t> data,
                             CRTPixelAspect pixelAspect = CRTPixelAspect::square(), const CRTImageLimits& limits = {});
 

@@ -106,7 +106,7 @@ public extension C64ImageImportPreparation {
 
     /// Prepares `data` as C64 art, or returns nil for a picture that is not: one with more than sixteen colors or
     /// partial transparency, or one whose colors are not C64 colors (`C64PreparedImageImport.hasC64Colors`). Other
-    /// failures throw. `CRTPicture(data:pixelAspect:limits:)` reads a picture that is not C64 art in its own colors.
+    /// failures throw. `CRTPicture(data:kind:pixelAspect:limits:)` reads a picture that is not C64 art in its own colors.
     static func prepareC64Art(data: Data, limits: CRTImageLimits = .default) throws -> C64PreparedImageImport? {
         do {
             let prepared = try prepare(data: data, limits: limits)

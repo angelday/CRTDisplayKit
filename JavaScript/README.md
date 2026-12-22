@@ -7,6 +7,8 @@ The engine has no user interface. Products build theirs on it: the `<crt-monitor
 ## Quick Start
 
 ```sh
+git clone --branch 0.4.0 https://github.com/angelday/CRTDisplayKit.git
+cd CRTDisplayKit
 npm ci --prefix JavaScript
 npm run build --prefix JavaScript
 ```
@@ -16,11 +18,19 @@ The build writes `dist/crtdisplaykit.js`, one self-contained, unminified ES modu
 ```js
 import { createDisplayController } from "./crtdisplaykit.js";
 
-const display = createDisplayController({ output: "2x" });
+const display = createDisplayController({ renderer: "vice", output: "2x" });
 document.body.append(display.canvas);
 
 const response = await fetch("./artwork.png");
-await display.setImage(new Uint8Array(await response.arrayBuffer()));
+await display.setImage(new Uint8Array(await response.arrayBuffer()), { kind: "c64" });
+```
+
+For a picture in its own colors, use `renderer: "crt-geom-deluxe"`, a `pixelAspect` such as `"snes"`, and `kind: "rgb"`. Both choices can be left to the picture's colors:
+
+```js
+const display = createDisplayController();
+await display.setImage(pngBytes);
+display.state.pictureKind;    // "c64" for C64 art, "rgb" for anything else
 display.state.activeRenderer; // "vice" for C64 art, "crt-geom-deluxe" for anything else
 ```
 
@@ -75,7 +85,7 @@ Nothing else is exported; files under `src/internal/` are not part of the interf
 
 | Member | What it does |
 |---|---|
-| `setImage(input, options?)` | Prepares, accepts, and draws a picture, and resolves with the canvas. The previous frame stays visible until then. `input` is PNG or GIF bytes (`Uint8Array`, `ArrayBuffer`, `Blob`), `{width, height, rgba}` or a decoded image, a prepared picture or animation, a prepared or accepted C64 import, or a prepared or accepted laced pair. Options are `mapping` (a mapping state or `[{sourceColor, targetIndex}]`, for C64 art only, covering every frame of an animation), `signal`, `limits`, and `diagnosticColorLimit`. A newer call supersedes an older one, which rejects with `controller/superseded`. |
+| `setImage(input, options?)` | Prepares, accepts, and draws a picture, and resolves with the canvas. The previous frame stays visible until then. `input` is PNG or GIF bytes (`Uint8Array`, `ArrayBuffer`, `Blob`), `{width, height, rgba}` or a decoded image, a prepared picture or animation, a prepared or accepted C64 import, or a prepared or accepted laced pair. Options are `kind` (`"c64"` or `"rgb"`, what an encoded or decoded picture is; without it, its colors decide, and a prepared one has its kind already), `mapping` (a mapping state or `[{sourceColor, targetIndex}]`, for C64 art only, covering every frame of an animation), `signal`, `limits`, and `diagnosticColorLimit`. A newer call supersedes an older one, which rejects with `controller/superseded`. |
 | `updateSettings(patch)`, `replaceSettings(settings?)`, `resetSettings()` | Change some settings, replace all of them with omitted ones at their defaults, or restore the defaults. |
 | `setRenderer`, `setOutput`, `setMode`, `setAspectCorrection`, `setPixelAspect`, `setDeviceScale` | Change one parameter. A change the visible frame depends on redraws it. |
 | `play()`, `pause()`, `setPhaseDuration(milliseconds)` | Control playback. `play()` also starts an animation that has ended again from its first frame. The phase duration is a laced pair's; an animation keeps its frames' own. |
@@ -102,8 +112,8 @@ Any other picture keeps its own colors and is drawn at its pixel aspect. Display
 That recognition serves a caller who doesn't know what a picture is. One who does names the kind, and the picture's colors no longer decide it:
 
 ```js
-await display.setImage(await preparePNGPicture(bytes, { kind: "c64" })); // C64 indices, whatever the colors
-await display.setImage(await preparePNGPicture(bytes, { kind: "rgb" })); // its own colors, even C64 art's
+await display.setImage(bytes, { kind: "c64" }); // C64 indices, whatever the colors
+await display.setImage(bytes, { kind: "rgb" }); // its own colors, even C64 art's
 ```
 
 `"c64"` maps unfamiliar colors with the perceptual proposal, and fails with `preparation/tooManyColors` or `preparation/partiallyTransparentPixel` for a picture the import can't map. The picture's `hasC64Colors`, and `state.hasC64Colors` once it is on screen, still tell whether its colors looked like the C64's.
@@ -180,7 +190,7 @@ Pixels mode draws C64 art in the drawing renderer's palette, `displayPalette(set
 
 The package has one version shared with the Swift library and the C++ code; see [Versioning](../README.md#versioning). `version` reports it, and unbundled source, which only the package's own tests load, reports `"source"`.
 
-`npm run build` writes `dist/crtdisplaykit.js`; `node scripts/build.mjs --outfile=/absolute/path.js` writes it elsewhere. Every build begins with a banner naming the version and the commit it was built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the VICE and CRT-Geom Deluxe credits. A product that keeps a copy of the bundle can compare that commit with a checkout to tell whether its copy is behind.
+`npm run build` writes `dist/crtdisplaykit.js`; `node scripts/build.mjs --outfile=/absolute/path.js` writes it elsewhere. Every build begins with a banner naming the version and the commit it was built from, as in `// CRTDisplayKit 0.4.0 (3f6a7f7)`, with `, modified` when built from uncommitted changes, followed by the VICE and CRT-Geom Deluxe credits. A product that keeps a copy of the bundle can compare that commit with a checkout to tell whether its copy is behind.
 
 ## License
 

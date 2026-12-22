@@ -3,33 +3,33 @@ import CRTDisplayKit
 import MetalKit
 import SwiftUI
 
-/// What the view shows: an image, the renderer that draws it, and the output.
-struct C64DisplayContent: Equatable {
-    var image: C64IndexedImage
+/// What the view shows: a picture, the renderer that draws it, and the output.
+struct CRTDisplayContent: Equatable {
+    var picture: CRTPicture
     var renderer: CRTRenderer
     var output: CRTDisplayOutput
 }
 
-/// Rendered C64 output for SwiftUI. Frame it at `renderer.renderedSize(for: output, of: image)` in points; it
-/// renders into the display's device pixels.
-struct C64DisplayView: NSViewRepresentable {
-    var content: C64DisplayContent
+/// Rendered output for SwiftUI. Frame it at `renderer.renderedSize(for: output, of: picture)` in points; it renders
+/// into the display's device pixels.
+struct CRTDisplayView: NSViewRepresentable {
+    var content: CRTDisplayContent
 
-    func makeNSView(context: Context) -> C64MetalView {
-        C64MetalView()
+    func makeNSView(context: Context) -> CRTMetalView {
+        CRTMetalView()
     }
 
-    func updateNSView(_ view: C64MetalView, context: Context) {
+    func updateNSView(_ view: CRTMetalView, context: Context) {
         view.content = content
     }
 }
 
 /// A Metal view that renders through one `CRTMetalSession` whenever its content or its display changes.
-final class C64MetalView: MTKView {
+final class CRTMetalView: MTKView {
     /// One renderer for the whole app: creating it compiles the shaders.
     static let renderer = CRTMetalRenderer()
 
-    var content: C64DisplayContent? {
+    var content: CRTDisplayContent? {
         didSet {
             if content != oldValue { invalidate() }
         }
@@ -67,7 +67,7 @@ final class C64MetalView: MTKView {
     private func invalidate() {
         deviceScale = max(1, Int((window?.backingScaleFactor ?? 1).rounded()))
         guard let content,
-              let size = try? content.renderer.renderedSize(for: content.output, of: .c64(content.image),
+              let size = try? content.renderer.renderedSize(for: content.output, of: content.picture,
                                                             deviceScale: deviceScale) else { return }
         drawableSize = CGSize(width: size.width, height: size.height)
         needsDisplay = true
@@ -77,14 +77,15 @@ final class C64MetalView: MTKView {
         guard let content, let queue, let drawable = currentDrawable,
               let commandBuffer = queue.makeCommandBuffer() else { return }
         do {
-            if session?.width != content.image.width || session?.height != content.image.height {
-                session = try Self.renderer.makeSession(width: content.image.width, height: content.image.height)
+            let picture = content.picture
+            if session?.width != picture.width || session?.height != picture.height {
+                session = try Self.renderer.makeSession(width: picture.width, height: picture.height)
             }
-            try session?.encodeRender(.c64(content.image), renderer: content.renderer, output: content.output,
+            try session?.encodeRender(picture, renderer: content.renderer, output: content.output,
                                       deviceScale: deviceScale, into: drawable.texture, commandBuffer: commandBuffer)
             commandBuffer.present(drawable)
         } catch {
-            NSLog("C64 render failed: %@", String(describing: error))
+            NSLog("render failed: %@", String(describing: error))
         }
         commandBuffer.commit()
     }

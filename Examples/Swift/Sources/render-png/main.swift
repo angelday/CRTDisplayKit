@@ -14,6 +14,8 @@ guard arguments.count == 3 else {
 
 do {
     // 1. Read: C64 art is mapped to the sixteen C64 color indices, anything else kept in its own colors.
+    // A tool that knows what it draws names it, as in CRTPicture(data: data, kind: .rgb, pixelAspect: .snes), and its
+    // renderer, as in CRTRenderer.crtGeomDeluxe().
     let picture = try CRTPicture(data: Data(contentsOf: URL(fileURLWithPath: arguments[1])))
 
     // 2. Render. The output is sRGB-encoded RGBA, three pixels per source pixel down.

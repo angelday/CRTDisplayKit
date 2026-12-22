@@ -3,8 +3,8 @@ import Foundation
 /// What a renderer draws: C64 art as color indices, or any other picture in its own colors.
 ///
 /// ```swift
-/// let picture = try CRTPicture(data: pngData)
-/// let output = try picture.defaultRenderer.render(picture, output: .presentation3x)
+/// let picture = try CRTPicture(data: pngData, kind: .c64)
+/// let output = try CRTRenderer.vice().render(picture, output: .presentation3x)
 /// ```
 public enum CRTPicture: Equatable, Sendable {
     /// C64 art: VICE draws the indices as the VIC-II's colors, and presentation outputs apply `CRTPixelAspect.c64PAL`.
@@ -12,12 +12,29 @@ public enum CRTPicture: Equatable, Sendable {
     /// A picture in its own colors, with its own pixel aspect.
     case rgb(CRTRGBImage)
 
-    /// Decodes an image and reads it as C64 art when it is: at most sixteen colors, no partial transparency, and
-    /// C64 colors, which `C64ImageImportPreparation.prepareC64Art(data:limits:)` decides. C64 art takes the proposed
-    /// mapping, with fully transparent pixels drawn as index 0. Anything else is read in its own sRGB colors with
+    /// How `init(data:kind:pixelAspect:limits:)` reads an image.
+    public enum Kind: Equatable, Hashable, Sendable {
+        /// C64 art when it is: at most sixteen colors, no partial transparency, and C64 colors, which
+        /// `C64ImageImportPreparation.prepareC64Art(data:limits:)` decides. Its own colors otherwise.
+        case automatic
+        /// C64 art, whatever its colors. One the import can't map, with more than sixteen colors or partial
+        /// transparency, throws its `C64ImagePreparationError`.
+        case c64
+        /// Its own colors, even C64 art's.
+        case rgb
+    }
+
+    /// Decodes an image and reads it as `kind` says. C64 art takes the proposed mapping, with fully transparent pixels
+    /// drawn as index 0, and always has the C64's pixel aspect. Any other picture keeps its own sRGB colors and has
     /// `pixelAspect`.
-    public init(data: Data, pixelAspect: CRTPixelAspect = .square, limits: CRTImageLimits = .default) throws {
-        if let prepared = try C64ImageImportPreparation.prepareC64Art(data: data, limits: limits) {
+    public init(data: Data, kind: Kind = .automatic, pixelAspect: CRTPixelAspect = .square,
+                limits: CRTImageLimits = .default) throws {
+        let prepared: C64PreparedImageImport? = switch kind {
+        case .automatic: try C64ImageImportPreparation.prepareC64Art(data: data, limits: limits)
+        case .c64: try C64ImageImportPreparation.prepare(data: data, limits: limits)
+        case .rgb: nil
+        }
+        if let prepared {
             self = .c64(try prepared.accept().indexedImage)
         } else {
             self = .rgb(try CRTRGBImage(data: data, pixelAspect: pixelAspect, limits: limits))

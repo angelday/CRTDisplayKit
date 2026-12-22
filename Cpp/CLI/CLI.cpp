@@ -51,16 +51,17 @@ CRT-Geom Deluxe draws MAME 0.289's CRT-Geom Deluxe preset in the same
 sizes. Images render as they are, without added borders, and C64 art
 must be opaque.
 
-C64 art has at most 16 colors, no partial transparency, and C64 colors,
-each within 22 (CIEDE2000) of the C64 color it maps to. Anything else
-renders its own colors over black with square pixels, or the pixels
---pixel-aspect describes, and --full-color renders C64 art that way
-too. Indexed export still maps a picture whose
-colors are not C64 colors. VICE reads such colors as colors of the
-canonical palette's space, so its settings move them as they move the
-C64's colors; the VIC-II model does not apply to them. If output.png is
-omitted, the output is <input>-<renderer>-<scale>.png, with -curved
-before the scale when curvature is on.
+--kind says what the picture is: c64 maps it to the C64's color indices,
+whatever its colors, and rgb renders its own colors over black, with
+square pixels or the pixels --pixel-aspect describes. Without it, a
+picture is C64 art when it has at most 16 colors, no partial
+transparency, and C64 colors, each within 22 (CIEDE2000) of the C64
+color it maps to. Indexed export always maps the picture. VICE reads a
+picture's own colors as colors of the canonical palette's space, so its
+settings move them as they move the C64's colors; the VIC-II model does
+not apply to them. If output.png is omitted, the output is
+<input>-<renderer>-<scale>.png, with -curved before the scale when
+curvature is on.
 
 Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
 and contrast), independent of display settings.
@@ -80,13 +81,15 @@ Options:
       otherwise). --config and --vicii-model choose VICE, and
       --curvature, --no-curvature, and --crt-geom-deluxe-* choose
       CRT-Geom Deluxe.
+  --kind c64|rgb
+      Render the picture as C64 art or in its own colors, instead of
+      deciding by its colors. C64 art has at most 16 colors.
   --pixel-aspect square|c64|amiga-pal|amiga-ntsc|snes|mega-drive|neo-geo|vga|<n>
       The pixel aspect (width over height) of a picture in its own
       colors, for 2x and 3x (default square). C64 art always uses the
       C64's PAL aspect.
   --full-color
-      Render any picture in its own colors, without deciding whether it
-      is C64 art.
+      The same as --kind rgb.
   --curvature
       Draw CRT-Geom Deluxe's picture on a curved tube with rounded
       corners, as MAME's preset does.
@@ -284,6 +287,7 @@ std::string format(const char* pattern, double value) {
 
 // MARK: Options
 
+enum class PictureKind { c64, rgb };
 enum class RendererChoice { vice, crtGeomDeluxe };
 
 const char* rawValue(RendererChoice renderer) { return renderer == RendererChoice::vice ? "vice" : "crt-geom-deluxe"; }
@@ -333,8 +337,10 @@ VICESettings loadVICESettings(const fs::path& path) {
 struct RenderOptions {
     int scale = 2;
     bool squarePixels = false;
-    /// Draws C64 art in its own colors too, as any other picture.
-    bool fullColor = false;
+    /// What the picture is, from --kind or --full-color; nothing decides by its colors.
+    std::optional<PictureKind> kind;
+    /// Whether --full-color chose the kind, which the report names.
+    bool usesFullColor = false;
     /// A picture in its own colors' pixel aspect; nothing is square.
     std::optional<CRTPixelAspect> pixelAspect;
     /// Chosen by --renderer or by a renderer's own options. Without either, the picture's default renderer draws it.
@@ -363,6 +369,7 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
     // Set by --curvature or --no-curvature; otherwise CRT-Geom Deluxe's default, flat.
     std::optional<bool> curvature;
     bool usesSquarePixels = false;
+    std::optional<PictureKind> kind;
     bool usesFullColor = false;
     std::vector<std::pair<CRTGeomDeluxeSettings::Setting, double>> deluxeColors;
     std::optional<VICIIModel> model;
@@ -398,6 +405,16 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
                 renderer = RendererChoice::crtGeomDeluxe;
             } else {
                 usageError("invalid renderer " + choice + "; expected vice or crt-geom-deluxe");
+            }
+        } else if (matches("kind")) {
+            std::string choice = value("kind");
+            std::string name = lowercased(choice);
+            if (name == "c64") {
+                kind = PictureKind::c64;
+            } else if (name == "rgb") {
+                kind = PictureKind::rgb;
+            } else {
+                usageError("invalid kind " + choice + "; expected c64 or rgb");
             }
         } else if (argument == "--curvature") {
             curvature = true;
@@ -453,6 +470,10 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
 
     if (positional.empty()) usageError("missing input path");
     if (positional.size() > 2) usageError("too many arguments");
+    if (usesFullColor) {
+        if (kind == PictureKind::c64) usageError("--full-color is --kind rgb and does not go with --kind c64");
+        kind = PictureKind::rgb;
+    }
 
     RenderCommand command;
     if (renderScale) {
@@ -476,7 +497,8 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
         RenderOptions options;
         options.scale = *renderScale;
         options.squarePixels = usesSquarePixels;
-        options.fullColor = usesFullColor;
+        options.kind = kind;
+        options.usesFullColor = usesFullColor;
         options.pixelAspect = pixelAspect;
         options.renderer = renderer;
         options.deluxe.curvature = curvature.value_or(options.deluxe.curvature);
@@ -487,7 +509,7 @@ RenderCommand parseRenderCommand(const std::vector<std::string>& arguments) {
         command.render = options;
     } else {
         if (configurationPath) usageError("--config requires --render 2x or --render 3x");
-        if (usesSquarePixels || usesFullColor || model || renderer || curvature || pixelAspect
+        if (usesSquarePixels || kind || model || renderer || curvature || pixelAspect
             || !deluxeColors.empty()) {
             usageError("render options require --render 2x or --render 3x");
         }
@@ -529,29 +551,31 @@ void runIndexed(const RenderCommand& command, std::string& out) {
     out += "wrote: " + utf8(output) + "\n";
 }
 
-/// Pictures render through the chosen renderer, or VICE for C64 art and CRT-Geom Deluxe for anything else. A picture
-/// that is not C64 art renders its own colors over black with its pixel aspect, square unless --pixel-aspect says
-/// otherwise: one C64 import refuses, with more than sixteen colors or partial transparency, one whose colors are not
-/// C64 colors, or any picture with --full-color.
+/// Pictures render through the chosen renderer, or VICE for C64 art and CRT-Geom Deluxe for anything else. --kind says
+/// which a picture is. Without it, a picture is not C64 art when C64 import refuses it, for more than sixteen colors or
+/// partial transparency, or its colors are not C64 colors. It then renders its own colors over black with its pixel
+/// aspect, square unless --pixel-aspect says otherwise.
 void runRender(const RenderCommand& command, const RenderOptions& options, std::string& out) {
     CRTRGBImage decoded = decodeInput(command.input);
     std::optional<std::pair<C64IndexedImage, std::string>> c64;
     std::string fullColorReason;
-    if (options.fullColor) {
-        fullColorReason = "--full-color";
+    if (options.kind == PictureKind::rgb) {
+        fullColorReason = options.usesFullColor ? "--full-color" : "--kind rgb";
     } else {
         try {
             C64ImageImportAnalyzer::Analysis analysis =
                 C64ImageImportAnalyzer::analyze(decoded.rgba(), decoded.width(), decoded.height());
             const auto* proposal = std::get_if<C64PaletteMappingProposal>(&analysis);
-            if (proposal && !proposal->hasC64Colors()) {
+            if (!options.kind && proposal && !proposal->hasC64Colors()) {
                 fullColorReason = format("not C64 colors, one is %.1f from its nearest",
                                          proposal->largestProposedColorDistance());
             } else {
                 c64 = indexedImage(analysis);
             }
         } catch (const C64ImportError& error) {
-            if (error.kind() == C64ImportError::Kind::tooManyColors) {
+            if (options.kind) {
+                throw;
+            } else if (error.kind() == C64ImportError::Kind::tooManyColors) {
                 fullColorReason = std::to_string(error.value()) + " colors";
             } else if (error.kind() == C64ImportError::Kind::partiallyTransparentPixel) {
                 fullColorReason = "partial transparency";
@@ -571,7 +595,7 @@ void runRender(const RenderCommand& command, const RenderOptions& options, std::
         }
         if (options.pixelAspect) {
             failure("--pixel-aspect applies to pictures in their own colors; C64 art uses the C64's PAL aspect "
-                    "unless --full-color is given");
+                    "unless --kind rgb is given");
         }
         out += "import: " + c64->second + "\n";
         out += "input: " + std::to_string(c64->first.width) + "x" + std::to_string(c64->first.height)

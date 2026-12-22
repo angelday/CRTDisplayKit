@@ -146,7 +146,7 @@ def main():
         assert defaults == json.loads(invoke(["config"], binary=reference).stdout)
     help_text = invoke(["--help"]).stdout
     assert all(option in help_text for option in ("--render", "--renderer", "crt-geom-deluxe", "--curvature", "--no-curvature",
-                                                  "--pixel-aspect", "--full-color", "--crt-geom-deluxe-brightness",
+                                                  "--kind c64|rgb", "--pixel-aspect", "--full-color", "--crt-geom-deluxe-brightness",
                                                   "--crt-geom-deluxe-contrast", "--crt-geom-deluxe-saturation"))
     results.extend([{"case": "version-one configuration", "passed": True}, {"case": "help", "passed": True}])
     config_path = work / "display.json"
@@ -386,6 +386,27 @@ def main():
     assert decode_png(work / "source-full-color.png")[:2] == (320, 400)
     invoke(["--full-color", grays, work / "rejected.png"], code=64)
     results.append({"case": "sixteen non-C64 colors render as full color; grays render as C64 art unless --full-color",
+                    "passed": True})
+
+    # --kind names what a picture is, whatever its colors: C64 art maps to indices, and RGB is --full-color.
+    printed = invoke(["--render", "2x", "--kind", "c64", ega]).stdout
+    assert "import: mapped automatically" in printed and "indexed C64 pixels" in printed and "VICE, VIC-II" in printed
+    assert decode_png(work / "ega-vice-2x.png")[:2] == (30, 4)
+    invoke(["--render", "2x", "--kind", "c64", work / "ega-indexed.png", work / "ega-indexed-vice.png"])
+    assert decode_png(work / "ega-indexed-vice.png")[2] == decode_png(work / "ega-vice-2x.png")[2]
+    printed = invoke(["--render", "2x", "--kind=RGB", "--pixel-aspect", "0.5", source, work / "source-rgb.png"]).stdout
+    assert "full color (--kind rgb)" in printed
+    assert decode_png(work / "source-rgb.png")[2] == decode_png(work / "source-full-color.png")[2]
+    invoke(["--render", "2x", "--kind", "rgb", "--full-color", grays, work / "grays-both.png"])
+    assert decode_png(work / "grays-both.png")[2] == decode_png(work / "grays-crt-geom-deluxe-2x.png")[2]
+    for refused in (many, partial):
+        invoke(["--render", "2x", "--kind", "c64", refused, work / "rejected.png"], code=1)
+    assert "--kind rgb" in invoke(["--render", "2x", "--kind", "c64", "--pixel-aspect", "snes", ega,
+                                   work / "rejected.png"], code=1).stderr
+    for arguments in (["--kind", "nes"], ["--kind"], ["--kind", "c64", "--full-color"]):
+        invoke(["--render", "2x", *arguments, grays, work / "rejected.png"], code=64)
+    invoke(["--kind", "c64", grays, work / "rejected.png"], code=64)
+    results.append({"case": "a named kind renders any mappable picture as C64 art and any picture in its own colors",
                     "passed": True})
 
     # MAME's color sliders choose CRT-Geom Deluxe and change its colors; at 1 they change nothing.

@@ -60,29 +60,29 @@ private func run(_ command: RenderCommand) throws {
     }
 }
 
-/// Pictures render through the chosen renderer, or VICE for C64 art and CRT-Geom Deluxe for anything else. A picture
-/// that is not C64 art renders its own colors over black with its pixel aspect, square unless --pixel-aspect says
-/// otherwise: one C64 import refuses, with more than sixteen colors or partial transparency, one whose colors are
-/// not C64 colors, or any picture with --full-color.
+/// Pictures render through the chosen renderer, or VICE for C64 art and CRT-Geom Deluxe for anything else. --kind says
+/// which a picture is. Without it, a picture is not C64 art when C64 import refuses it, for more than sixteen colors or
+/// partial transparency, or its colors are not C64 colors. It then renders its own colors over black with its pixel
+/// aspect, square unless --pixel-aspect says otherwise.
 private func runRender(_ command: RenderCommand, options: RenderOptions) throws {
     let decoded = try loadRGBAImage(at: command.inputURL)
     let c64: (image: C64IndexedImage, kind: String)?
     var fullColorReason: String?
-    if options.fullColor {
+    if options.kind == .rgb {
         c64 = nil
-        fullColorReason = "--full-color"
+        fullColorReason = options.usesFullColor ? "--full-color" : "--kind rgb"
     } else {
         do {
             let analysis = try C64ImageImportAnalyzer.analyze(rgba: decoded.rgba, width: decoded.width,
                                                               height: decoded.height)
-            if case .needsMapping(let proposal) = analysis, !proposal.hasC64Colors {
+            if options.kind == nil, case .needsMapping(let proposal) = analysis, !proposal.hasC64Colors {
                 c64 = nil
                 fullColorReason = String(format: "not C64 colors, one is %.1f from its nearest",
                                          proposal.largestProposedColorDistance)
             } else {
                 c64 = try indexedImage(from: analysis)
             }
-        } catch let error as C64ImageImportError where error.isFullColorInput {
+        } catch let error as C64ImageImportError where options.kind == nil && error.isFullColorInput {
             c64 = nil
             fullColorReason = error.fullColorReason
         }
@@ -284,6 +284,7 @@ private struct RenderCommand {
         // Set by --curvature or --no-curvature; otherwise CRT-Geom Deluxe's default, flat.
         var curvature: Bool?
         var usesSquarePixels = false
+        var kind: PictureKind?
         var usesFullColor = false
         var deluxeColors: [CRTGeomDeluxeSettings.Setting: Double] = [:]
         var viciiModel: VICIIModel?
@@ -318,6 +319,19 @@ private struct RenderCommand {
                     throw CLIError.invalidRenderer(value)
                 }
                 renderer = choice
+            } else if argument == "--kind" || argument.hasPrefix("--kind=") {
+                let value: String
+                if argument == "--kind" {
+                    index += 1
+                    guard index < arguments.count else { throw CLIError.missingOptionValue("kind") }
+                    value = arguments[index]
+                } else {
+                    value = String(argument.dropFirst("--kind=".count))
+                }
+                guard let choice = PictureKind(rawValue: value.lowercased()) else {
+                    throw CLIError.invalidKind(value)
+                }
+                kind = choice
             } else if argument == "--curvature" {
                 curvature = true
             } else if argument == "--no-curvature" {
@@ -394,6 +408,11 @@ private struct RenderCommand {
             throw CLIError.tooManyArguments
         }
 
+        if usesFullColor {
+            guard kind != .c64 else { throw CLIError.fullColorRequiresRGB }
+            kind = .rgb
+        }
+
         let resolvedOutputMode: OutputMode
         if let renderScale {
             // A renderer's own options choose it, as --renderer does.
@@ -421,7 +440,8 @@ private struct RenderCommand {
             }
             resolvedOutputMode = .render(RenderOptions(scale: renderScale,
                                                        squarePixels: usesSquarePixels,
-                                                       fullColor: usesFullColor,
+                                                       kind: kind,
+                                                       usesFullColor: usesFullColor,
                                                        pixelAspect: pixelAspect,
                                                        renderer: renderer,
                                                        vice: settings,
@@ -431,7 +451,7 @@ private struct RenderCommand {
             guard configurationURL == nil else {
                 throw CLIError.configurationRequiresRender
             }
-            guard !usesSquarePixels, !usesFullColor, viciiModel == nil, renderer == nil, curvature == nil,
+            guard !usesSquarePixels, kind == nil, viciiModel == nil, renderer == nil, curvature == nil,
                   pixelAspect == nil, deluxeColors.isEmpty else {
                 throw CLIError.renderOptionsRequireRender
             }
@@ -451,8 +471,10 @@ private enum OutputMode {
 private struct RenderOptions {
     let scale: RenderScale
     let squarePixels: Bool
-    /// Draws C64 art in its own colors too, as any other picture.
-    let fullColor: Bool
+    /// What the picture is, from --kind or --full-color; nil decides by its colors.
+    let kind: PictureKind?
+    /// Whether --full-color chose the kind, which the report names.
+    let usesFullColor: Bool
     /// A picture in its own colors' pixel aspect; nil is square.
     let pixelAspect: CRTPixelAspect?
     /// Chosen by --renderer or by a renderer's own options. Without either, the picture's default renderer draws it.
@@ -473,6 +495,11 @@ private var crtGeomDeluxeColorOptions: [(name: String, setting: CRTGeomDeluxeSet
     [("crt-geom-deluxe-brightness", .brightness),
      ("crt-geom-deluxe-contrast", .contrast),
      ("crt-geom-deluxe-saturation", .saturation)]
+}
+
+private enum PictureKind: String {
+    case c64
+    case rgb
 }
 
 private enum RendererChoice: String {
@@ -727,16 +754,17 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
     sizes. Images render as they are, without added borders, and C64 art
     must be opaque.
 
-    C64 art has at most 16 colors, no partial transparency, and C64 colors,
-    each within 22 (CIEDE2000) of the C64 color it maps to. Anything else
-    renders its own colors over black with square pixels, or the pixels
-    --pixel-aspect describes, and --full-color renders C64 art that way
-    too. Indexed export still maps a picture whose
-    colors are not C64 colors. VICE reads such colors as colors of the
-    canonical palette's space, so its settings move them as they move the
-    C64's colors; the VIC-II model does not apply to them. If output.png is
-    omitted, the output is <input>-<renderer>-<scale>.png, with -curved
-    before the scale when curvature is on.
+    --kind says what the picture is: c64 maps it to the C64's color indices,
+    whatever its colors, and rgb renders its own colors over black, with
+    square pixels or the pixels --pixel-aspect describes. Without it, a
+    picture is C64 art when it has at most 16 colors, no partial
+    transparency, and C64 colors, each within 22 (CIEDE2000) of the C64
+    color it maps to. Indexed export always maps the picture. VICE reads a
+    picture's own colors as colors of the canonical palette's space, so its
+    settings move them as they move the C64's colors; the VIC-II model does
+    not apply to them. If output.png is omitted, the output is
+    <input>-<renderer>-<scale>.png, with -curved before the scale when
+    curvature is on.
 
     Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
     and contrast), independent of display settings.
@@ -756,13 +784,15 @@ private func printUsage(to fileHandle: FileHandle = .standardOutput) {
           otherwise). --config and --vicii-model choose VICE, and
           --curvature, --no-curvature, and --crt-geom-deluxe-* choose
           CRT-Geom Deluxe.
+      --kind c64|rgb
+          Render the picture as C64 art or in its own colors, instead of
+          deciding by its colors. C64 art has at most 16 colors.
       --pixel-aspect square|c64|amiga-pal|amiga-ntsc|snes|mega-drive|neo-geo|vga|<n>
           The pixel aspect (width over height) of a picture in its own
           colors, for 2x and 3x (default square). C64 art always uses the
           C64's PAL aspect.
       --full-color
-          Render any picture in its own colors, without deciding whether it
-          is C64 art.
+          The same as --kind rgb.
       --curvature
           Draw CRT-Geom Deluxe's picture on a curved tube with rounded
           corners, as MAME's preset does.
@@ -800,6 +830,8 @@ enum CLIError: Error, CustomStringConvertible {
     case configurationRequiresRender
     case renderOptionsRequireRender
     case invalidRenderer(String)
+    case invalidKind(String)
+    case fullColorRequiresRGB
     case invalidPixelAspect(String)
     case pixelAspectRequiresRGB
     case conflictingRendererOptions
@@ -840,11 +872,15 @@ enum CLIError: Error, CustomStringConvertible {
             return "render options require --render 2x or --render 3x"
         case .invalidRenderer(let value):
             return "invalid renderer \(value); expected vice or crt-geom-deluxe"
+        case .invalidKind(let value):
+            return "invalid kind \(value); expected c64 or rgb"
+        case .fullColorRequiresRGB:
+            return "--full-color is --kind rgb and does not go with --kind c64"
         case .invalidPixelAspect(let value):
             let names = CRTPixelAspect.presets.map(\.name).joined(separator: ", ")
             return "invalid pixel aspect \(value); expected \(names), or a number from 0.25 to 4"
         case .pixelAspectRequiresRGB:
-            return "--pixel-aspect applies to pictures in their own colors; C64 art uses the C64's PAL aspect unless --full-color is given"
+            return "--pixel-aspect applies to pictures in their own colors; C64 art uses the C64's PAL aspect unless --kind rgb is given"
         case .conflictingRendererOptions:
             return "--curvature, --no-curvature, and --crt-geom-deluxe-* are CRT-Geom Deluxe options; --config and --vicii-model are VICE options"
         case .curvatureRequiresCRTGeomDeluxe:
@@ -890,6 +926,8 @@ enum CLIError: Error, CustomStringConvertible {
              .configurationRequiresRender,
              .renderOptionsRequireRender,
              .invalidRenderer,
+             .invalidKind,
+             .fullColorRequiresRGB,
              .invalidPixelAspect,
              .conflictingRendererOptions,
              .curvatureRequiresCRTGeomDeluxe,

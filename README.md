@@ -20,62 +20,104 @@ CRTDisplayKit is the engine and has no user interface of its own. The products b
 
 ## Swift
 
-Requires macOS 15+ and a Swift 6.0-compatible toolchain; the package uses Swift 5 language mode. Add `.package(name: "CRTDisplayKit", path: "../CRTDisplayKit")` and depend on `.product(name: "CRTDisplayKit", package: "CRTDisplayKit")`, or link the local package's library product in Xcode.
+Requires macOS 15+ and a Swift 6.0-compatible toolchain; the package uses Swift 5 language mode. Add the package to `Package.swift`, or its URL in Xcode with **File → Add Package Dependencies**:
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/angelday/CRTDisplayKit.git", .upToNextMinor(from: "0.4.0"))
+],
+targets: [
+    .target(name: "MyApp", dependencies: [.product(name: "CRTDisplayKit", package: "CRTDisplayKit")])
+]
+```
+
+Say what the picture is and which renderer draws it:
 
 ```swift
 import CRTDisplayKit
 
-let picture = try CRTPicture(data: pngData, pixelAspect: .snes)  // C64 art or RGB
-let renderer = picture.defaultRenderer  // VICE for C64 art, CRT-Geom Deluxe otherwise
-let output = try renderer.render(picture, output: .presentation3x)
+// A Super NES screenshot through CRT-Geom Deluxe
+let screenshot = try CRTPicture(data: pngData, kind: .rgb, pixelAspect: .snes)
+let output = try CRTRenderer.crtGeomDeluxe().render(screenshot, output: .presentation3x)
 let image = try output.cgImage()
+
+// C64 art through VICE
+let art = try CRTPicture(data: c64Data, kind: .c64)
+let screen = try CRTRenderer.vice().render(art, output: .presentation3x)
 ```
+
+Or leave both to the picture's colors: without `kind`, a picture is C64 art when it has C64 colors, and `picture.defaultRenderer` is VICE for C64 art and CRT-Geom Deluxe for anything else.
 
 For views, render on the GPU through one session per image size:
 
 ```swift
 let metal = CRTMetalRenderer()  // one per app; compiles the shaders
-let session = try metal.makeSession(width: picture.width, height: picture.height)
-try session.encodeRender(picture, renderer: renderer, output: .presentation2x, deviceScale: 2,
+let session = try metal.makeSession(width: art.width, height: art.height)
+try session.encodeRender(art, renderer: .vice(), output: .presentation2x, deviceScale: 2,
                          into: drawable.texture, commandBuffer: commandBuffer)
 ```
 
-[The Swift guide](USAGE.md) covers pictures and pixel aspect, C64 import review, rendering, Metal views, export, laced phases, settings, and the CLI. [`Examples/Swift`](Examples/Swift) holds two runnable examples: `render-png` renders a picture to a PNG, and `metal-viewer` is a small SwiftUI app with a Metal view and live settings.
+[The Swift guide](USAGE.md) covers pictures and pixel aspect, C64 import review, rendering, Metal views, export, laced phases, settings, and the CLI. [`Examples/Swift`](Examples/Swift) holds two runnable examples: `render-png` renders a picture to a PNG, and `metal-viewer` is a small SwiftUI app with a Metal view, both renderers, and live settings.
 
 ## Command Line
 
 ```sh
 swift build --scratch-path /tmp/crtdisplaykit-build -c release --product crtdisplaykit
-/tmp/crtdisplaykit-build/release/crtdisplaykit --render 3x input.png display.png
+cli_bin=/tmp/crtdisplaykit-build/release/crtdisplaykit
+
+"$cli_bin" --render 3x --renderer vice --kind c64 art.png display.png
+"$cli_bin" --render 3x --renderer crt-geom-deluxe --kind rgb --pixel-aspect snes screenshot.png display.png
+"$cli_bin" --render 3x input.png display.png  # decided by the picture's colors
 ```
 
-The tool writes indexed PNGs of C64 art by default. `--render` draws C64 art through VICE and anything else through CRT-Geom Deluxe; `--renderer` chooses either. A picture that is not C64 art renders in its own colors, with square pixels unless `--pixel-aspect` names a machine preset or a number, and `--full-color` renders any picture that way. VICE takes a VICE configuration and a VIC-II model with `--vicii-model`; CRT-Geom Deluxe takes `--curvature`, which curves the tube, and MAME's brightness, contrast, and saturation. The tool also writes palettes and configurations, and writes any output as an uncompressed Netpbm PAM instead of a PNG when its path ends in `.pam`. See [the command-line section](USAGE.md#command-line-tool). `Cpp/` builds the same tool for Windows and Linux; see [the C++ README](Cpp/README.md#command-line-tool).
+The tool writes indexed PNGs of C64 art unless `--render` asks for a CRT. `--renderer` chooses the renderer and `--kind` says whether the picture is C64 art or keeps its own colors; without them, C64 art renders through VICE and anything else in its own colors through CRT-Geom Deluxe. A picture in its own colors has square pixels unless `--pixel-aspect` names a machine preset or a number. VICE takes a VICE configuration and a VIC-II model with `--vicii-model`; CRT-Geom Deluxe takes `--curvature`, which curves the tube, and MAME's brightness, contrast, and saturation. The tool also writes palettes and configurations, and writes any output as an uncompressed Netpbm PAM instead of a PNG when its path ends in `.pam`. See [the command-line section](USAGE.md#command-line-tool). `Cpp/` builds the same tool for Windows and Linux; see [the C++ README](Cpp/README.md#command-line-tool).
 
 ## JavaScript
 
 ```js
 import { createDisplayController } from "./crtdisplaykit.js";
 
-const display = createDisplayController({ output: "2x" });
+const display = createDisplayController({ renderer: "vice", output: "2x" });
 document.body.append(display.canvas);
-await display.setImage(pngBytes);  // C64 art through VICE, anything else through CRT-Geom Deluxe
+await display.setImage(pngBytes, { kind: "c64" });
 ```
 
-The engine prepares, maps, renders, and plays laced pairs of C64 art and animated GIFs, and draws any other picture in its own colors at its pixel aspect, into a canvas. `npm ci --prefix JavaScript && npm run build --prefix JavaScript` writes it as one unminified ES module, `JavaScript/dist/crtdisplaykit.js`. [The JavaScript guide](JavaScript/README.md) covers its exports, the display controller, import review, and rendering; the private local package is named `crtdisplaykit` and is not published to a registry. For a web component with attributes, an inspector, and laced and GIF playback built in, use `<crt-monitor>` from the CRT Monitor repository.
+`renderer: "crt-geom-deluxe"` and `kind: "rgb"` draw a picture in its own colors through CRT-Geom Deluxe. Without either option, C64 art goes through VICE and anything else through CRT-Geom Deluxe.
+
+The engine prepares, maps, renders, and plays laced pairs of C64 art and animated GIFs, and draws any other picture in its own colors at its pixel aspect, into a canvas. In a checkout of a version tag, `npm ci --prefix JavaScript && npm run build --prefix JavaScript` writes it as one unminified ES module, `JavaScript/dist/crtdisplaykit.js`, to keep with your page. [The JavaScript guide](JavaScript/README.md) covers its exports, the display controller, import review, and rendering; the package is named `crtdisplaykit` and is not published to a registry. For a web component with attributes, an inspector, and laced and GIF playback built in, use `<crt-monitor>` from the CRT Monitor repository.
 
 ## C++
+
+Requires CMake 3.25 or later and a C++20 compiler. Add the library to a CMake project:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(CRTDisplayKit
+    GIT_REPOSITORY https://github.com/angelday/CRTDisplayKit.git
+    GIT_TAG 0.4.0
+    SOURCE_SUBDIR Cpp)
+FetchContent_MakeAvailable(CRTDisplayKit)
+
+target_link_libraries(myapp PRIVATE crtdisplaykit::crtdisplaykit)
+```
+
+`crtdisplaykit::crtdisplaykit` holds the CPU renderers, PNG decoding, and C64 import. `crtdisplaykit::vulkan` adds rendering in Vulkan, and needs no Vulkan SDK.
 
 ```cpp
 #include <crtdisplaykit/CRTDisplayKit.hpp>
 
 using namespace crtdisplaykit;
 
-CRTPicture picture = decodePNGPicture(pngBytes, CRTPixelAspect::snes());  // C64 art or RGB
-CRTRenderer renderer = picture.defaultRenderer();  // VICE for C64 art, CRT-Geom Deluxe otherwise
-CRTRenderedImage output = renderer.render(picture, CRTDisplayOutput::presentation3x());
+// A Super NES screenshot through CRT-Geom Deluxe
+CRTPicture screenshot = decodePNGPicture(pngBytes, CRTPicture::Kind::rgb, CRTPixelAspect::snes());
+CRTRenderedImage output = CRTRenderer::crtGeomDeluxe().render(screenshot, CRTDisplayOutput::presentation3x());
+
+// C64 art through VICE
+CRTPicture art = decodePNGPicture(c64Bytes, CRTPicture::Kind::c64);
+CRTRenderedImage screen = CRTRenderer::vice().render(art, CRTDisplayOutput::presentation3x());
 ```
 
-Requires CMake 3.25 or later and a C++20 compiler. In a CMake project that sets `CMAKE_CXX_STANDARD` to 20, add `Cpp/` with `add_subdirectory` and link `crtdisplaykit` for the CPU renderers, PNG decoding, and C64 import, or `crtdisplaykit_vulkan` to render in Vulkan too, which needs no Vulkan SDK. The API mirrors the Swift package's names. [The C++ guide](Cpp/README.md) covers import review, Vulkan, builds and tests, the command-line tool, and the viewer.
+Without a kind, `decodePNGPicture` decides by the picture's colors, and `picture.defaultRenderer()` chooses the renderer. The API mirrors the Swift package's names. [The C++ guide](Cpp/README.md) covers import review, Vulkan, builds and tests, the command-line tool, and the viewer.
 
 ## Color
 
@@ -98,7 +140,7 @@ The JavaScript display controller, unlike the native library, owns its canvas an
 
 Every interface reads PNGs. The JavaScript engine also reads GIFs: it decides between C64 art and RGB once, from the colors of every frame, and shows each frame for its own duration.
 
-`CRTPicture` is either C64 art, as C64 color indices, or RGB pixels with a pixel aspect. C64 art has at most sixteen visible colors, binary transparency, and C64 colors, each within CIEDE2000 22 of the C64 color it maps to; anything else, or anything given as RGB, is RGB. That test is for callers who do not know what a picture is; one who does can choose, in Swift and C++ by building the picture from an accepted C64 import or from RGB pixels, and in JavaScript by naming its `kind`. As C64 art, a picture's colors can then be any the import can map, C64 colors or not. RGB pixels carry the aspect of the machine that drew them, as a pixel's width over its height: square by default, a preset, or any ratio from 0.25 to 4. C64 art always uses VICE's PAL aspect, except in the JavaScript engine, where a caller can choose another.
+`CRTPicture` is either C64 art, as C64 color indices, or RGB pixels with a pixel aspect. C64 art has at most sixteen visible colors, binary transparency, and C64 colors, each within CIEDE2000 22 of the C64 color it maps to; anything else, or anything given as RGB, is RGB. That test is for callers who do not know what a picture is; one who does names its `kind`, `c64` or `rgb`, in every interface. As C64 art, a picture's colors can then be any the import can map, C64 colors or not. RGB pixels carry the aspect of the machine that drew them, as a pixel's width over its height: square by default, a preset, or any ratio from 0.25 to 4. C64 art always uses VICE's PAL aspect, except in the JavaScript engine, where a caller can choose another.
 
 | Preset | Machine and mode | Pixel aspect | A typical picture at 2x |
 |---|---|---|---|
@@ -128,11 +170,13 @@ Presentation corrects C64 pixel proportions at VICE's own window sizes, and an R
 
 ## Versioning
 
-CRTDisplayKit has one version for the whole package. The Swift library, the CLI, the JavaScript engine, and the C++ code share palette data and test vectors, so they share one number, currently `0.3.0`. It is declared three times, as `CRTDisplayKitVersion.current` in Swift, as `version` in `JavaScript/package.json`, and as `CRTDisplayKitVersion::current` in `Cpp/Include/crtdisplaykit/Version.hpp`, and a Swift test fails when they differ. `crtdisplaykit --version` prints it, and the JavaScript engine exports it as `version`. The products in the CRT Monitor repository have versions of their own.
+CRTDisplayKit has one version for the whole package, because the Swift library, the command-line tool, the JavaScript engine, and the C++ code share palette data and test vectors. Each version is a Git tag, such as `0.4.0`, and [the changelog](CHANGELOG.md) says what changed. Before 1.0, a new minor version can change an interface or a rendered result in a way that needs changes in your app, and a patch version does not.
 
-Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// CRTDisplayKit 0.3.0 (3f6a7f7)`, then the VICE and CRT-Geom Deluxe credits. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
+The version is declared three times, as `CRTDisplayKitVersion.current` in Swift, as `version` in `JavaScript/package.json`, and as `CRTDisplayKitVersion::current` in `Cpp/Include/crtdisplaykit/Version.hpp`, and a Swift test fails when they differ. `crtdisplaykit --version` prints it, and the JavaScript engine exports it as `version`. The products in the CRT Monitor repository have versions of their own.
 
-CRTDisplayKit has no releases or version tags yet. The version is a working number that stays the same from commit to commit, including commits with changes that consumers must adapt to, so pin a commit rather than a version. When the number does change, change all three declarations together.
+To release a version, change the three declarations, `JavaScript/package-lock.json`, and the versions in the install instructions here and in the guides; describe the changes in the changelog; run [the checks](docs/TESTING.md); then commit and tag the commit with the version.
+
+Every bundle `JavaScript/scripts/build.mjs` writes begins with a banner: first the version and the commit it was built from, as in `// CRTDisplayKit 0.4.0 (3f6a7f7)`, then the VICE and CRT-Geom Deluxe credits. The commit carries `, modified` when the bundled sources had uncommitted changes, and is left out outside a git checkout. A copy of the bundle can therefore always be traced to the source it came from, and a consumer can compare that commit with a checkout to tell whether its copy is behind.
 
 ## Documentation
 
@@ -145,6 +189,7 @@ CRTDisplayKit has no releases or version tags yet. The version is a working numb
 | [C++ and Vulkan](Cpp/README.md) | Both renderers, the C64 import, and the command-line tool in C++ for Windows and Linux, both renderers in Vulkan, the viewer, and their builds |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## License
 

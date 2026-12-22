@@ -4,12 +4,37 @@ The library takes a picture as C64 art, in C64 color indices, or as RGB pixels w
 
 ## Install
 
-Requires macOS 15+ and a Swift 6.0-compatible toolchain; the package uses Swift 5 language mode. Add `.package(name: "CRTDisplayKit", path: "../CRTDisplayKit")` with `.product(name: "CRTDisplayKit", package: "CRTDisplayKit")`, or link the local library product in Xcode. Naming the package keeps the dependency's identity independent of the checkout's folder name. Keep `CRTDisplayKit_CRTDisplayKit.bundle` with deployed consumers; it contains the package-owned Metal shaders.
+Requires macOS 15+ and a Swift 6.0-compatible toolchain; the package uses Swift 5 language mode. Add the package at a version, and its product to your target; in Xcode, **File → Add Package Dependencies** takes the same URL:
+
+```swift
+.package(url: "https://github.com/angelday/CRTDisplayKit.git", .upToNextMinor(from: "0.4.0"))
+```
+
+```swift
+.product(name: "CRTDisplayKit", package: "CRTDisplayKit")
+```
+
+To work on an app and the engine together, use a checkout instead: `.package(name: "CRTDisplayKit", path: "../CRTDisplayKit")`. Naming the package keeps the dependency's identity independent of the checkout's folder name. Keep `CRTDisplayKit_CRTDisplayKit.bundle` with deployed consumers; it contains the package-owned Metal shaders.
 
 ## Pictures
 
 ```swift
-let picture = try CRTPicture(data: pngData, pixelAspect: .amigaPAL)
+let art = try CRTPicture(data: c64Data, kind: .c64)
+let screenshot = try CRTPicture(data: pngData, kind: .rgb, pixelAspect: .amigaPAL)
+```
+
+A `CRTPicture` is what the renderers draw: `.c64(C64IndexedImage)`, C64 art as color indices, or `.rgb(CRTRGBImage)`, pixels in their own colors. `init(data:kind:pixelAspect:limits:)` decodes any format ImageIO reads, and `kind` says which it becomes:
+
+| Kind | What the picture becomes |
+|---|---|
+| `.c64` | C64 art, whatever its colors, imported with the proposed mapping as [C64 import](#c64-import) describes. One the import can't map, with more than sixteen visible colors or partial transparency, throws a `C64ImagePreparationError`. |
+| `.rgb` | A picture in its own colors, even C64 art's, with the given pixel aspect. |
+| `.automatic`, the default | C64 art when it has at most sixteen visible colors, no partial transparency, and C64 colors (`hasC64Colors`, see [Recognition](#recognition-and-reopening-review)), and RGB otherwise. |
+
+When a picture could be either, let its colors decide and ask what it became:
+
+```swift
+let picture = try CRTPicture(data: pngData)
 switch picture {
 case .c64(let image): print("C64 art, \(image.width)x\(image.height)")
 case .rgb(let image): print("RGB at pixel aspect \(image.pixelAspect.value)")
@@ -17,7 +42,7 @@ case .rgb(let image): print("RGB at pixel aspect \(image.pixelAspect.value)")
 let renderer = picture.defaultRenderer
 ```
 
-A `CRTPicture` is what the renderers draw: `.c64(C64IndexedImage)`, C64 art as color indices, or `.rgb(CRTRGBImage)`, pixels in their own colors. `init(data:pixelAspect:limits:)` decodes any format ImageIO reads and decides which. The picture is C64 art when it has at most sixteen visible colors, no partial transparency, and C64 colors (`hasC64Colors`, see [Recognition](#recognition-and-reopening-review)); it is then imported with the proposed mapping, as [C64 import](#c64-import) describes. Anything else is RGB with the given pixel aspect. Build either case yourself to skip the decision, for example from a reviewed import. A picture without any visible pixel fails with `C64ImagePreparationError.noVisiblePixels`, and RGB decoding fails with `CRTImageError`.
+Build either case yourself from pixels you already have or from a reviewed import. A picture without any visible pixel fails with `C64ImagePreparationError.noVisiblePixels`, and RGB decoding fails with `CRTImageError`.
 
 `defaultRenderer` is VICE at its factory settings for C64 art and CRT-Geom Deluxe at its defaults, the preset's settings drawn flat, for RGB. Either renderer draws either kind of picture.
 
@@ -78,7 +103,7 @@ let png = try edited.indexedPNGData()
 
 `sourcePaletteRecognition` reports canonical/known/inferred, agreeing `paletteIDs`, and `isRecognized`. It describes the source match independently of later edits or whether a review dialog is needed. `usesProposedMapping` compares accepted assignments with the proposal; `preparedImport` retains the original preparation.
 
-`hasC64Colors` tells whether the source colors are C64 colors at all: canonical, a known palette's, or each within `C64ImageImportAnalyzer.c64ColorTolerance`, a CIEDE2000 distance of 22, of the color the proposal maps it to. Every known C64 palette is within it, and so are black and white or a few grays. Sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, move some color by more than 31. Preparation proposes a mapping either way. A consumer can instead show a picture whose colors are not C64 colors in its own colors, as an [RGB picture](#rgb-pictures); `CRTPicture(data:)` does so. `C64PaletteMappingProposal` reports the same test, without recognition, as `hasC64Colors` and `largestProposedColorDistance`.
+`hasC64Colors` tells whether the source colors are C64 colors at all: canonical, a known palette's, or each within `C64ImageImportAnalyzer.c64ColorTolerance`, a CIEDE2000 distance of 22, of the color the proposal maps it to. Every known C64 palette is within it, and so are black and white or a few grays. Sixteen-color palettes of other machines, such as EGA, PICO-8, and the ZX Spectrum, move some color by more than 31. Preparation proposes a mapping either way. A consumer can instead show a picture whose colors are not C64 colors in its own colors, as an [RGB picture](#rgb-pictures); `CRTPicture(data:)` does so unless its `kind` is `.c64`. `C64PaletteMappingProposal` reports the same test, without recognition, as `hasC64Colors` and `largestProposedColorDistance`.
 
 A fresh `makeMappingState()` starts from the proposal. Reopen an edited result with its current assignments:
 
@@ -109,12 +134,12 @@ The catalog contains eight verified tables, including Aseprite, the user-reviewe
 
 ```swift
 let picture = CRTPicture.c64(accepted.indexedImage)
-let renderer = CRTRenderer.vice(.default)
+let renderer = CRTRenderer.vice()
 let size = try renderer.renderedSize(for: .presentation3x, of: picture)
 let output = try renderer.render(picture, output: .presentation3x)
 ```
 
-`CRTRenderer` names the renderer and carries its settings. `.vice(VICESettings)` uses the supplied settings; `.vice(.default)` is VICE 3.10 at its factory settings. `.crtGeomDeluxe(CRTGeomDeluxeSettings)` draws through MAME 0.289's CRT-Geom Deluxe preset, C64 art in the canonical C64 palette. `curvature` is off by default, which draws the picture flat; on draws it on the preset's curved tube with rounded corners. It is the one setting whose default departs from the preset, deliberately, and the command-line tool and the JavaScript engine share that default. Nine of MAME's sliders are settings too, in MAME's units with the preset as defaults: shadow mask strength and brightness boost, spot size minimum and dilation, raster bloom, halation amplitude and blur width, radius of curvature, and the simulated CRT's gamma. Three color sliders adjust the picture before the CRT: MAME's screen `brightness` and `contrast`, which MAME applies to every screen before its shader, and `saturation` from MAME's HLSL color pass. Each defaults to 1, which leaves the colors as they are. `CRTGeomDeluxeSettings.Setting` lists all twelve with MAME's names, ranges, and steps, and the renderer clamps each to its range, as MAME's slider menu does. Both renderers accept the same output sizes, report their own display palette, and draw both C64 art and [RGB pictures](#rgb-pictures). `render` runs either renderer on the CPU, and `CRTMetalRenderer` runs both on the GPU. [VICE Renderer](#vice-renderer) covers VICE's outputs and geometry.
+`CRTRenderer` names the renderer and carries its settings. `.vice(VICESettings)` uses the supplied settings; `.vice()` is VICE 3.10 at its factory settings. `.crtGeomDeluxe(CRTGeomDeluxeSettings)` draws through MAME 0.289's CRT-Geom Deluxe preset, C64 art in the canonical C64 palette. `curvature` is off by default, which draws the picture flat; on draws it on the preset's curved tube with rounded corners. It is the one setting whose default departs from the preset, deliberately, and the command-line tool and the JavaScript engine share that default. Nine of MAME's sliders are settings too, in MAME's units with the preset as defaults: shadow mask strength and brightness boost, spot size minimum and dilation, raster bloom, halation amplitude and blur width, radius of curvature, and the simulated CRT's gamma. Three color sliders adjust the picture before the CRT: MAME's screen `brightness` and `contrast`, which MAME applies to every screen before its shader, and `saturation` from MAME's HLSL color pass. Each defaults to 1, which leaves the colors as they are. `CRTGeomDeluxeSettings.Setting` lists all twelve with MAME's names, ranges, and steps, and the renderer clamps each to its range, as MAME's slider menu does. Both renderers accept the same output sizes, report their own display palette, and draw both C64 art and [RGB pictures](#rgb-pictures). `render` runs either renderer on the CPU, and `CRTMetalRenderer` runs both on the GPU. [VICE Renderer](#vice-renderer) covers VICE's outputs and geometry.
 
 A `C64IndexedImage` holds one index in `0...15` per pixel; the count must equal `width * height`. `C64ImageImportAnalyzer.canonicalPalette` and `canonicalColorNames` share this fixed order: black, white, red, cyan, purple, green, blue, yellow, orange, brown, light red, dark gray, gray, light green, light blue, light gray.
 
@@ -164,17 +189,17 @@ A `CRTMetalSession` renders any picture of its size, C64 art or RGB, with any re
 
 Encoding copies the picture's indices or pixels into buffers no command buffer in flight still reads, and the settings' tables into the command stream, so the next frame can be encoded while earlier ones draw, with a different image or settings, without waiting. Use a session from one thread at a time, encode its renders on one command queue, and commit every command buffer you encode into: one that is never committed keeps the buffers it was given.
 
-A view showing rendered output sets the pixel format to `.rgba8Unorm`, turns `framebufferOnly` off, tags its layer sRGB, sizes its drawable itself, and draws again when its content or its window's backing scale changes. [`metal-viewer`](Examples/Swift/Sources/metal-viewer/C64DisplayView.swift) does this in an `MTKView` for SwiftUI.
+A view showing rendered output sets the pixel format to `.rgba8Unorm`, turns `framebufferOnly` off, tags its layer sRGB, sizes its drawable itself, and draws again when its content or its window's backing scale changes. [`metal-viewer`](Examples/Swift/Sources/metal-viewer/CRTDisplayView.swift) does this in an `MTKView` for SwiftUI.
 
 ### RGB Pictures
 
 ```swift
 let image = try CRTRGBImage(data: pngData, pixelAspect: .megaDrive)
 let picture = CRTPicture.rgb(image)
-let renderer = CRTRenderer.crtGeomDeluxe(.default)
+let renderer = CRTRenderer.crtGeomDeluxe()
 let size = try renderer.renderedSize(for: .presentation3x, of: picture)
 let output = try metal.render(picture, renderer: renderer, output: .presentation3x)
-try session.encodeRender(picture, renderer: .vice(.default), output: .presentation3x, deviceScale: scale,
+try session.encodeRender(picture, renderer: .vice(), output: .presentation3x, deviceScale: scale,
                          into: drawable.texture, commandBuffer: commandBuffer)
 ```
 
@@ -273,13 +298,13 @@ On the GPU, VICE produces the CPU renderer's outputs, sizes, and errors byte for
 swift build --scratch-path /tmp/crtdisplaykit-build -c release --product crtdisplaykit
 cli_bin="$(swift build --scratch-path /tmp/crtdisplaykit-build -c release --show-bin-path)/crtdisplaykit"
 "$cli_bin" input.png /tmp/indexed.png
+"$cli_bin" --render 3x --renderer vice --kind c64 art.png /tmp/art-vice.png
+"$cli_bin" --render 3x --renderer crt-geom-deluxe --kind rgb --pixel-aspect snes screenshot.png /tmp/screenshot-crt.png
 "$cli_bin" --render 3x input.png /tmp/display.png
 "$cli_bin" --render 3x --renderer crt-geom-deluxe input.png /tmp/crt-geom-deluxe.png
 "$cli_bin" --render 3x --curvature input.png /tmp/crt-geom-deluxe-curved.png
 "$cli_bin" --render 3x --crt-geom-deluxe-brightness 1.1 --crt-geom-deluxe-saturation 1.3 input.png /tmp/crt-geom-deluxe-colors.png
-"$cli_bin" --render 3x --pixel-aspect snes screenshot.png /tmp/screenshot-crt.png
 "$cli_bin" --render 3x --renderer vice --pixel-aspect 1.2 screenshot.png /tmp/screenshot-vice.png
-"$cli_bin" --render 3x --full-color --pixel-aspect neo-geo sprite.png /tmp/sprite-crt.png
 "$cli_bin" --render 2x --square-pixels --vicii-model 6569r1 input.png /tmp/frame.png
 "$cli_bin" config > /tmp/vice.json
 "$cli_bin" --render 2x --config /tmp/vice.json input.png /tmp/configured.png
@@ -295,7 +320,7 @@ An output path ending in `.pam` writes a [Netpbm PAM](https://netpbm.sourceforge
 
 `--renderer crt-geom-deluxe` draws C64 art through CRT-Geom Deluxe in the same output sizes, flat unless `--curvature` curves the tube; `--no-curvature` asks for the flat default explicitly. `--crt-geom-deluxe-brightness`, `--crt-geom-deluxe-contrast`, and `--crt-geom-deluxe-saturation` set MAME's Screen Brightness, Screen Contrast, and Color Saturation, in MAME's units and ranges (0.1 to 2, 0.1 to 2, and 0 to 4), where 1 leaves the colors as they are; `<crt-monitor>` takes attributes of the same names. A renderer's own options also choose it: `--config` and `--vicii-model` select VICE, and `--curvature`, `--no-curvature`, and the three color options select CRT-Geom Deluxe. Combining options of both renderers is an error. The tool renders both on the CPU.
 
-Anything that is not C64 art, as [`CRTPicture(data:)`](#pictures) decides, is an RGB picture: more than sixteen colors, partial transparency, or colors that are not C64 colors (`hasC64Colors`). Indexed export still maps a picture whose colors are not C64 colors. `--render` draws the PNG's own sRGB colors, composited over black, through CRT-Geom Deluxe by default or VICE with `--renderer vice`, and writes an opaque sRGB PNG. `--pixel-aspect` gives its pixel aspect as a preset name from [the table](#pictures) or a number from 0.25 to 4; the default is square, and C64 art rejects the option, since it always uses the C64's PAL aspect. `--full-color` skips that decision and renders any picture this way, for art that only happens to use few colors close to the C64's, such as a grayscale or arcade picture. The presentations apply the aspect, and `--square-pixels` ignores it. VICE reads the colors as colors of the canonical palette's space (see [RGB Pictures](#rgb-pictures)), so `--config` applies and `--vicii-model` has no effect. The CRT-Geom Deluxe preset includes halation, raster bloom, and horizontal low-pass filtering on sources wider than 960 pixels. The phosphors are modeled at steady state for the supplied image. [MAME Deluxe preset](https://github.com/mamedev/mame/blob/mame0289/bgfx/chains/crt-geom-deluxe.json)
+`--kind` says what a rendered picture is, as [`CRTPicture`'s `kind`](#pictures) does. `--kind c64` maps any picture of at most sixteen colors to C64 indices, whatever its colors, and fails for one the import can't map. `--kind rgb` renders any picture in its own colors, for art that only happens to use few colors close to the C64's, such as a grayscale or arcade picture, and `--full-color` is the same. Without either, the picture's colors decide, and anything that is not C64 art is an RGB picture: more than sixteen colors, partial transparency, or colors that are not C64 colors (`hasC64Colors`). Indexed export still maps a picture whose colors are not C64 colors. `--render` draws the PNG's own sRGB colors, composited over black, through CRT-Geom Deluxe by default or VICE with `--renderer vice`, and writes an opaque sRGB PNG. `--pixel-aspect` gives its pixel aspect as a preset name from [the table](#pictures) or a number from 0.25 to 4; the default is square, and C64 art rejects the option, since it always uses the C64's PAL aspect. The presentations apply the aspect, and `--square-pixels` ignores it. VICE reads the colors as colors of the canonical palette's space (see [RGB Pictures](#rgb-pictures)), so `--config` applies and `--vicii-model` has no effect. The CRT-Geom Deluxe preset includes halation, raster bloom, and horizontal low-pass filtering on sources wider than 960 pixels. The phosphors are modeled at steady state for the supplied image. [MAME Deluxe preset](https://github.com/mamedev/mame/blob/mame0289/bgfx/chains/crt-geom-deluxe.json)
 
 `--version` prints the package version, the same value as `CRTDisplayKitVersion.current` in the library and the JavaScript engine's `version`; see [Versioning](README.md#versioning).
 

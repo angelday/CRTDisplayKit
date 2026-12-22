@@ -9,7 +9,7 @@ import { crtGeomDeluxeDisplayPalette, renderCRTGeomDeluxeDisplay } from "./crt-g
 import { renderCRTGeomDeluxeWebGLDisplay } from "./crt-geom-deluxe/webgl.js";
 import { colorAdjustment } from "./crt-geom-deluxe/parameters.js";
 import { DEFAULT_PIXEL_ASPECT, activePixelAspect, outputGeometry, pixelAspectValue } from "./geometry.js";
-import { preparePicture, pictureValues } from "./picture.js";
+import { preparePicture, pictureValues, PICTURE_KINDS } from "./picture.js";
 import { prepareImageFile, animationValues } from "./animation.js";
 import { createPaletteMappingState, hasC64Colors, C64ImportError } from "./import.js";
 import { importValueKinds, validateLimits, ownColor, colorKey, DEFAULT_IMPORT_LIMITS } from "./import/shared.js";
@@ -121,8 +121,11 @@ function snapshotMapping(mapping) {
 }
 
 function normalizeSourceOptions(options) {
-  validateOptions(options, ["mapping", "signal", "limits", "diagnosticColorLimit"]);
-  const { signal, diagnosticColorLimit = 256 } = options;
+  validateOptions(options, ["kind", "mapping", "signal", "limits", "diagnosticColorLimit"]);
+  const { kind, signal, diagnosticColorLimit = 256 } = options;
+  if (kind !== undefined && !PICTURE_KINDS.includes(kind)) {
+    throw controllerError("invalidOptions", { key: "kind" });
+  }
   if (
     signal !== undefined &&
     (!signal ||
@@ -140,6 +143,7 @@ function normalizeSourceOptions(options) {
     throw controllerError("invalidOptions", { key: "diagnosticColorLimit" });
   }
   return {
+    kind,
     signal,
     mapping: snapshotMapping(options.mapping),
     limits: options.limits === undefined ? undefined : { ...options.limits },
@@ -226,24 +230,28 @@ function displayFrameBytes(rendered) {
   return 4 * (rendered.width * rendered.height + (rendered.device ? rendered.device.width * rendered.device.height : 0));
 }
 
-async function acceptSource(input, { mapping, limits, diagnosticColorLimit }, signal) {
+async function acceptSource(input, { kind: pictureKind, mapping, limits, diagnosticColorLimit }, signal) {
   let kind = importValueKinds.get(input);
   let accepted,
     related = false;
   if (!["picture", "animation", "prepared", "accepted", "relatedAccepted", "relatedPrepared"].includes(kind)) {
-    // Decoded or encoded pictures are C64 art when they are, and in their own colors otherwise; a GIF is an animation.
+    // Decoded or encoded pictures are the kind the caller names, or else C64 art when they are and in their own colors
+    // otherwise; a GIF is an animation.
     if (kind === "decoded" || (input && typeof input === "object" && "rgba" in input)) {
-      input = withControllerError("invalidInput", () => preparePicture(input, { limits, diagnosticColorLimit }));
+      input = withControllerError("invalidInput", () => preparePicture(input, { kind: pictureKind, limits, diagnosticColorLimit }));
     } else if (
       (typeof Blob !== "undefined" && input instanceof Blob) ||
       input instanceof Uint8Array ||
       input instanceof ArrayBuffer
     ) {
-      input = await prepareImageFile(input, { signal, limits, diagnosticColorLimit });
+      input = await prepareImageFile(input, { kind: pictureKind, signal, limits, diagnosticColorLimit });
     } else {
       throw controllerError("invalidInput");
     }
     kind = importValueKinds.get(input);
+  } else if (pictureKind !== undefined && pictureKind !== (["picture", "animation"].includes(kind) ? input.kind : "c64")) {
+    // A prepared picture has its kind already.
+    throw controllerError("invalidOptions", { key: "kind", reason: "preparedAsOtherKind" });
   }
   if (kind === "animation") {
     // A single frame is a still.

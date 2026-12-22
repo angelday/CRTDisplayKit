@@ -1,6 +1,6 @@
 {
   "name": "crtdisplaykit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "CRTDisplayKit's JavaScript engine: C64 import and the VICE and CRT-Geom Deluxe renderers, on the CPU and in WebGL 2",
