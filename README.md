@@ -1,4 +1,9 @@
-<h1><img src="docs/crtdisplaykit-logo-vice.png" width="723" alt="CRTDisplayKit"></h1>
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/crtdisplaykit-logo-vice.png">
+    <img src="docs/crtdisplaykit-logo-vice-light.png" width="723" alt="CRTDisplayKit">
+  </picture>
+</h1>
 
 CRTDisplayKit puts RGB pixel art on an emulated CRT. It has two renderers: the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10 and MAME 0.289's CRT-Geom Deluxe preset. Either one draws any picture, and the caller picks. CRT-Geom Deluxe draws a flat tube by default, unlike MAME's preset, which curves it; curvature is a setting in every interface.
 
@@ -146,7 +151,7 @@ CRTDisplayKit has no releases or version tags yet. The version is a working numb
 
 Project-owned code is `GPL-2.0-or-later`, Copyright (C) 2026 Jozsef Schaffer. See [LICENSE](LICENSE). The [VICE renderer](USAGE.md#vice-renderer) reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model: VICE labels them as measurements of a 6569R5 and an 8565R2 by Tobias, uses the 6569's luminances for the 8565, and gives the 6569R1 the 6569R5's chroma with five luminance levels; it credits the earlier color research to Philip Timmermann and John Selck. The VICE test images credit their artists in [their README](Tests/CRTDisplayKitTests/Resources/VICE/TestImages/README.md), and the project license does not cover that artwork. The test fixtures were made for this project, and the artwork in them is credited to its artists. The pictures in `Examples/`, which the tests and spikes also use, include game screenshots that belong to their copyright holders, and the project license does not cover them.
 
-The logo uses the font from [User disk 2](https://c64gfx.com/image/9996915) by MAD of Xentrix, 1992, which the project license does not cover. `docs/crtdisplaykit-logo.png` is its C64 artwork, and `docs/crtdisplaykit-logo-vice.png`, at the top of this page, is that artwork as the VICE renderer draws it at 2x and device scale 2.
+The logo uses the font from [User disk 2](https://c64gfx.com/image/9996915) by MAD of Xentrix, 1992, which the project license does not cover. `docs/crtdisplaykit-logo-vice.png` and `docs/crtdisplaykit-logo-vice-light.png`, for dark and light pages, are its C64 artwork as the VICE renderer draws it at 2x and device scale 2.
 
 The CRT-Geom Deluxe renderer, on the CPU and in Metal, Vulkan, and WebGL, adapts the GPL-2.0-or-later shaders by cgwg, Themaister, and DOLLS from MAME 0.289 and reproduces the two-pixel pattern of MAME's CC0 default aperture mask. [Upstream CRT-Geom shaders](https://github.com/mamedev/mame/tree/mame0289/src/osd/modules/render/bgfx/shaders/chains/crt-geom) · [MAME artwork license](https://github.com/mamedev/mame/blob/mame0289/artwork/LICENSE)
 
