@@ -145,7 +145,6 @@ CRTDisplayKit has no releases or version tags yet. The version is a working numb
 | [C++ and Vulkan](Cpp/README.md) | Both renderers, the C64 import, and the command-line tool in C++ for Windows and Linux, both renderers in Vulkan, the viewer, and their builds |
 | [Testing](docs/TESTING.md) | Commands, numerical gates, browser limits, and manual checks |
 | [Known palettes](docs/KNOWN_PALETTES.md) | Catalog format and verified additions |
-| [VICE renderer app](VICECRT/README.md) | A macOS proof-of-concept app for comparing the VICE renderer with VICE side by side |
 
 ## License
 

@@ -2,9 +2,9 @@
 
 C64 images for tests. Each is a flat 16-color PNG in VICE's pixels, with multicolor pixels stored as pairs. All are indexed in the canonical palette except `strikeforce-320x200.png`, an RGB image in Pepto's palette, so the tests that use it also take it through the recognition of Pepto's palette.
 
-`strikeforce.png` stands for a screenshot with its border: it is what VICE shows when the release runs on its normal-border screen, made for the tests from the 320x200 bitmap of `Examples/129117.png` at column 32, row 35 with the release's black (index 0) border around it. Rendered as is, it matches VICE's output for the running program byte for byte. The app's sample is the original 320x200 picture, without a border. `strikeforce-320x200.png` is the same bitmap without the border; the renderer vectors, the CLI check, and the browser checks render it.
+`strikeforce.png` stands for a screenshot with its border: it is what VICE shows when the release runs on its normal-border screen, made for the tests from the 320x200 bitmap of `Examples/129117.png` at column 32, row 35 with the release's black (index 0) border around it. Rendered as is, it matches VICE's output for the running program byte for byte. `strikeforce-320x200.png` is the same bitmap without the border; the renderer vectors, the CLI check, and the browser checks render it.
 
-The others are large multi-screen images for whole-image rendering and the app's samples, flattened from layered image packages: non-overlay layers composited bottom first, using the first frame of each animation.
+The others are large multi-screen images for whole-image rendering, flattened from layered image packages: non-overlay layers composited bottom first, using the first frame of each animation.
 
 | File | Artwork | Author | Released | Size | Flattening |
 |---|---|---|---|---|---|
