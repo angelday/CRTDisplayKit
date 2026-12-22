@@ -41038,15 +41038,15 @@
     {
       "c64Art" : "rgb",
       "decodedHeight" : 224,
-      "decodedSHA256" : "7aa877e2b002cd4e9dbca3fbba785497a9cea68170cc3570b5509d64cf15be10",
-      "decodedWidth" : 320,
+      "decodedSHA256" : "72d51cff8af1f1d9671f88f2c861c16ee0dd4921b66ab7095fbc911b97ee113d",
+      "decodedWidth" : 304,
       "metadata" : {
         "bitDepth" : 8,
         "colorType" : 2,
         "hasPartialPaletteTransparency" : false,
         "height" : 224,
         "interlaceMethod" : 0,
-        "width" : 320
+        "width" : 304
       },
       "path" : "Examples/metal-slug-boat.png",
       "prepared" : {
@@ -41056,15 +41056,15 @@
     {
       "c64Art" : "rgb",
       "decodedHeight" : 224,
-      "decodedSHA256" : "9564b9acd713f50cffb58d8d4bcc1840ceff55ce850702db2fe43c7f98ae30cc",
-      "decodedWidth" : 320,
+      "decodedSHA256" : "9abd4fee0fce7c1b4942147ed8becdfefd6d5ffe1f1e051fb010ddd60b302e60",
+      "decodedWidth" : 304,
       "metadata" : {
         "bitDepth" : 8,
         "colorType" : 2,
         "hasPartialPaletteTransparency" : false,
         "height" : 224,
         "interlaceMethod" : 0,
-        "width" : 320
+        "width" : 304
       },
       "path" : "Examples/metal-slug-tank.png",
       "prepared" : {
@@ -41074,15 +41074,15 @@
     {
       "c64Art" : "rgb",
       "decodedHeight" : 224,
-      "decodedSHA256" : "a8b2e34087521d9980d5e40521107f86fb20da6f044170292da1cfaef3890f5d",
-      "decodedWidth" : 320,
+      "decodedSHA256" : "2243bbfc9e90fa4439e4f770e0c2798f3995ae983b367012684aa68a10ed590c",
+      "decodedWidth" : 304,
       "metadata" : {
         "bitDepth" : 8,
         "colorType" : 2,
         "hasPartialPaletteTransparency" : false,
         "height" : 224,
         "interlaceMethod" : 0,
-        "width" : 320
+        "width" : 304
       },
       "path" : "Examples/metal-slug-title.png",
       "prepared" : {
