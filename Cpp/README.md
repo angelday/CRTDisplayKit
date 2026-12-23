@@ -55,6 +55,7 @@ The API mirrors the Swift package's names:
 
 ```cpp
 #include <crtdisplaykit/CRTDisplayKit.hpp>
+#include <crtdisplaykit/Vulkan.hpp>  // only for the Vulkan renderer
 
 using namespace crtdisplaykit;
 

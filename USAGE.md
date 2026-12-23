@@ -128,7 +128,7 @@ The reader validates bounded chunk structure, ordering, and relevant CRCs, throw
 
 ### Known Source Palette Recognition
 
-The catalog contains eight verified tables, including Aseprite, the user-reviewed palettes from `56f2.180821.png` and `249805.png`, and the public canonical palette. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.
+The catalog contains nine verified tables, including Aseprite, the user-reviewed palettes from `56f2.180821.png` and `249805.png`, and the public canonical palette. Canonical/verified identity, ambiguity, decoder association, and the addition workflow are documented once in [Known palettes](docs/KNOWN_PALETTES.md). Recognition does not require a review dialog; explicit accepted mappings remain authoritative.
 
 ## Render
 
@@ -185,7 +185,7 @@ commandBuffer.commit()
 
 `CRTMetalRenderer` reproduces VICE's CPU results byte for byte, and CRT-Geom Deluxe's closely but not exactly: the GPU's approximate math and texture filtering can round a channel the other way, and the shader's own steps can fall on either side of a pixel. It draws both at the requested device scale. Creating one compiles its shaders, so create one for the app, off the main thread if the first frame must not wait, and keep it. When a renderer's device or shaders are unavailable, rendering throws `CRTRendererError.backendUnavailable`. The package bundle supplies the shader source. `libraryBundle` can supply a compiled `default.metallib` holding the VICE kernels, compiled with fast math off to keep the output exact. `render(_:renderer:output:deviceScale:)` renders and waits, for one-off use.
 
-A `CRTMetalSession` renders any picture of its size, C64 art or RGB, with any renderer and settings, into a caller's command buffer; a picture of another size throws `invalidDimensions`. It keeps its buffers between renders, so keep a session for each picture size on screen. The destination must be an `.rgba8Unorm` texture of `renderer.renderedSize(for:of:deviceScale:)`: a drawable of a layer with `framebufferOnly` off, since the render copies into it, or a private texture from `makeTexture(for:renderer:output:deviceScale:)` for your own shaders to read. Anything else throws `invalidDestination(expected:)` with the size it needs.
+A `CRTMetalSession` renders any picture of its size, C64 art or RGB, with any renderer and settings, into a caller's command buffer; a picture of another size throws `invalidDimensions`. It keeps its buffers between renders, so keep a session for each picture size on screen. The destination must be an `.rgba8Unorm` texture of `renderer.renderedSize(for:of:deviceScale:)`: a drawable of a layer with `framebufferOnly` off, since the render copies into it, or a private texture from `CRTMetalRenderer.makeTexture(for:renderer:output:deviceScale:)` for your own shaders to read. Anything else throws `invalidDestination(expected:)` with the size it needs.
 
 Encoding copies the picture's indices or pixels into buffers no command buffer in flight still reads, and the settings' tables into the command stream, so the next frame can be encoded while earlier ones draw, with a different image or settings, without waiting. Use a session from one thread at a time, encode its renders on one command queue, and commit every command buffer you encode into: one that is never committed keeps the buffers it was given.
 

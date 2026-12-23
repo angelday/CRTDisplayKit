@@ -18,7 +18,7 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 
 | Profiles | Evidence |
 |---|---|
-| `vice-default` | Frozen public canonical palette from the 8565 CRT-off color model at VICE 3.10 factory settings; generator checks its literal RGBs against both runtimes |
+| `vice-default` | Frozen public canonical palette from the 8565 CRT-off color model at VICE 3.10 factory settings; the generator checks its literal RGBs against the JavaScript engine's canonical palette, and `KnownPaletteTests` against the Swift package's |
 | `pepto-default` | Pepto's palette, the former canonical palette, retained for exact legacy recognition and as the perceptual fallback's second reference |
 | `hawkeye` | 15 identities from the Hawkeye loading screen and purple `bf6efb` from `247914.png`, which uses the same fifteen; the purple was confirmed by comparing every source pixel with the user's corrected indexed PNG |
 | `iron-lord` | 16 title-screen identities; castle reuses its nine-color subset |
@@ -44,5 +44,5 @@ Known noncanonical imports still have `needsMapping` status. `sourcePaletteRecog
 
 1. Keep a representative PNG or upstream table and independently confirm its RGB → C64 index assignments.
 2. Compare with existing catalog entries and reuse full/subset coverage; aliases handle identical tables. Add independently verified mappings to the catalog with distinct target indices. Repeated RGBs require explicit upstream evidence and `allowsAmbiguousColors`.
-3. Check that the table is within `C64ImageImportAnalyzer.c64ColorTolerance` of its indices' colors, which `C64ColorMatchTests` asserts for every entry; a table beyond it is a C64 palette the C64-color test would refuse when the table is not recognized. Run `node Scripts/generate-known-palettes.mjs`; include both generated runtime files. `--check` detects stale files. Validation rejects invalid IDs, canonical conflicts, undeclared collisions, and redundant profiles.
+3. Check that the table is within `C64ImageImportAnalyzer.c64ColorTolerance` of its indices' colors, which `C64ColorMatchTests` asserts for every entry; a table beyond it is a C64 palette the C64-color test would refuse when the table is not recognized. Run `node Scripts/generate-known-palettes.mjs`; include all three generated runtime files, in Swift, JavaScript, and C++. `--check` detects stale files. Validation rejects invalid IDs, canonical conflicts, undeclared collisions, and redundant profiles.
 4. Verify existing fixtures, subsets, conflicting/unknown colors, edits, reserved phase targets, actual PNG decoding, and installed browser consumers using [Testing](TESTING.md). Preserve frozen expectations and rendering thresholds.
