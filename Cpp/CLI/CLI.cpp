@@ -43,7 +43,7 @@ If output.png is omitted, the output is <input>-c64-indexed.png.
 --render draws a picture through a CRT renderer: VICE for C64 art and
 CRT-Geom Deluxe for anything else, unless --renderer chooses. 2x and 3x
 keep the picture's pixel aspect; --square-pixels writes square pixels
-instead. VICE reproduces VICE 3.10's PAL CRT emulation: for C64 art, 2x
+instead. VICE reproduces VICE 3.11's PAL CRT emulation: for C64 art, 2x
 is VICE's window at double size and 3x the same frame scaled up as VICE
 shows it, with true aspect. Its settings use VICE's resource scales from
 a VICE JSON configuration (crtdisplaykit config) and --vicii-model.
@@ -63,7 +63,7 @@ not apply to them. If output.png is omitted, the output is
 <input>-<renderer>-<scale>.png, with -curved before the scale when
 curvature is on.
 
-Indexed output uses the frozen VICE 3.10 8565 factory palette (125% color
+Indexed output uses the frozen VICE 3.11 8565 factory palette (125% color
 and contrast), independent of display settings.
 --palette writes VICE's colors without CRT effects as a PNG, 16x20 pixels
 per color, for the same configuration and model as --render.

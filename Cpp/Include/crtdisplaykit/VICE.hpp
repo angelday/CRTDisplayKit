@@ -110,7 +110,7 @@ CRTRenderedImage present(const CRTRenderedImage& frame, int scale, int deviceSca
                          CRTPixelAspect pixelAspect);
 } // namespace VICEPresentation
 
-/// Renders pictures with VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the
+/// Renders pictures with VICE 3.11's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and the
 /// window presentation of its GTK3 frontend.
 ///
 /// A row's output depends on whether its raster line is odd, so the first row's raster line follows from the image

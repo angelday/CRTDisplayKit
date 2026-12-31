@@ -1,7 +1,7 @@
 @testable import CRTDisplayKit
 import XCTest
 
-/// VICE's palette with the CRT filter off. The expected values come from VICE 3.10's own palette functions
+/// VICE's palette with the CRT filter off. The expected values come from VICE 3.11's own palette functions
 /// (`video_convert_cbm_to_ycbcr` and `video_convert_renderer_to_rgb_gamma` in `src/video/video-color.c`, with the
 /// even-line tables of `src/vicii/vicii-color.c`), compiled unchanged with clang; contracting multiply-adds into
 /// fused operations or not changes none of them.

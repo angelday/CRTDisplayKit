@@ -1,6 +1,6 @@
 # Reference Frames
 
-VICE 3.10's double-size output for the conformance vectors in [VICEConformanceSupport.swift](../../../VICE/VICEConformanceSupport.swift), for both VIC-II models, produced by VICE's PAL CRT renderer. When a hash does not match, the tests report where the output differs from these frames.
+VICE 3.11's double-size output for the conformance vectors in [VICEConformanceSupport.swift](../../../VICE/VICEConformanceSupport.swift), for both VIC-II models, produced by VICE's PAL CRT renderer. VICE 3.10's output is the same. When a hash does not match, the tests report where the output differs from these frames.
 
 Each file is the 768x544 frame as an 8-bit RGBA PNG without a color profile. Its decoded bytes, read without color conversion (for example the data provider of an ImageIO `CGImage`), hash to the SHA-256 in the tests. Files are named `<frame>-2x-<settings>-<delay line>-<model>.png`, where settings are `poc`, `poc2`, `default`, or `stress`, the delay line is `full` or `u-only`, and the model is `6569` or `8565`.
 

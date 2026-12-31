@@ -1,7 +1,7 @@
 @testable import CRTDisplayKit
 import XCTest
 
-/// Every conformance vector, VICE 3.10's double-size output for both VIC-II models.
+/// Every conformance vector, VICE 3.11's double-size output for both VIC-II models.
 final class VICEConformanceTests: XCTestCase {
     func testHashes6569() throws {
         try checkHashes(.mos6569)
@@ -12,7 +12,8 @@ final class VICEConformanceTests: XCTestCase {
     }
 
     /// The 6569R1 has no reference frames. These hashes are of the renderer's output for Strikeforce, which matched
-    /// VICE 3.10's window byte for byte when VICE ran the picture as a 6569R1 (`-VICIImodel 6569r1`).
+    /// VICE 3.10's window byte for byte when VICE ran the picture as a 6569R1 (`-VICIImodel 6569r1`), and which
+    /// VICE 3.11's renderer produces too.
     func testHashes6569R1() throws {
         var pulledBack = VICESettings.default
         pulledBack.contrast = 1000

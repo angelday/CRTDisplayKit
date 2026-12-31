@@ -13,7 +13,7 @@ namespace crtdisplaykit {
 /// size, display palette, and rendered pixels. Either renderer draws either kind of picture.
 class CRTRenderer {
 public:
-    /// VICE 3.10's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend.
+    /// VICE 3.11's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend.
     static CRTRenderer vice(const VICESettings& settings = {}) { return CRTRenderer(settings); }
     /// MAME 0.289's CRT-Geom Deluxe preset.
     static CRTRenderer crtGeomDeluxe(const CRTGeomDeluxeSettings& settings = {}) { return CRTRenderer(settings); }

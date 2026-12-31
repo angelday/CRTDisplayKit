@@ -82,7 +82,7 @@ private enum VICEMetalInput {
     }
 }
 
-/// Renders indexed images and full-color pictures with VICE 3.10's VIC-II PAL CRT emulation on the GPU, with the
+/// Renders indexed images and full-color pictures with VICE 3.11's VIC-II PAL CRT emulation on the GPU, with the
 /// outputs, sizes, and errors of `VICERenderer`.
 ///
 /// The CRT filter is integer arithmetic and table lookups, a full-color pixel's conversion repeats the CPU's `f32`

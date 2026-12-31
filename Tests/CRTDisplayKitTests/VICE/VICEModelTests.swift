@@ -146,7 +146,8 @@ final class VICEPresentationTests: XCTestCase {
                                                   aspectMode: mode))
     }
 
-    /// Where VICE's window draws the normal border's 768x544 texture, measured against VICE 3.10.
+    /// Where VICE's window draws the normal border's 768x544 texture, measured against VICE 3.10. VICE 3.11 has the
+    /// same presentation code.
     func testVICEWindowGeometry() throws {
         struct Example {
             let mode: VICEAspectMode

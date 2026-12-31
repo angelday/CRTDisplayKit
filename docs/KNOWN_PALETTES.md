@@ -6,7 +6,7 @@ Swift, browser, and C++ imports share this priority:
 2. Recognize an exact subset of a verified palette.
 3. Propose distinct targets using CIEDE2000 costs and Hungarian assignment against two references, Pepto's palette from the `pepto-default` entry and the canonical VICE palette, and keep the assignment with the lower total cost; a tie keeps Pepto's. A source near one family is placed by that family's reference: Pepto's alone sends VICE's purple to light blue and misplaces VICE palettes at other settings, and VICE's alone moves Pepto's grays down a step. Swift, JavaScript, and C++ sum the costs in source order, so they break ties the same way.
 
-The canonical profile uses VICE 3.10 factory brightness 1000, contrast 1250, saturation 1250, tint 1000, and gamma 1000 with the 8565. These factory values come from `src/video/video-resources.c`, including its VICII-specific contrast and saturation overrides. `VICESettings.default` and the JavaScript defaults are the same factory values. Canonical RGBs are literal constants and tests compare them with `VICESettings.displayPalette()` at explicit factory settings and with JavaScript.
+The canonical profile uses VICE 3.11 factory brightness 1000, contrast 1250, saturation 1250, tint 1000, and gamma 1000 with the 8565. These factory values come from `src/video/video-resources.c`, including its VICII-specific contrast and saturation overrides. `VICESettings.default` and the JavaScript defaults are the same factory values. Canonical RGBs are literal constants and tests compare them with `VICESettings.displayPalette()` at explicit factory settings and with JavaScript.
 
 Recognition uses all visible source colors, independent of dimensions, frequency, encounter order, and filename. Every covering profile must agree on unique indices. Unknown colors, conflicting identities, or a covering table's ambiguous RGB send the whole input to fallback; partial matches reserve nothing. Explicit reviewed assignments remain authoritative. No calibration fitting or approximate fingerprints are used.
 
@@ -18,7 +18,7 @@ Recognition uses all visible source colors, independent of dimensions, frequency
 
 | Profiles | Evidence |
 |---|---|
-| `vice-default` | Frozen public canonical palette from the 8565 CRT-off color model at VICE 3.10 factory settings; the generator checks its literal RGBs against the JavaScript engine's canonical palette, and `KnownPaletteTests` against the Swift package's |
+| `vice-default` | Frozen public canonical palette from the 8565 CRT-off color model at VICE 3.11 factory settings; the generator checks its literal RGBs against the JavaScript engine's canonical palette, and `KnownPaletteTests` against the Swift package's |
 | `pepto-default` | Pepto's palette, the former canonical palette, retained for exact legacy recognition and as the perceptual fallback's second reference |
 | `hawkeye` | 15 identities from the Hawkeye loading screen and purple `bf6efb` from `247914.png`, which uses the same fifteen; the purple was confirmed by comparing every source pixel with the user's corrected indexed PNG |
 | `iron-lord` | 16 title-screen identities; castle reuses its nine-color subset |

@@ -23,7 +23,7 @@ const images = Object.fromEntries(
   ]),
 );
 
-// VICE 3.10's hashes from Tests/CRTDisplayKitTests/VICE/VICEConformanceSupport.swift. For the random frame they are
+// VICE 3.11's hashes from Tests/CRTDisplayKitTests/VICE/VICEConformanceSupport.swift. For the random frame they are
 // the renderer's own recorded hashes: VICE's reference frames for it read index 0 beyond each row's ends.
 const SETTINGS = {
   poc: { brightness: 1006, contrast: 1032, saturation: 1011, tint: 908, gamma: 1000, blur: 500, scanlineShade: 750, oddLineOffset: 750 },
@@ -56,7 +56,7 @@ function randomFrame() {
   return { width: 384, height: 272, indices };
 }
 
-test("the CRT frame matches VICE 3.10's conformance hashes for the 6569 and the 8565", () => {
+test("the CRT frame matches VICE 3.11's conformance hashes for the 6569 and the 8565", () => {
   const frames = { strikeforce: images.strikeforce, random: randomFrame() };
   for (const model of ["6569", "8565"]) {
     LAYOUT.forEach(([frame, name, uOnlyDelayLine], i) => {
@@ -179,7 +179,7 @@ test("output sizes follow VICE's window, and other outputs are rejected", () => 
   assert.equal(sha256(rendered.rgba), expected.sha256);
 });
 
-test("canonical constants equal the 8565 CRT-off palette at VICE 3.10 factory settings", () => {
+test("canonical constants equal the 8565 CRT-off palette at VICE 3.11 factory settings", () => {
   const settings = {brightness: 1000, contrast: 1250, saturation: 1250, tint: 1000, gamma: 1000, model: "8565"};
   assert.deepEqual(createVICEPalette(settings).map(rgb => [...rgb]), CANONICAL_PALETTE.map(c => [c.r, c.g, c.b]));
 });

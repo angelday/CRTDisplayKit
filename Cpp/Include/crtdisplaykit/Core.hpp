@@ -19,7 +19,7 @@ struct C64RGBColor {
     friend bool operator==(const C64RGBColor&, const C64RGBColor&) = default;
 };
 
-/// Frozen CRT-off colors of VICE 3.10's 8565 at its factory color settings, in index order.
+/// Frozen CRT-off colors of VICE 3.11's 8565 at its factory color settings, in index order.
 const std::array<C64RGBColor, 16>& canonicalPalette();
 
 struct CRTImageSize {

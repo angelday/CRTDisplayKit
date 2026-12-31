@@ -101,7 +101,7 @@ enum VICEConformance {
         x < 4 || x >= width - 3
     }
 
-    /// Hashes of VICE 3.10's output, the frames in `Reference`.
+    /// Hashes of VICE 3.11's output, the frames in `Reference`.
     static let all: [Vector] = vectors(.mos6569, [
         "e72fe5413b0f5156a54e520d8884a8ed1d145dc1a23f66484b0e72744ea4148b",
         "69f2c3016ef4b7fce187435cfdc3c7ec4d907c33e93c64bf1d90efeec0153a31",

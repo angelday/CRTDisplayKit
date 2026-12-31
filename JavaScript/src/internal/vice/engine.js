@@ -1,4 +1,4 @@
-// Renderer reproducing VICE 3.10's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
+// Renderer reproducing VICE 3.11's VIC-II PAL CRT emulation, https://vice-emu.sourceforge.io/
 
 // The same model as Sources/CRTDisplayKit/VICE: VICEColorModel, VICETables,
 // VICEFrame, and VICERenderEngine. Float32 steps go through Math.fround and

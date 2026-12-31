@@ -12,7 +12,7 @@ import Foundation
 /// let output = try renderer.render(picture, output: .presentation2x)
 /// ```
 public enum CRTRenderer: Equatable, Hashable, Sendable {
-    /// VICE 3.10's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend.
+    /// VICE 3.11's VIC-II PAL CRT emulation and the window presentation of its GTK3 frontend.
     case vice(VICESettings = .default)
     /// MAME 0.289's CRT-Geom Deluxe preset, drawn flat unless its settings curve the tube.
     case crtGeomDeluxe(CRTGeomDeluxeSettings = .default)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Renders pictures with VICE 3.10's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and
+/// Renders pictures with VICE 3.11's VIC-II PAL CRT emulation: x64sc with the CRT filter at double size, and
 /// the window presentation of its GTK3 frontend.
 ///
 /// Images render as they are: no border is added, removed, or cropped. A row's output depends on whether its raster

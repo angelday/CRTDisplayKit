@@ -1,6 +1,6 @@
 # CRTDisplayKit JavaScript Engine
 
-CRTDisplayKit's engine for the browser: C64 import and color mapping, and the VICE and CRT-Geom Deluxe renderers on the CPU and in WebGL 2, behind one display controller that draws into a canvas. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both, and a caller who knows what a picture is can say so instead of having it recognized.
+CRTDisplayKit's engine for the browser: C64 import and color mapping, and the VICE and CRT-Geom Deluxe renderers on the CPU and in WebGL 2, behind one display controller that draws into a canvas. C64 art maps to the C64's sixteen color indices and renders by default with the PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.11. Any other picture renders in its own colors, at the pixel aspect of the machine it came from, by default with MAME 0.289's CRT-Geom Deluxe preset. Either renderer draws both, and a caller who knows what a picture is can say so instead of having it recognized.
 
 The engine has no user interface. Products build theirs on it: the `<crt-monitor>` web component in the [CRT Monitor](https://github.com/angelday/crt-monitor) repository is one, and keeps a built copy of this engine.
 
@@ -163,7 +163,7 @@ Both renderers draw at the same window size, so switching renderers does not res
 
 ### VICE
 
-VICE shows artwork as VICE 3.10 does: its PAL CRT filter at double size, presented with the bicubic filter of VICE's GTK3 window, so `3x` is the double-size frame enlarged. Its output equals the native `VICERenderer`'s byte for byte, in every browser. A picture in its own colors goes through the same filter, as the native renderer draws it, with each color's luminance and chroma in place of a C64 color's. A 384x272 or 408x293 image is drawn as VICE's normal-border or full-border screen, which decides which rows fall on odd raster lines; any other size starts on the display window's first line.
+VICE shows artwork as VICE 3.11 does: its PAL CRT filter at double size, presented with the bicubic filter of VICE's GTK3 window, so `3x` is the double-size frame enlarged. Its output equals the native `VICERenderer`'s byte for byte, in every browser. A picture in its own colors goes through the same filter, as the native renderer draws it, with each color's luminance and chroma in place of a C64 color's. A 384x272 or 408x293 image is drawn as VICE's normal-border or full-border screen, which decides which rows fall on odd raster lines; any other size starts on the display window's first line.
 
 ### CRT-Geom Deluxe
 
@@ -196,4 +196,4 @@ The package has one version shared with the Swift library and the C++ code; see 
 
 Project-owned code is GPL-2.0-or-later, Copyright (C) 2026 Jozsef Schaffer; see [LICENSE](LICENSE).
 
-The VICE renderer reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.10, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model, credited in the [project license notes](../README.md#license). The CRT-Geom Deluxe renderer adapts the GPL-2.0-or-later shaders by cgwg, Themaister, and DOLLS from MAME 0.289 and reproduces the two-pixel pattern of MAME's CC0 default aperture mask. The bundle's banner credits both.
+The VICE renderer reproduces the VIC-II PAL CRT emulation of [VICE](https://vice-emu.sourceforge.io/) 3.11, which is GPL-2.0-or-later; VICE's source is the reference for its behavior. Its measured VIC-II colors are data from VICE's color model, credited in the [project license notes](../README.md#license). The CRT-Geom Deluxe renderer adapts the GPL-2.0-or-later shaders by cgwg, Themaister, and DOLLS from MAME 0.289 and reproduces the two-pixel pattern of MAME's CC0 default aperture mask. The bundle's banner credits both.
